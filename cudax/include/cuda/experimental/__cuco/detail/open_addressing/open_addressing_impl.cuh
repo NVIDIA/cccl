@@ -27,10 +27,8 @@
 #include <cub/device/device_transform.cuh>
 #include <cub/util_namespace.cuh>
 
-#include <cuda/__algorithm/copy.h>
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__container/buffer.h>
-#include <cuda/__driver/driver_api.h>
 #include <cuda/__hierarchy/level_dimensions.h>
 #include <cuda/__iterator/constant_iterator.h>
 #include <cuda/__iterator/counting_iterator.h>
@@ -52,12 +50,12 @@
 #include <cuda/std/__type_traits/is_base_of.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_trivially_copyable.h>
-#include <cuda/std/span>
 
 #include <cuda/experimental/__cuco/capacity.cuh>
 #include <cuda/experimental/__cuco/detail/bitwise_compare.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/functors.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/kernels.cuh>
+#include <cuda/experimental/__cuco/detail/open_addressing/launch.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/slot_storage_ref.cuh>
 #include <cuda/experimental/__cuco/detail/probing_scheme_base.cuh>
 #include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
@@ -171,19 +169,7 @@ private:
   [[nodiscard]] _CCCL_HOST_API __size_type
   __read_counter(const ::cuda::device_buffer<__size_type>& __counter, ::cuda::stream_ref __stream) const
   {
-    __size_type __result;
-
-#  if _CCCL_CTK_AT_LEAST(13, 0)
-    ::cuda::copy_configuration __config{};
-    __config.src_access_order = ::cuda::source_access_order::stream;
-
-    const ::cuda::std::span<__size_type> __result_span{&__result, 1};
-    ::cuda::copy_bytes(__stream, __counter, __result_span, __config);
-#  else // ^^^ _CCCL_CTK_AT_LEAST(13, 0) ^^^ / vvv _CCCL_CTK_BELOW(13, 0) vvv
-    ::cuda::__driver::__memcpyAsync(&__result, __counter.data(), sizeof(__size_type), __stream.get());
-#  endif // _CCCL_CTK_BELOW(13, 0)
-    __stream.sync();
-    return __result;
+    return __open_addressing::__read_counters<1>(__counter, __stream)[0];
   }
 
 public:
@@ -329,14 +315,8 @@ public:
 
     auto __counter = __make_counter(__stream);
 
-    const auto __grid_size = detail::__grid_size(__num_keys, __cg_size);
-    const auto __config    = ::cuda::make_config(
-      ::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<detail::__default_block_size>());
-    using __kernel_type _CCCL_NODEBUG =
-      void (*)(_InputIt, __size_type, _StencilIt, _Predicate, typename _Ref::size_type*, _Ref);
-    const __kernel_type __kernel = __open_addressing::__insert_if_n<__cg_size, detail::__default_block_size>;
-    ::cuda::launch(
-      __stream, __config, __kernel, __first, __num_keys, __stencil, __pred, __counter.data(), __container_ref);
+    __open_addressing::__launch_insert_if(
+      __stream, __first, __num_keys, __stencil, __pred, __counter.data(), __container_ref);
 
     return __read_counter(__counter, __stream);
   }
@@ -509,26 +489,8 @@ public:
     _Ref __container_ref) const
   {
     const auto __num_keys = static_cast<__size_type>(::cuda::std::distance(__first, __last));
-    if (__num_keys == 0)
-    {
-      return;
-    }
-
-    if constexpr (__cg_size == 1)
-    {
-      __open_addressing::__contains_if_fn __op{__first, __stencil, __pred, __output_begin, __container_ref};
-      _CCCL_TRY_RUNTIME_API(CUB_NS_QUALIFIER::DeviceFor::Bulk, "cuco: failed to query keys", __num_keys, __op, __stream);
-    }
-    else
-    {
-      const auto __grid_size = detail::__grid_size(__num_keys, __cg_size);
-      const auto __config    = ::cuda::make_config(
-        ::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<detail::__default_block_size>());
-      const auto& __kernel = __open_addressing::
-        __contains_if_n<__cg_size, detail::__default_block_size, _InputIt, _StencilIt, _Predicate, _OutputIt, _Ref>;
-      ::cuda::launch(
-        __stream, __config, __kernel, __first, __num_keys, __stencil, __pred, __output_begin, __container_ref);
-    }
+    __open_addressing::__launch_contains_if(
+      __stream, __first, __num_keys, __stencil, __pred, __output_begin, __container_ref);
   }
 
   //! @brief Asynchronously finds payloads for keys in `[first, last)` whose stencil satisfies `pred`.
@@ -657,19 +619,11 @@ public:
 
     if (!__new_slots.empty())
     {
-      constexpr auto __block_size = detail::__default_block_size;
-      const auto __grid_size      = detail::__grid_size(__new_slots.size());
-      const auto __old_storage = __storage_ref_type{__new_slots.data(), static_cast<__size_type>(__new_slots.size())};
-      const auto __new_ref     = __container.ref();
-      const auto __is_filled = __slot_is_filled<__has_payload, __key_type>{empty_key_sentinel(), erased_key_sentinel()};
-
-      using __new_ref_type _CCCL_NODEBUG   = decltype(__container.ref());
-      using __predicate_type _CCCL_NODEBUG = __slot_is_filled<__has_payload, __key_type>;
-      const auto __config =
-        ::cuda::make_config(::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<__block_size>());
-      const auto& __kernel =
-        __open_addressing::__rehash<__block_size, __storage_ref_type, __new_ref_type, __predicate_type>;
-      ::cuda::launch(__stream, __config, __kernel, __old_storage, __new_ref, __is_filled);
+      __open_addressing::__launch_rehash(
+        __stream,
+        __storage_ref_type{__new_slots.data(), static_cast<__size_type>(__new_slots.size())},
+        __container.ref(),
+        __slot_is_filled<__has_payload, __key_type>{empty_key_sentinel(), erased_key_sentinel()});
     }
 
     __new_slots.destroy(__stream);
