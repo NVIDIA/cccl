@@ -40,6 +40,12 @@
 #include <cuda/experimental/__stf/utility/core.cuh>
 #include <cuda/experimental/__stf/utility/pretty_print.cuh>
 
+#ifdef UNITTESTED_FILE
+#  include <cuda/std/__host_stdlib/memory>
+
+#  include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#endif // UNITTESTED_FILE
+
 #include <mutex>
 #include <unordered_map>
 #include <vector>
@@ -102,7 +108,8 @@ public:
     return alloc_index;
   }
 
-  _CCCL_HOST_API void deallocate(::std::ptrdiff_t index, size_t size, event_list& prereqs)
+  _CCCL_HOST_API void
+  deallocate(const backend_ctx_untyped& ctx, ::std::ptrdiff_t index, size_t size, event_list& prereqs)
   {
     size         = next_power_of_two(size);
     size_t level = int_log2(size);
@@ -132,7 +139,13 @@ public:
       level++;
     }
 
-    free_lists_[level].emplace_back(index, prereqs);
+    // Splitting copies the parent's prerequisites to each free buddy. Repeated
+    // splits and merges would otherwise retain the entire history of the block.
+    if (block_prereqs.size() > 16)
+    {
+      block_prereqs.optimize(ctx);
+    }
+    free_lists_[level].emplace_back(index, mv(block_prereqs));
   }
 
   _CCCL_HOST_API void deinit(event_list& prereqs)
@@ -296,8 +309,8 @@ public:
     return static_cast<char*>(m.base) + offset;
   }
 
-  _CCCL_HOST_API void
-  deallocate(backend_ctx_untyped&, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
+  _CCCL_HOST_API void deallocate(
+    backend_ctx_untyped& ctx, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
   {
     per_place& m = place_of(memory_node);
     const ::std::scoped_lock guard(m.place_mtx);
@@ -305,7 +318,7 @@ public:
     assert(m.metadata);
     const size_t offset = static_cast<char*>(ptr) - static_cast<char*>(m.base);
 
-    m.metadata->deallocate(static_cast<::std::ptrdiff_t>(offset), sz, prereqs);
+    m.metadata->deallocate(ctx, static_cast<::std::ptrdiff_t>(offset), sz, prereqs);
   }
 
   _CCCL_HOST_API event_list deinit(backend_ctx_untyped& ctx) override
@@ -385,13 +398,61 @@ UNITTEST("buddy allocator meta data")
   // ::std::cout << "\nAfter allocating 300 bytes:" << ::'\n';
   // allocator.debug_print();
 
-  allocator.deallocate(ptr1, 200, dummy); // Free the 200 bytes
+  stream_ctx ctx;
+  allocator.deallocate(ctx, ptr1, 200, dummy); // Free the 200 bytes
   // ::std::cout << "\nAfter freeing 200 bytes:" << ::'\n';
   // allocator.debug_print();
 
-  allocator.deallocate(ptr2, 300, dummy); // Free the 300 bytes
+  allocator.deallocate(ctx, ptr2, 300, dummy); // Free the 300 bytes
+  ctx.finalize();
   // ::std::cout << "\nAfter freeing 300 bytes:" << ::'\n';
   // allocator.debug_print();
+};
+
+UNITTEST("merged buddies retain both blocks' prerequisites")
+{
+  reserved::buddy_allocator_metadata allocator(1024, {});
+  event_list initial;
+  const auto left  = allocator.allocate(512, initial);
+  const auto right = allocator.allocate(512, initial);
+
+  const event a = ::std::make_shared<event_impl>();
+  const event b = ::std::make_shared<event_impl>();
+  event_list first(a);
+  event_list second(b);
+  stream_ctx ctx;
+  allocator.deallocate(ctx, left, 512, first);
+  allocator.deallocate(ctx, right, 512, second);
+  ctx.finalize();
+
+  event_list merged;
+  const auto offset = allocator.allocate(1024, merged);
+  EXPECT(offset == 0);
+  EXPECT(merged.size() == 2);
+  EXPECT((::std::find(merged.begin(), merged.end(), a) != merged.end()));
+  EXPECT((::std::find(merged.begin(), merged.end(), b) != merged.end()));
+};
+
+UNITTEST("repeated buddy splits compact prior events on the same stream")
+{
+  stream_ctx ctx;
+  const auto stream = ctx.pick_stream();
+  reserved::buddy_allocator_metadata allocator(1024, {});
+  event_list latest;
+  for (int i = 0; i < 64; ++i)
+  {
+    event_list deps;
+    const auto offset = allocator.allocate(512, deps);
+    EXPECT(offset == 0);
+    latest = ctx.stream_to_event_list(stream, "done");
+    allocator.deallocate(ctx, offset, 512, latest);
+  }
+
+  event_list merged;
+  allocator.deinit(merged);
+  ctx.finalize();
+  EXPECT(merged.size() <= 16);
+  EXPECT((::std::find(merged.begin(), merged.end(), *latest.begin()) != merged.end()));
 };
 
 #endif // UNITTESTED_FILE
