@@ -16,6 +16,8 @@
  */
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cmath>
 #include <cstddef>
@@ -30,8 +32,42 @@ double X0(int i)
 
 __global__ void dummy() {}
 
+static void test_device_scratch()
+{
+  graph_ctx ctx;
+  int* result = nullptr;
+  cuda_safe_call(cudaMalloc(&result, sizeof(int)));
+  cuda_safe_call(cudaMemset(result, 0, sizeof(int)));
+  auto x = ctx.logical_data(make_slice(result, 1), data_place::current_device());
+  // Two blocks force the outer level to use device storage.
+  auto spec = par<2>(mem(32 * sizeof(int)), con<32>());
+  ctx.launch(spec, exec_place::current_device(), x.rw())->*[] _CCCL_DEVICE(auto th, auto out) {
+    if (th.rank() == 0)
+    {
+      auto tmp = th.template storage<int>(0);
+      if (tmp.data_handle() && tmp.size() == 32)
+      {
+        // Force a real access at the end of the allocation on both launches.
+        volatile int* ptr = tmp.data_handle();
+        ptr[31]           = out(0) + 1;
+        out(0)            = ptr[31];
+      }
+    }
+  };
+
+  auto exec = ctx.instantiate();
+  cuda_safe_call(cudaGraphLaunch(*exec, nullptr));
+  cuda_safe_call(cudaGraphLaunch(*exec, nullptr));
+  int value = 0;
+  cuda_safe_call(cudaMemcpy(&value, result, sizeof(value), cudaMemcpyDeviceToHost));
+  cuda_safe_call(cudaFree(result));
+  EXPECT(value == 2);
+}
+
 int main()
 {
+  test_device_scratch();
+
   //    stream_ctx ctx;
   graph_ctx ctx;
   const int N = 16;

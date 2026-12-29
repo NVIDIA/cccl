@@ -30,6 +30,7 @@
 #include <cuda/experimental/__stf/internal/execution_policy.cuh> // launch_impl() uses execution_policy
 #include <cuda/experimental/__stf/internal/interpreted_execution_policy.cuh>
 #include <cuda/experimental/__stf/internal/interpreted_execution_policy_impl.cuh> // IWYU pragma: keep
+#include <cuda/experimental/__stf/internal/slice.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/internal/task_dep.cuh>
 #include <cuda/experimental/__stf/internal/task_statistics.cuh>
@@ -108,10 +109,15 @@ void cuda_launcher(interpreted_spec interpreted_policy, Fun&& f, void** args, St
 }
 
 template <typename interpreted_spec, typename Fun>
-void cuda_launcher_graph(interpreted_spec interpreted_policy, Fun&& f, void** args, cudaGraph_t& g, cudaGraphNode_t& n)
+void cuda_launcher_graph(
+  const interpreted_spec& interpreted_policy,
+  size_t shared_bytes,
+  Fun&& f,
+  void** args,
+  cudaGraph_t& g,
+  cudaGraphNode_t& n)
 {
-  const ::std::array<size_t, 3> config     = interpreted_policy.get_config();
-  const ::std::array<size_t, 3> mem_config = interpreted_policy.get_mem_config();
+  const auto config = interpreted_policy.get_config();
 
   cudaKernelNodeParams kconfig;
   kconfig.gridDim        = static_cast<int>(config[1]);
@@ -119,7 +125,7 @@ void cuda_launcher_graph(interpreted_spec interpreted_policy, Fun&& f, void** ar
   kconfig.extra          = nullptr;
   kconfig.func           = (void*) f;
   kconfig.kernelParams   = args;
-  kconfig.sharedMemBytes = static_cast<int>(mem_config[2]);
+  kconfig.sharedMemBytes = static_cast<int>(shared_bytes);
 
   n = cuda_try<cudaGraphAddKernelNode>(g, nullptr, 0, &kconfig);
 
@@ -187,11 +193,29 @@ void launch_impl(interpreted_spec interpreted_policy, exec_place& p, Fun f, Arg 
 }
 
 template <typename task_t, typename Fun, typename interpreted_spec, typename Arg>
-void graph_launch_impl(task_t& t, interpreted_spec interpreted_policy, exec_place& p, Fun f, Arg arg, size_t rank)
+void graph_launch_impl(
+  task_t& t,
+  interpreted_spec interpreted_policy,
+  exec_place& p,
+  Fun f,
+  Arg arg,
+  size_t rank,
+  const ::std::array<size_t, 3>& mem_config)
 {
   _CCCL_ASSERT(p.size() == 1, "Expected scalar exec_place");
 
-  auto kernel_args = __make_kernel_args(thread_hierarchy(static_cast<int>(rank), interpreted_policy), mv(arg));
+  auto th              = thread_hierarchy(static_cast<int>(rank), interpreted_policy);
+  size_t scratch_index = ::std::tuple_size_v<Arg>;
+  if (mem_config[0])
+  {
+    th.set_system_tmp(t.template get<slice<char>>(scratch_index++).data_handle());
+  }
+  if (mem_config[1])
+  {
+    th.set_device_tmp(t.template get<slice<char>>(scratch_index + rank).data_handle());
+  }
+
+  auto kernel_args = __make_kernel_args(mv(th), mv(arg));
   using args_type  = decltype(kernel_args);
   void* all_args[] = {&f, &kernel_args};
 
@@ -205,7 +229,12 @@ void graph_launch_impl(task_t& t, interpreted_spec interpreted_policy, exec_plac
     // Without this lock, concurrent ctx.launch() calls corrupt the graph.
     const auto lock = t.lock_ctx_graph();
     cuda_launcher_graph(
-      interpreted_policy, reserved::launch_kernel<Fun, args_type>, all_args, t.get_ctx_graph(), t.get_node());
+      interpreted_policy,
+      mem_config[2],
+      reserved::launch_kernel<Fun, args_type>,
+      all_args,
+      t.get_ctx_graph(),
+      t.get_node());
   };
 }
 
@@ -464,6 +493,28 @@ public:
 
     auto interpreted_policy = interpreted_execution_policy(spec, e_place, reserved::launch_kernel<Fun, args_type>);
 
+    ::std::array<size_t, 3> graph_mem{};
+    if constexpr (!::cuda::std::is_same_v<Ctx, stream_ctx>)
+    {
+      // Append scratch after the user arguments. Ordinary write dependencies
+      // order allocation and reuse around the kernel on every graph launch.
+      graph_mem = interpreted_policy.get_mem_config();
+      if (graph_mem[0])
+      {
+        // All ranks share one allocation. The graph allocator grants peer access.
+        auto shared = ctx.logical_data(shape_of<slice<char>>(graph_mem[0]));
+        t.add_deps(shared.write(e_place.get_place(0).affine_data_place()));
+      }
+      if (graph_mem[1])
+      {
+        for (size_t rank = 0; rank < grid_size; ++rank)
+        {
+          auto local = ctx.logical_data(shape_of<slice<char>>(graph_mem[1]));
+          t.add_deps(local.write(e_place.get_place(rank).affine_data_place()));
+        }
+      }
+    }
+
     // Free launch-scoped managed temps between end_uncleared and clear on both paths.
     auto free_launch_temps = [&] {
       if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
@@ -559,7 +610,7 @@ public:
       }
       else
       {
-        reserved::graph_launch_impl(t, interpreted_policy, p, f, args, p_rank);
+        reserved::graph_launch_impl(t, interpreted_policy, p, f, args, p_rank, graph_mem);
       }
     }
   }
