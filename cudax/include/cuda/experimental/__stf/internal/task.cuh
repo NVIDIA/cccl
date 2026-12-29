@@ -131,14 +131,9 @@ private:
     // deps[reordered_index[0]] is the first piece of data
     ::std::vector<size_t> reordered_indexes;
 
-    // One entry per locked logical data, after sorting and merging dependencies.
-    struct acquired_dep
-    {
-      size_t index;
-      access_mode mode;
-      bool track_instance_readers;
-    };
-    ::std::vector<acquired_dep> acquired_deps;
+    // Indices of logical data which were locked (non skipped). Indexes are
+    // those obtained after sorting.
+    ::std::vector<::std::pair<size_t, access_mode>> unskipped_indexes;
 
     // Extra events that need to be done before the task starts. These are
     // "extra" as these are in addition to the events that will be required to
@@ -487,24 +482,6 @@ public:
 
 namespace reserved
 {
-// A callback can omit token arguments. Keep the submitted indices of
-// the other arguments and avoid looking up instances that would be discarded.
-template <typename... Deps>
-auto non_void_task_deps(const task& t)
-{
-  return make_tuple_indexwise<sizeof...(Deps)>([&](auto i) {
-    using T = ::std::tuple_element_t<i, ::std::tuple<Deps...>>;
-    if constexpr (::cuda::std::is_same_v<const T, const void_interface>)
-    {
-      return ::std::ignore;
-    }
-    else
-    {
-      return t.get<T>(i);
-    }
-  });
-}
-
 /* This method lazily allocates data (possibly reclaiming memory) and copies data if needed */
 template <typename Data>
 void dep_allocate(

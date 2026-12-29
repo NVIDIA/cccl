@@ -354,12 +354,9 @@ public:
       _CCCL_ASSERT(!place.is_invalid(), "invalid data place");
     }
 
-    // An untyped freeze can be released without a get(). Until a fetch
-    // establishes otherwise, preserve instance tracking in that case.
-    frozen_track_instance_readers = true;
-    frozen_flag                   = true;
-    frozen_mode                   = freeze_mode;
-    frozen_place                  = mv(place);
+    frozen_flag  = true;
+    frozen_mode  = freeze_mode;
+    frozen_place = mv(place);
   }
 
   void unfreeze(task& fake_task, event_list prereqs);
@@ -388,8 +385,7 @@ public:
   }
 
   // Indicate if the data was frozen, and the corresponding mode (mode is ignored otherwise)
-  bool frozen_flag                   = false;
-  bool frozen_track_instance_readers = true;
+  bool frozen_flag = false;
   access_mode frozen_mode; // meaningful only if frozen
   data_place frozen_place; // meaningful only if frozen and frozen_mode is write or rw
 
@@ -2163,9 +2159,15 @@ inline void enforce_stf_deps_after(
   }
 }
 
-// Enforce task dependencies, allocations and copies. Return whether a read
-// must also be tracked on the physical instance at release.
-inline bool fetch_data(
+// Tokens have logical readers, but no storage to protect. Tracking them
+// a second time on the instance can build a chain of unused graph joins.
+inline bool tracks_instance_readers(const logical_data_untyped& d)
+{
+  return !d.has_interface() || !d.is_void_interface();
+}
+
+/* Enforce task dependencies, allocations, and copies ... */
+inline void fetch_data(
   backend_ctx_untyped& bctx,
   logical_data_untyped& d,
   const instance_id_t instance_id,
@@ -2177,9 +2179,7 @@ inline bool fetch_data(
 {
   event_list stf_prereq = reserved::enforce_stf_deps_before(bctx, d, instance_id, t, mode, eplace);
 
-  const bool has_interface = d.has_interface();
-  const bool is_token      = has_interface && d.is_void_interface();
-  if (has_interface && !is_token)
+  if (d.has_interface() && !d.is_void_interface())
   {
     // Allocate data if needed (and possibly reclaim memory to do so)
     reserved::dep_allocate(bctx, d, mode, dplace, eplace, instance_id, stf_prereq);
@@ -2199,7 +2199,6 @@ inline bool fetch_data(
   // Even temporary allocation may require to enforce dependencies
   // because we are reclaiming data for instance.
   result.merge(mv(stf_prereq));
-  return !is_token;
 }
 }; // namespace reserved
 
@@ -2221,7 +2220,7 @@ reserved::logical_data_untyped_impl::get_frozen(task& fake_task, const data_plac
   // deps !). Then, if the data wasn't available on the data place, it can be
   // allocated and a copy from a valid source can be made.
   // This will also update the MSI states of the logical data instances.
-  frozen_track_instance_readers = reserved::fetch_data(ctx, d, id, fake_task, m, ::cuda::std::nullopt, dplace, prereqs);
+  reserved::fetch_data(ctx, d, id, fake_task, m, ::cuda::std::nullopt, dplace, prereqs);
 
   // Make sure we now have a valid copy (unless this is a token, because
   // fetch_data will only enforce dependencies and will not move or allocate
@@ -2240,8 +2239,9 @@ inline void reserved::logical_data_untyped_impl::unfreeze(task& fake_task, event
 {
   assert(frozen_flag);
 
-  // A frozen reader can access multiple instances. Tokens only need
-  // the logical completion forwarded below.
+  logical_data_untyped d(shared_from_this());
+
+  // A frozen reader may have used multiple instances.
   if (frozen_mode != access_mode::read)
   {
     for (auto& inst : used_instances)
@@ -2250,16 +2250,13 @@ inline void reserved::logical_data_untyped_impl::unfreeze(task& fake_task, event
       inst.clear_write_prereq();
     }
   }
-  else if (frozen_track_instance_readers)
+  else if (tracks_instance_readers(d))
   {
     for (auto& inst : used_instances)
     {
       inst.add_write_prereq(ctx, prereqs);
     }
   }
-
-  // Get the logical_data_untyped from the current impl
-  logical_data_untyped d(shared_from_this());
 
   // Keep track of the previous readers/writers and generate dot
   reserved::enforce_stf_deps_after(ctx, d, fake_task, frozen_mode);

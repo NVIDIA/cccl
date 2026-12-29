@@ -48,6 +48,7 @@ void run()
   const auto completion = src.get_state().current_writer->get_done_prereqs();
   EXPECT(completion.size() == 1);
   frozen.unfreeze(completion);
+  EXPECT(t.get_data_instance(t.find_instance_id(place)).get_write_prereq().empty());
 
   const auto& expected = *completion.begin();
   auto writer          = ctx.task(t.write());

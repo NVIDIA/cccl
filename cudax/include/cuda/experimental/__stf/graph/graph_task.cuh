@@ -874,6 +874,19 @@ public:
     constexpr bool fun_invocable_stream_non_void_deps =
       reserved::is_applicable_v<Fun, reserved::remove_void_interface_from_pack_t<cudaStream_t, Deps...>>;
 
+    // Prefer the full signature. A callback can also omit token arguments.
+    auto invoke_body = [&](auto handle) {
+      if constexpr (::cuda::std::is_invocable_v<Fun, decltype(handle), Deps...>)
+      {
+        ::std::apply(::cuda::std::forward<Fun>(f), tuple_prepend(mv(handle), typed_deps()));
+      }
+      else
+      {
+        ::std::apply(::cuda::std::forward<Fun>(f),
+                     tuple_prepend(mv(handle), reserved::remove_void_interface(typed_deps())));
+      }
+    };
+
     // Default for the first argument is a `cudaStream_t`.
     if constexpr (fun_invocable_stream_deps || fun_invocable_stream_non_void_deps)
     {
@@ -904,17 +917,7 @@ public:
         reserved::abandon_capture(capture_stream, /* owns_graph */ false);
       };
 
-      // Launch the user provided function
-      if constexpr (fun_invocable_stream_deps)
-      {
-        ::std::apply(f, tuple_prepend(mv(capture_stream), typed_deps()));
-      }
-      else if constexpr (fun_invocable_stream_non_void_deps)
-      {
-        // Remove void arguments
-        ::std::apply(::cuda::std::forward<Fun>(f),
-                     tuple_prepend(mv(capture_stream), reserved::non_void_task_deps<Deps...>(*this)));
-      }
+      invoke_body(capture_stream);
 
       done_nodes.push_back(end_capture_into_ctx_graph_and_emit_done(capture_stream, ctx_graph));
 #else // _CCCL_CTK_AT_LEAST(12, 3)
@@ -931,17 +934,7 @@ public:
         reserved::abandon_capture(capture_stream, /* owns_graph */ true, childGraph);
       };
 
-      // Launch the user provided function
-      if constexpr (fun_invocable_stream_deps)
-      {
-        ::std::apply(f, tuple_prepend(mv(capture_stream), typed_deps()));
-      }
-      else if constexpr (fun_invocable_stream_non_void_deps)
-      {
-        // Remove void arguments
-        ::std::apply(::cuda::std::forward<Fun>(f),
-                     tuple_prepend(mv(capture_stream), reserved::non_void_task_deps<Deps...>(*this)));
-      }
+      invoke_body(capture_stream);
 
       childGraph = cuda_try<cudaStreamEndCapture>(capture_stream);
 
@@ -966,18 +959,7 @@ public:
       //
 
       // This lazily creates a childGraph which will be destroyed when the task ends
-      cudaGraph_t childGraph = get_graph();
-
-      // As for stream capture, prefer the full signature if both match.
-      if constexpr (fun_invocable_graph_deps)
-      {
-        ::std::apply(f, tuple_prepend(mv(childGraph), typed_deps()));
-      }
-      else if constexpr (fun_invocable_graph_non_void_deps)
-      {
-        ::std::apply(::cuda::std::forward<Fun>(f),
-                     tuple_prepend(mv(childGraph), reserved::non_void_task_deps<Deps...>(*this)));
-      }
+      invoke_body(get_graph());
     }
   }
 #if _CCCL_COMPILER(MSVC)
