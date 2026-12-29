@@ -27,6 +27,8 @@
 #  if _CCCL_HAS_DLPACK_VERSION_1()
 #    include <cuda/__driver/driver_api.h>
 #    include <cuda/__mdspan/host_device_mdspan.h>
+#    include <cuda/__mdspan/traits.h>
+#    include <cuda/__numeric/mul_overflow.h>
 #    include <cuda/__type_traits/is_floating_point.h>
 #    include <cuda/__type_traits/is_vector_type.h>
 #    include <cuda/std/__cstddef/types.h>
@@ -208,7 +210,14 @@ __to_dlpack(const ::cuda::std::mdspan<_ElementType, _Extents, _Layout, _Accessor
       __wrapper.__strides[__i] = static_cast<::cuda::std::int64_t>(__mdspan.stride(__i));
     }
   }
-  __tensor.byte_offset = 0;
+  if constexpr (::cuda::__is_layout_stride_relaxed_v<_Layout>)
+  {
+    if (__tensor.data != nullptr
+        && ::cuda::mul_overflow(__tensor.byte_offset, __mdspan.mapping().offset(), sizeof(__element_type)))
+    {
+      _CCCL_THROW_STD(invalid_argument, "Offset is too large");
+    }
+  }
   return __wrapper;
 }
 
