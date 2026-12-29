@@ -357,9 +357,9 @@ public:
     // An untyped freeze can be released without a get(). Until a fetch
     // establishes otherwise, preserve instance tracking in that case.
     frozen_track_instance_readers = true;
-    frozen_flag  = true;
-    frozen_mode  = freeze_mode;
-    frozen_place = mv(place);
+    frozen_flag                   = true;
+    frozen_mode                   = freeze_mode;
+    frozen_place                  = mv(place);
   }
 
   void unfreeze(task& fake_task, event_list prereqs);
@@ -388,7 +388,7 @@ public:
   }
 
   // Indicate if the data was frozen, and the corresponding mode (mode is ignored otherwise)
-  bool frozen_flag = false;
+  bool frozen_flag                   = false;
   bool frozen_track_instance_readers = true;
   access_mode frozen_mode; // meaningful only if frozen
   data_place frozen_place; // meaningful only if frozen and frozen_mode is write or rw
@@ -2063,10 +2063,11 @@ inline event_list enforce_stf_deps_before(
       // Replace previous writer
       ctx_.previous_writer = cw;
     }
-    else
-    {
-      // Write after read
 
+    // Unfreezing a read without get() can add a completion without
+    // transitioning out of write mode. A writer must wait for both.
+    if (!ctx_.current_readers.empty())
+    {
       // The writer depends on all current readers
       auto& current_readers = ctx_.current_readers;
       result.merge(current_readers.get_done_prereqs());
@@ -2081,8 +2082,8 @@ inline event_list enforce_stf_deps_before(
       }
 
       current_readers.clear();
-      ctx_.current_mode = access_mode::write;
     }
+    ctx_.current_mode = access_mode::write;
     // Note the task will later be set as the current writer
   }
   else

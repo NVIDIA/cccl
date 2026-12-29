@@ -37,6 +37,29 @@ void run()
   EXPECT(t.get_data_instance(t.find_instance_id(place)).get_write_prereq().empty());
   ctx.task(t.rw())->*[](cudaStream_t) {};
   EXPECT(t.get_state().current_readers.empty());
+
+  // No get() here. Supply work ordered after the previous writer without
+  // reading t. The next writer must still wait for that completion.
+  auto frozen   = ctx.freeze(t, access_mode::read);
+  auto src      = ctx.token();
+  auto external = ctx.task(src.write());
+  external.set_input_events(t.get_state().current_writer->get_done_prereqs());
+  external->*[](cudaStream_t) {};
+  const auto completion = src.get_state().current_writer->get_done_prereqs();
+  EXPECT(completion.size() == 1);
+  frozen.unfreeze(completion);
+
+  const auto& expected = *completion.begin();
+  auto writer          = ctx.task(t.write());
+  writer->*[&](cudaStream_t) {
+    bool found = false;
+    for (const auto& e : writer.get_ready_prereqs())
+    {
+      found |= *e == *expected;
+    }
+    EXPECT(found);
+  };
+  EXPECT(t.get_state().current_readers.empty());
   ctx.finalize();
 }
 
