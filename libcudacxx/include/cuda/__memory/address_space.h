@@ -102,7 +102,7 @@ template <typename = void>
 // Skip the assumption when device assertions are enabled on CUDA 13.0-13.3 (issue #10901).
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void __assume_address_space([[maybe_unused]] bool __p) noexcept
 {
-#  if !defined(CCCL_ENABLE_DEVICE_ASSERTIONS) \
+#  if !defined(CCCL_ENABLE_DEVICE_ASSERTIONS)                                          \
     || !((_CCCL_CUDA_COMPILER(NVCC, >=, 13, 0) && _CCCL_CUDA_COMPILER(NVCC, <, 13, 4)) \
          || (_CCCL_CUDA_COMPILER(NVRTC, >=, 13, 0) && _CCCL_CUDA_COMPILER(NVRTC, <, 13, 4)))
   if (__p)
