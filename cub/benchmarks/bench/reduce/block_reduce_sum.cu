@@ -31,11 +31,8 @@ using value_types = nvbench::type_list<
 #endif
   >;
 
-using algorithms =
-  nvbench::enum_type_list<cub::BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,
-                          cub::BLOCK_REDUCE_RAKING,
-                          cub::BLOCK_REDUCE_WARP_REDUCTIONS,
-                          cub::BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC>;
+using algorithms = nvbench::
+  enum_type_list<cub::BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY, cub::BLOCK_REDUCE_RAKING, cub::BLOCK_REDUCE_WARP_REDUCTIONS>;
 
 using op_t = ::cuda::std::plus<>;
 #include "block_reduce_base.cuh" // IWYU pragma: keep

@@ -143,26 +143,23 @@ python python/cuda_coop_cutlass/benchmarks/reduce/warp_reduce_sum.py \
 nvbench-compare-robust cub-warp-sum.json cute-warp-sum.json
 ```
 
-`warp_reduce_min` runs the same way. For `block_reduce_sum`, also restrict
-the CUB run to the three algorithms that cuda.coop.cutlass exposes; it has
-no `BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC`:
+`warp_reduce_min` and `block_reduce_sum` run the same way:
 
 ```bash
 cub.bench.reduce.block_reduce_sum.base -d 0 \
   -a 'T{ct}=[I8,I16,I32,I64,F32,F64]' \
-  -a 'Algorithm{ct}=[BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,BLOCK_REDUCE_RAKING,BLOCK_REDUCE_WARP_REDUCTIONS]' \
   --jsonbin cub-block-sum.json
 python python/cuda_coop_cutlass/benchmarks/reduce/block_reduce_sum.py \
   -d 0 --jsonbin cute-block-sum.json
 nvbench-compare-robust cub-block-sum.json cute-block-sum.json
 ```
 
-Both providers seed each thread as CUB's `generate_per_thread_data<T>()`
-does: every 32-bit word is a clock read XORed with a hash of `threadIdx.x`,
-and floating-point magnitudes lie in `[0.5, 2.0)`. Lanes therefore start
-with different values. A warp-uniform seed would let the compiler replace
+The Python benchmarks and CUB's warp benchmarks seed each thread as CUB's
+`generate_per_thread_data<T>()` does: every 32-bit word is a clock read XORed
+with a hash of `threadIdx.x`, and floating-point magnitudes lie in
+`[0.5, 2.0)`. Lanes therefore start with different values. A warp-uniform seed would let the compiler replace
 each shuffle stage with a doubling, so use the same seeding on both sides of
-a comparison.
+a warp comparison. CUB's `block_reduce_sum` seeds from clock reads alone.
 
 The warp mirrors run 128 dependent reductions per warp and feed every lane's
 result back as its next input. In `block_reduce_sum`, only thread zero

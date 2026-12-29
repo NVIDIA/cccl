@@ -5,8 +5,6 @@
 
 #include <cub/block/block_reduce.cuh>
 
-#include <cuda/std/type_traits>
-
 #include <cuda_runtime_api.h>
 #include <device_side_benchmark.cuh>
 #include <nvbench_helper.cuh>
@@ -20,17 +18,11 @@ NVBENCH_DECLARE_ENUM_TYPE_STRINGS(
     return std::string{};
   })
 
-// BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC combines warp aggregates with a shared-memory atomic fetch_add
-template <typename T, cub::BlockReduceAlgorithm Algorithm>
-inline constexpr bool is_supported_v =
-  Algorithm != cub::BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC
-  || (sizeof(T) <= 8 && ::cuda::std::is_arithmetic_v<T>);
-
 template <int BlockSize, cub::BlockReduceAlgorithm Algorithm>
 struct benchmark_op_t
 {
   template <typename T>
-  __device__ __forceinline__ T operator()(T thread_data) const
+  _CCCL_DEVICE_API __forceinline__ T operator()(T thread_data) const
   {
     using BlockReduce = cub::BlockReduce<T, BlockSize, Algorithm>;
     using TempStorage = typename BlockReduce::TempStorage;
@@ -39,41 +31,20 @@ struct benchmark_op_t
     // Reuse one TempStorage across chained calls to mimic realistic workloads. BlockReduce needs a barrier before
     // reuse.
     __syncthreads();
-    return aggregate;
+    // Only thread zero receives the reduction, so the other threads keep their input.
+    return threadIdx.x == 0 ? aggregate : thread_data;
   }
 };
 
-template <int BlockSize, int Rounds, typename Action, typename T>
-__launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES void block_reduce_kernel(const Action action)
-{
-  const T seed = generate_per_thread_data<T>();
-  T data       = seed;
-  for (int i = 0; i < Rounds; ++i)
-  {
-    const T aggregate = action(data);
-    // BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC returns the same shared-memory word to every thread. Feeding that
-    // uniform value back would let the compiler fold the next round's warp shuffles, so only thread zero carries it.
-    data = threadIdx.x == 0 ? aggregate : seed;
-  }
-  sink(data);
-}
-
 template <typename T, int BlockSize, cub::BlockReduceAlgorithm Algorithm>
-void run_block_reduce(nvbench::state& state)
+_CCCL_HOST_API void run_block_reduce(nvbench::state& state)
 {
   using action_t              = benchmark_op_t<BlockSize, Algorithm>;
   constexpr int unroll_factor = 128; // compromise between compile time and noise
-  const auto& kernel          = block_reduce_kernel<BlockSize, unroll_factor, action_t, T>;
+  const auto& kernel          = benchmark_kernel<BlockSize, unroll_factor, action_t, T, false>;
   const int num_SMs     = state.get_device().value().get_number_of_sms(); // NOLINT(bugprone-unchecked-optional-access)
   int max_blocks_per_SM = 0;
   NVBENCH_CUDA_CALL_NOEXCEPT(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&max_blocks_per_SM, kernel, BlockSize, 0));
-  // NVBENCH_CUDA_CALL_NOEXCEPT swallows a failed occupancy query, which would leave
-  // max_blocks_per_SM at 0 and turn the launch into a bare cudaErrorInvalidConfiguration.
-  if (max_blocks_per_SM == 0)
-  {
-    state.skip("Skipping: no resident blocks for this type on this device.");
-    return;
-  }
   // Latency mode runs a single block so the chained reductions form one dependency chain, as in one DeviceReduce tile.
   const int grid_size = state.get_string("Mode") == "latency" ? 1 : max_blocks_per_SM * num_SMs;
   state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
@@ -82,30 +53,24 @@ void run_block_reduce(nvbench::state& state)
 }
 
 template <typename T, cub::BlockReduceAlgorithm Algorithm>
-void block_reduce(nvbench::state& state, nvbench::type_list<T, nvbench::enum_type<Algorithm>>)
+_CCCL_HOST_API void block_reduce(nvbench::state& state, nvbench::type_list<T, nvbench::enum_type<Algorithm>>)
 {
-  if constexpr (!is_supported_v<T, Algorithm>)
+  static_assert(Algorithm != cub::BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC, "Unsupported algorithm");
+  // BlockSize is a compile-time parameter of BlockReduce, so each axis value dispatches to its own instantiation.
+  switch (state.get_int64("BlockSize"))
   {
-    state.skip("Skipping: algorithm requires atomic addition for this type.");
-  }
-  else
-  {
-    // BlockSize is a compile-time parameter of BlockReduce, so each axis value dispatches to its own instantiation.
-    switch (state.get_int64("BlockSize"))
-    {
-      case 64:
-        return run_block_reduce<T, 64, Algorithm>(state);
-      case 128:
-        return run_block_reduce<T, 128, Algorithm>(state);
-      case 256:
-        return run_block_reduce<T, 256, Algorithm>(state);
-      case 512:
-        return run_block_reduce<T, 512, Algorithm>(state);
-      case 1024:
-        return run_block_reduce<T, 1024, Algorithm>(state);
-      default:
-        state.skip("Skipping: unsupported block size.");
-    }
+    case 64:
+      return run_block_reduce<T, 64, Algorithm>(state);
+    case 128:
+      return run_block_reduce<T, 128, Algorithm>(state);
+    case 256:
+      return run_block_reduce<T, 256, Algorithm>(state);
+    case 512:
+      return run_block_reduce<T, 512, Algorithm>(state);
+    case 1024:
+      return run_block_reduce<T, 1024, Algorithm>(state);
+    default:
+      state.skip("Skipping: unsupported block size.");
   }
 }
 
