@@ -153,7 +153,8 @@ CUB_TEST("DeviceSelect::UniqueByKey works with user provided memory and environm
   auto& reference_vals        = values.h_items;
   const auto num_selected_std = compute_unique_by_key_reference(reference_keys, reference_vals);
 
-  auto test_unique_by_key = [&](const auto& env) {
+  // Capture the reference count by value to avoid a GCC 7 ICE in this generic lambda.
+  auto test_unique_by_key = [&, num_selected_std](const auto& env) {
     const auto launch_stream = cuda::__call_or(cuda::get_stream, c2h::default_stream_ref(), env);
     size_t num_bytes         = 0;
     error                    = cub::DeviceSelect::UniqueByKey(
@@ -237,7 +238,8 @@ CUB_TEST("DeviceSelect::UniqueByKey works with user provided operator, memory an
   auto& reference_vals        = values.h_items;
   const auto num_selected_std = compute_unique_by_key_reference(reference_keys, reference_vals, op);
 
-  auto test_unique_by_key = [&](const auto& env) {
+  // Capture the reference count by value to avoid a GCC 7 ICE in this generic lambda.
+  auto test_unique_by_key = [&, num_selected_std](const auto& env) {
     const auto launch_stream = cuda::__call_or(cuda::get_stream, c2h::default_stream_ref(), env);
     size_t num_bytes         = 0;
     error                    = cub::DeviceSelect::UniqueByKey(
