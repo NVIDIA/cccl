@@ -94,8 +94,8 @@ __device__ __forceinline__ ScalarT div_floor_floating(ScalarT a, ScalarT b)
     return a / b;
   }
 
-  auto mod = std::fmod(a, b);
-  auto div = (a - mod) / b;
+  const auto mod = std::fmod(a, b);
+  auto div       = (a - mod) / b;
   if ((mod != 0) && (b < 0) != (mod < 0))
   {
     div -= ScalarT(1);
@@ -233,7 +233,7 @@ enum class OpType
   GE,
   GT,
   LE,
-  LT
+  LT,
 };
 
 template <typename ScalarT>
@@ -299,7 +299,7 @@ void fill_normal(thrust::device_vector<T>& v, int64_t n, int buf_idx)
 template <typename... Inputs, typename Output, typename TransformOp>
 void transform(cuda::std::tuple<Inputs...> inputs, Output output, int64_t n, TransformOp op, cudaStream_t stream)
 {
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::stream_ref{stream}
 #if !TUNE_BASE
     ,
@@ -556,7 +556,7 @@ try
       d_a,
       n,
       [] __device__(T a, T b) -> T {
-        auto diff = a - b;
+        const auto diff = a - b;
         return diff * diff;
       },
       s);
@@ -567,7 +567,7 @@ try
       d_b,
       n,
       [beta_val] __device__(T a, T b) -> T {
-        auto z = ::abs(a - b);
+        const auto z = ::abs(a - b);
         return z < beta_val ? T(0.5) * z * z / beta_val : z - T(0.5) * beta_val;
       },
       s);
@@ -578,7 +578,7 @@ try
       d_a,
       n,
       [delta_val] __device__(T a, T b) -> T {
-        auto z = ::abs(a - b);
+        const auto z = ::abs(a - b);
         return z < delta_val ? T(0.5) * z * z : delta_val * (z - T(0.5) * delta_val);
       },
       s);
@@ -738,7 +738,7 @@ try
       [beta, threshold] __device__(T a) -> T {
         using opmath_t     = opmath_type<T>;
         const opmath_t aop = static_cast<opmath_t>(a);
-        return (aop * beta) > threshold ? aop : (::log1p(std::exp(aop * beta))) / beta;
+        return (aop * beta) > threshold ? aop : ::log1p(std::exp(aop * beta)) / beta;
       },
       s);
 

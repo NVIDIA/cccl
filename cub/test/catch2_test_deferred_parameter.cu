@@ -59,7 +59,8 @@ CUB_TEST("Deferred problem-size conversion does not read the source on the host"
   const auto count = cuda::args::deferred{
     static_cast<count_t*>(nullptr),
     cuda::args::bounds<count_t{0}, count_t{20}>(),
-    cuda::args::bounds(count_t{10}, count_t{30})};
+    cuda::args::bounds(count_t{10}, count_t{30}),
+  };
   using offset_t        = cub::detail::num_items_offset_t<decltype(count)>;
   const auto kernel_arg = cub::detail::make_num_items_kernel_arg(count);
 
@@ -88,7 +89,8 @@ CUB_TEST("Deferred problem sizes accept the effective bound endpoints on device"
   const auto arg = cuda::args::deferred{
     device_count.data().get(),
     cuda::args::bounds<count_t{0}, count_t{20}>(),
-    cuda::args::bounds(count_t{10}, count_t{30})};
+    cuda::args::bounds(count_t{10}, count_t{30}),
+  };
 
   read_num_items<<<1, 1>>>(cub::detail::make_num_items_kernel_arg(arg), device_result.data().get());
   REQUIRE(cudaSuccess == cudaGetLastError());

@@ -38,7 +38,7 @@ CUB_TEST("cub::DeviceSelect::If accepts env with stream", "[select][env]", CUB_S
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::If(
+  const auto error = cub::DeviceSelect::If(
     input.begin(),
     output.begin(),
     num_selected.begin(),
@@ -71,7 +71,7 @@ CUB_TEST("cub::DeviceSelect::Flagged accepts env with stream", "[select][env]", 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::Flagged(
+  const auto error = cub::DeviceSelect::Flagged(
     input.begin(),
     flags.begin(),
     output.begin(),
@@ -105,7 +105,7 @@ CUB_TEST("cub::DeviceSelect::FlaggedIf accepts env with stream", "[select][env]"
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::FlaggedIf(
+  const auto error = cub::DeviceSelect::FlaggedIf(
     input.begin(),
     flags.begin(),
     output.begin(),
@@ -138,7 +138,7 @@ CUB_TEST("cub::DeviceSelect::Flagged in-place accepts env with stream", "[select
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::Flagged(
+  const auto error = cub::DeviceSelect::Flagged(
     data.begin(), flags.begin(), num_selected.begin(), static_cast<::cuda::std::int64_t>(data.size()), stream_ref);
   if (error != cudaSuccess)
   {
@@ -166,7 +166,7 @@ CUB_TEST("cub::DeviceSelect::If in-place accepts env with stream", "[select][env
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::If(
+  const auto error = cub::DeviceSelect::If(
     data.begin(), num_selected.begin(), static_cast<::cuda::std::int64_t>(data.size()), le, stream_ref);
   if (error != cudaSuccess)
   {
@@ -195,7 +195,7 @@ CUB_TEST("cub::DeviceSelect::FlaggedIf in-place accepts env with stream", "[sele
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::FlaggedIf(
+  const auto error = cub::DeviceSelect::FlaggedIf(
     data.begin(),
     flags.begin(),
     num_selected.begin(),
@@ -228,7 +228,7 @@ CUB_TEST("cub::DeviceSelect::Unique accepts env with stream", "[select][env]", C
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::Unique(
+  const auto error = cub::DeviceSelect::Unique(
     input.begin(), output.begin(), num_selected.begin(), static_cast<::cuda::std::int64_t>(input.size()), stream_ref);
   if (error != cudaSuccess)
   {
@@ -258,7 +258,7 @@ CUB_TEST("cub::DeviceSelect::Unique with custom equality_op accepts env with str
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::Unique(
+  const auto error = cub::DeviceSelect::Unique(
     input.begin(),
     output.begin(),
     num_selected.begin(),
@@ -292,7 +292,7 @@ CUB_TEST("cub::DeviceSelect::Unique in-place accepts env with stream", "[select]
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::Unique(
+  const auto error = cub::DeviceSelect::Unique(
     data.begin(), num_selected.begin(), static_cast<::cuda::std::int64_t>(data.size()), stream_ref);
   if (error != cudaSuccess)
   {
@@ -324,7 +324,7 @@ CUB_TEST("cub::DeviceSelect::Unique in-place with custom equality_op accepts env
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::Unique(
+  const auto error = cub::DeviceSelect::Unique(
     data.begin(), num_selected.begin(), static_cast<::cuda::std::int64_t>(data.size()), eq_mod3, stream_ref);
   if (error != cudaSuccess)
   {

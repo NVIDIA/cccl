@@ -165,7 +165,7 @@ ciphertext plaintext::encrypt() const
   ctx.parallel_for(l.shape(), l.read(), c.data().write()).set_symbol("encrypt")->*
     [] _CCCL_DEVICE(size_t i, auto dptxt, auto dctxt) {
       // A super safe encryption !
-      dctxt(i) = ((uint64_t) (dptxt(i)) << 32 | 0x4);
+      dctxt(i) = ((uint64_t) dptxt(i) << 32 | 0x4);
     };
 
   return c;
@@ -189,9 +189,9 @@ int main()
   plaintext pB(ctx, vB);
   pB.set_symbol("B");
 
-  auto eA  = pA.encrypt();
-  auto eB  = pB.encrypt();
-  auto out = circuit(eA, eB);
+  const auto eA  = pA.encrypt();
+  const auto eB  = pB.encrypt();
+  const auto out = circuit(eA, eB);
 
   std::vector<char> v_out;
   out.decrypt().convert_to_vector(v_out);

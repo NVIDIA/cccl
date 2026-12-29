@@ -74,7 +74,7 @@ _CCCL_DEVICE double reduce_max(thread_hierarchy_t& t, double local_max)
   return error(0);
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   context ctx;
 
@@ -102,7 +102,7 @@ int main(int argc, char** argv)
   auto lA    = ctx.logical_data(shape_of<slice<double, 2>>(m, n));
   auto lAnew = ctx.logical_data(lA.shape());
 
-  auto all_devs = exec_place::all_devices();
+  const auto all_devs = exec_place::all_devices();
 
   ctx.parallel_for(blocked_partition(), all_devs, lA.shape(), lA.write(), lAnew.write()).set_symbol("init")->*
     [=] _CCCL_DEVICE(size_t i, size_t j, auto A, auto Anew) {
@@ -120,7 +120,7 @@ int main(int argc, char** argv)
   auto spec = con(con<64>(), mem(sizeof(double)));
 
   ctx.launch(spec, all_devs, lA.rw(), lAnew.write())->*[iter_max, tol, n, m] _CCCL_DEVICE(auto t, auto A, auto Anew) {
-    auto ti = t.inner();
+    const auto ti = t.inner();
     for (size_t iter = 0; iter < iter_max; iter++)
     {
       // thread-local maximum error

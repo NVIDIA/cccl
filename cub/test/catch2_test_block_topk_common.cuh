@@ -116,7 +116,7 @@ c2h::host_vector<KeyT> gen_keys_from_boundary_key(int num_items, int k, int over
 
   // Slot 0 of each non-empty side is pinned to `boundary_succ` /
   // `boundary_pred` so the sieve discriminates adjacent bit patterns.
-  auto fill_keys = [&](auto above_gen, auto below_gen, auto boundary_key_gen) {
+  const auto fill_keys = [&](auto above_gen, auto below_gen, auto boundary_key_gen) {
     int idx = 0;
     for (int i = 0; i < num_above_k; ++i, ++idx)
     {

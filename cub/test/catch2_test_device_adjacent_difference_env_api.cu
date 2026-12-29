@@ -34,7 +34,7 @@ CUB_TEST("cub::DeviceAdjacentDifference::SubtractLeftCopy accepts stream", "[adj
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceAdjacentDifference::SubtractLeftCopy(
+  const auto error = cub::DeviceAdjacentDifference::SubtractLeftCopy(
     input.begin(), output.begin(), input.size(), cuda::std::minus{}, stream_ref);
   if (error != cudaSuccess)
   {
@@ -56,7 +56,8 @@ CUB_TEST("cub::DeviceAdjacentDifference::SubtractLeft accepts stream", "[adjacen
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceAdjacentDifference::SubtractLeft(data.begin(), data.size(), cuda::std::minus{}, stream_ref);
+  const auto error =
+    cub::DeviceAdjacentDifference::SubtractLeft(data.begin(), data.size(), cuda::std::minus{}, stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceAdjacentDifference::SubtractLeft failed with status: " << error << '\n';
@@ -79,7 +80,7 @@ CUB_TEST("cub::DeviceAdjacentDifference::SubtractRightCopy accepts stream", "[ad
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceAdjacentDifference::SubtractRightCopy(
+  const auto error = cub::DeviceAdjacentDifference::SubtractRightCopy(
     input.begin(), output.begin(), input.size(), cuda::std::minus{}, stream_ref);
   if (error != cudaSuccess)
   {
@@ -102,7 +103,8 @@ CUB_TEST("cub::DeviceAdjacentDifference::SubtractRight accepts stream", "[adjace
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceAdjacentDifference::SubtractRight(data.begin(), data.size(), cuda::std::minus{}, stream_ref);
+  const auto error =
+    cub::DeviceAdjacentDifference::SubtractRight(data.begin(), data.size(), cuda::std::minus{}, stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceAdjacentDifference::SubtractRight failed with status: " << error << '\n';

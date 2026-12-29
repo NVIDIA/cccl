@@ -68,11 +68,11 @@ CUB_TEST_CASE("DeviceCopy::Batched works with default environment", "[copy][devi
   const int num_ranges = 3;
 
   const thrust::counting_iterator<int> iota(0);
-  auto input_it = thrust::make_transform_iterator(
+  const auto input_it = thrust::make_transform_iterator(
     iota, index_to_ptr<const int>{thrust::raw_pointer_cast(d_src.data()), thrust::raw_pointer_cast(d_offsets.data())});
-  auto output_it = thrust::make_transform_iterator(
+  const auto output_it = thrust::make_transform_iterator(
     iota, index_to_ptr<int>{thrust::raw_pointer_cast(d_dst.data()), thrust::raw_pointer_cast(d_offsets.data())});
-  auto sizes = thrust::make_transform_iterator(iota, get_size{thrust::raw_pointer_cast(d_offsets.data())});
+  const auto sizes = thrust::make_transform_iterator(iota, get_size{thrust::raw_pointer_cast(d_offsets.data())});
 
   REQUIRE(cudaSuccess == cub::DeviceCopy::Batched(input_it, output_it, sizes, num_ranges));
 
@@ -91,17 +91,17 @@ CUB_TEST("DeviceCopy::Batched uses environment", "[copy][device]", CUB_SMALL)
   const int num_ranges = 3;
 
   const thrust::counting_iterator<int> iota(0);
-  auto input_it = thrust::make_transform_iterator(
+  const auto input_it = thrust::make_transform_iterator(
     iota, index_to_ptr<const int>{thrust::raw_pointer_cast(d_src.data()), thrust::raw_pointer_cast(d_offsets.data())});
-  auto output_it = thrust::make_transform_iterator(
+  const auto output_it = thrust::make_transform_iterator(
     iota, index_to_ptr<int>{thrust::raw_pointer_cast(d_dst.data()), thrust::raw_pointer_cast(d_offsets.data())});
-  auto sizes = thrust::make_transform_iterator(iota, get_size{thrust::raw_pointer_cast(d_offsets.data())});
+  const auto sizes = thrust::make_transform_iterator(iota, get_size{thrust::raw_pointer_cast(d_offsets.data())});
 
   size_t expected_bytes_allocated{};
   REQUIRE(
     cudaSuccess == cub::DeviceCopy::Batched(nullptr, expected_bytes_allocated, input_it, output_it, sizes, num_ranges));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_copy_batched(input_it, output_it, sizes, num_ranges, env);
 
@@ -118,11 +118,11 @@ CUB_TEST_CASE("DeviceCopy::Batched uses custom stream", "[copy][device]", CUB_SM
   const int num_ranges = 3;
 
   const thrust::counting_iterator<int> iota(0);
-  auto input_it = thrust::make_transform_iterator(
+  const auto input_it = thrust::make_transform_iterator(
     iota, index_to_ptr<const int>{thrust::raw_pointer_cast(d_src.data()), thrust::raw_pointer_cast(d_offsets.data())});
-  auto output_it = thrust::make_transform_iterator(
+  const auto output_it = thrust::make_transform_iterator(
     iota, index_to_ptr<int>{thrust::raw_pointer_cast(d_dst.data()), thrust::raw_pointer_cast(d_offsets.data())});
-  auto sizes = thrust::make_transform_iterator(iota, get_size{thrust::raw_pointer_cast(d_offsets.data())});
+  const auto sizes = thrust::make_transform_iterator(iota, get_size{thrust::raw_pointer_cast(d_offsets.data())});
 
   cudaStream_t custom_stream;
   REQUIRE(cudaSuccess == cudaStreamCreate(&custom_stream));
@@ -131,8 +131,8 @@ CUB_TEST_CASE("DeviceCopy::Batched uses custom stream", "[copy][device]", CUB_SM
   REQUIRE(
     cudaSuccess == cub::DeviceCopy::Batched(nullptr, expected_bytes_allocated, input_it, output_it, sizes, num_ranges));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   device_copy_batched(input_it, output_it, sizes, num_ranges, env);
 
@@ -185,15 +185,15 @@ CUB_TEST("DeviceCopy::Batched can be tuned", "[copy][device]", CUB_SMALL, block_
   constexpr int items_per_range = 2;
 
   const cuda::counting_iterator<int> iota(0);
-  auto input_it = cuda::make_transform_iterator(
+  const auto input_it = cuda::make_transform_iterator(
     iota, index_to_ptr<const int>{thrust::raw_pointer_cast(d_src.data()), thrust::raw_pointer_cast(d_offsets.data())});
-  auto output_it = thrust::make_transform_iterator(
+  const auto output_it = thrust::make_transform_iterator(
     iota, index_to_ptr<int>{thrust::raw_pointer_cast(d_dst.data()), thrust::raw_pointer_cast(d_offsets.data())});
 
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_extracting_constant_iterator sizes(items_per_range, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(batch_copy_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(batch_copy_tuning<target_block_size>{});
 
   device_copy_batched(input_it, output_it, sizes, num_ranges, env);
 
@@ -214,9 +214,9 @@ CUB_TEST("DeviceCopy::Batched tuning can be modified", "[copy][device]", CUB_SMA
   constexpr int items_per_range = 2;
 
   const cuda::counting_iterator<int> iota(0);
-  auto input_it = cuda::make_transform_iterator(
+  const auto input_it = cuda::make_transform_iterator(
     iota, index_to_ptr<const int>{thrust::raw_pointer_cast(d_src.data()), thrust::raw_pointer_cast(d_offsets.data())});
-  auto output_it = thrust::make_transform_iterator(
+  const auto output_it = thrust::make_transform_iterator(
     iota, index_to_ptr<int>{thrust::raw_pointer_cast(d_dst.data()), thrust::raw_pointer_cast(d_offsets.data())});
 
   c2h::device_vector<unsigned int> d_block_size(1);
@@ -230,7 +230,7 @@ CUB_TEST("DeviceCopy::Batched tuning can be modified", "[copy][device]", CUB_SMA
     d_block_size[0] = 0;
   }
 
-  auto env = cuda::execution::tune(batch_copy_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(batch_copy_tuning_transform<target_block_size>{});
 
   device_copy_batched(input_it, output_it, sizes, num_ranges, env);
 

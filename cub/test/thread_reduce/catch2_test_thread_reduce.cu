@@ -293,7 +293,8 @@ CUB_TEST(
   c2h::host_vector<value_t> h_in = d_in;
   for (int num_items = 1; num_items <= max_size; ++num_items)
   {
-    auto reference_result = std::accumulate(h_in.begin(), h_in.begin() + num_items, operator_identity, std_reduce_op);
+    const auto reference_result =
+      std::accumulate(h_in.begin(), h_in.begin() + num_items, operator_identity, std_reduce_op);
     run_thread_reduce_kernel(num_items, d_in, d_out, reduce_op);
     verify_results(reference_result, c2h::host_vector<value_t>(d_out)[0]);
   }
@@ -313,7 +314,8 @@ CUB_TEST("ThreadReduce Floating-Point Type Tests", "[reduce][thread]", CUB_SMALL
   c2h::host_vector<value_t> h_in = d_in;
   for (int num_items = 1; num_items <= max_size; ++num_items)
   {
-    auto reference_result = std::accumulate(h_in.begin(), h_in.begin() + num_items, operator_identity, std_reduce_op);
+    const auto reference_result =
+      std::accumulate(h_in.begin(), h_in.begin() + num_items, operator_identity, std_reduce_op);
     run_thread_reduce_kernel(num_items, d_in, d_out, reduce_op);
     verify_results(reference_result, c2h::host_vector<value_t>(d_out)[0]);
   }
@@ -339,7 +341,7 @@ CUB_TEST("ThreadReduce Narrow PrecisionType Tests",
   for (int num_items = 1; num_items <= max_size; ++num_items)
   {
     CAPTURE(c2h::type_name<value_t>(), num_items, c2h::type_name<decltype(reduce_op)>());
-    auto reference_result =
+    const auto reference_result =
       std::accumulate(h_in_float.begin(), h_in_float.begin() + num_items, operator_identity, std_reduce_op);
     run_thread_reduce_kernel(num_items, d_in, d_out, reduce_op);
     verify_results(reference_result, float{c2h::host_vector<value_t>(d_out)[0]});
@@ -353,8 +355,8 @@ CUB_TEST("ThreadReduce Container Tests", "[reduce][thread]", CUB_SMALL)
   c2h::device_vector<int> d_in(max_size);
   c2h::device_vector<int> d_out(1);
   c2h::gen(C2H_SEED(num_seeds), d_in);
-  c2h::host_vector<int> h_in = d_in;
-  auto reference_result      = std::accumulate(h_in.begin(), h_in.end(), 0, std::plus<int>{});
+  c2h::host_vector<int> h_in  = d_in;
+  const auto reference_result = std::accumulate(h_in.begin(), h_in.end(), 0, std::plus<int>{});
 
   thread_reduce_kernel_array<max_size>
     <<<1, 1>>>(thrust::raw_pointer_cast(d_in.data()), thrust::raw_pointer_cast(d_out.data()), cuda::std::plus<>{});

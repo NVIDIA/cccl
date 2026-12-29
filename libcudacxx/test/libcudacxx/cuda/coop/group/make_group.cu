@@ -25,7 +25,7 @@
 template <template <class...> class GroupTempl, class... Args>
 __device__ void test_make_group(Args&&... args)
 {
-  auto group = coop::make_group<GroupTempl>(cuda::std::forward<Args>(args)...);
+  auto group = coop::make_group<GroupTempl>(cuda::std::forward<Args>(args)...); // NOLINT(misc-const-correctness)
 
   static_assert(cuda::std::is_same_v<decltype(GroupTempl{cuda::std::forward<Args>(args)...}), decltype(group)>);
 

@@ -778,7 +778,8 @@ C2H_TEST("Transform works with C++ source operations", "[transform]")
   // Test key including flag that this uses C++ source
   const std::optional<std::string> test_key = std::format("cpp_source_test_{}_{}", num_items, typeid(T).name());
 
-  auto& cache = fixture<transform_build_cache_t, Transform_IntegralTypes_Fixture_Tag>::get_or_create().get_value();
+  const auto& cache =
+    fixture<transform_build_cache_t, Transform_IntegralTypes_Fixture_Tag>::get_or_create().get_value();
   std::optional<transform_build_cache_t> cache_opt = cache;
 
   unary_transform(input_ptr, output_ptr, num_items, op, cache_opt, test_key);
@@ -875,7 +876,12 @@ C2H_TEST("Transform works with a C++ source operation converting bfloat16 to hal
 
   // Values exactly representable in both formats, plus one that only half overflows to infinity.
   const std::vector<__nv_bfloat16> input{
-    __nv_bfloat16{1.0f}, __nv_bfloat16{-2.5f}, __nv_bfloat16{0.125f}, __nv_bfloat16{2.75f}, __nv_bfloat16{65536.0f}};
+    __nv_bfloat16{1.0f},
+    __nv_bfloat16{-2.5f},
+    __nv_bfloat16{0.125f},
+    __nv_bfloat16{2.75f},
+    __nv_bfloat16{65536.0f},
+  };
   pointer_t<__nv_bfloat16> input_ptr(input);
   pointer_t<__half> output_ptr(input.size());
   std::optional<transform_build_cache_t> no_cache = std::nullopt;

@@ -28,7 +28,7 @@ C2H_CCCLRT_TEST("locality domain memory pool of a non-localized device", "[memor
 
   SECTION("A device-backed ref yields the plain device default pool")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       const cuda::__logical_device_ref ref{dev};
 
@@ -68,7 +68,7 @@ C2H_CCCLRT_TEST("locality domain memory pool", "[memory_resource][locality_domai
 
   SECTION("Every domain has a pool with a real handle")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       for (auto& domain : dev.__locality_domains())
       {
@@ -82,7 +82,7 @@ C2H_CCCLRT_TEST("locality domain memory pool", "[memory_resource][locality_domai
     // A localized pool that fell back to the device default would allocate from the wrong place and
     // silently lose the locality the caller asked for. A device that reports no locality domains
     // yields one whole-device ref, which correctly maps to the device default pool.
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       const auto device_pool = cuda::device_default_memory_pool(dev);
 
@@ -102,9 +102,9 @@ C2H_CCCLRT_TEST("locality domain memory pool", "[memory_resource][locality_domai
 
   SECTION("Domains of one device have distinct pools")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
-      auto domains = dev.__locality_domains();
+      const auto domains = dev.__locality_domains();
 
       for (cuda::std::size_t i = 0; i < domains.size(); ++i)
       {
@@ -123,9 +123,9 @@ C2H_CCCLRT_TEST("locality domain memory pool", "[memory_resource][locality_domai
 
   SECTION("Domains of different devices have distinct pools")
   {
-    for (auto lhs_dev : cuda::devices)
+    for (const auto lhs_dev : cuda::devices)
     {
-      for (auto rhs_dev : cuda::devices)
+      for (const auto rhs_dev : cuda::devices)
       {
         if (lhs_dev == rhs_dev)
         {
@@ -148,7 +148,7 @@ C2H_CCCLRT_TEST("locality domain memory pool", "[memory_resource][locality_domai
     // Comparing handles alone would also pass if the pools were queried again, because the driver
     // returns the same default handle every time. Comparing the address proves that the `once_flag`
     // held and that the array was built once.
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       for (auto& domain : dev.__locality_domains())
       {
@@ -165,7 +165,7 @@ C2H_CCCLRT_TEST("locality domain memory pool", "[memory_resource][locality_domai
   {
     // The cache is keyed by device ordinal and domain id, not by the identity of the ref, so an
     // equal ref built by hand must land on the same pool.
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       for (auto& domain : dev.__locality_domains())
       {
@@ -182,7 +182,7 @@ C2H_CCCLRT_TEST("locality domain memory pool", "[memory_resource][locality_domai
   {
     test::empty_driver_stack();
 
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       for (auto& domain : dev.__locality_domains())
       {
@@ -219,7 +219,7 @@ C2H_CCCLRT_TEST("locality domain memory pool", "[memory_resource][locality_domai
 
   SECTION("Every domain pool allocates usable device memory")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       const cuda::__ensure_current_context guard{dev};
 

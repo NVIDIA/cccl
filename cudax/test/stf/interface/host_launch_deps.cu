@@ -36,13 +36,13 @@ void test_stream_basic()
   }
 
   stream_ctx ctx;
-  auto lX = ctx.logical_data(X);
+  const auto lX = ctx.logical_data(X);
 
   auto scope = ctx.host_launch();
   scope.add_deps(task_dep_untyped(lX, access_mode::read));
   scope->*[](host_launch_deps& deps) {
     EXPECT(deps.size() == 1);
-    auto sX = deps.get<slice<double>>(0);
+    const auto sX = deps.get<slice<double>>(0);
     for (size_t i = 0; i < 64; i++)
     {
       EXPECT(sX(i) == static_cast<double>(i));
@@ -64,16 +64,16 @@ void test_stream_multiple_deps()
   }
 
   stream_ctx ctx;
-  auto lX = ctx.logical_data(X);
-  auto lY = ctx.logical_data(Y);
+  const auto lX = ctx.logical_data(X);
+  const auto lY = ctx.logical_data(Y);
 
   auto scope = ctx.host_launch();
   scope.add_deps(task_dep_untyped(lX, access_mode::read));
   scope.add_deps(task_dep_untyped(lY, access_mode::read));
   scope->*[](host_launch_deps& deps) {
     EXPECT(deps.size() == 2);
-    auto sX = deps.get<slice<double>>(0);
-    auto sY = deps.get<slice<double>>(1);
+    const auto sX = deps.get<slice<double>>(0);
+    const auto sY = deps.get<slice<double>>(1);
     for (size_t i = 0; i < 32; i++)
     {
       EXPECT(sX(i) == static_cast<double>(i));
@@ -102,7 +102,7 @@ void test_stream_user_data()
     EXPECT(deps.size() == 0);
     EXPECT(deps.user_data() != nullptr);
     EXPECT(deps.user_data_size() == sizeof(my_ctx));
-    auto* u = static_cast<my_ctx*>(deps.user_data());
+    const auto* u = static_cast<my_ctx*>(deps.user_data());
     EXPECT(u->magic == 42);
     EXPECT(u->value == 3.14);
   };
@@ -120,12 +120,12 @@ void test_stream_write_back()
   }
 
   stream_ctx ctx;
-  auto lX = ctx.logical_data(X);
+  const auto lX = ctx.logical_data(X);
 
   auto scope = ctx.host_launch();
   scope.add_deps(task_dep_untyped(lX, access_mode::rw));
   scope->*[](host_launch_deps& deps) {
-    auto sX = deps.get<slice<double>>(0);
+    const auto sX = deps.get<slice<double>>(0);
     for (size_t i = 0; i < 64; i++)
     {
       sX(i) = static_cast<double>(i * 2);
@@ -166,12 +166,12 @@ void test_stream_chained()
   }
 
   stream_ctx ctx;
-  auto lX = ctx.logical_data(X);
+  const auto lX = ctx.logical_data(X);
 
   auto s1 = ctx.host_launch();
   s1.add_deps(task_dep_untyped(lX, access_mode::rw));
   s1->*[](host_launch_deps& deps) {
-    auto sX = deps.get<slice<double>>(0);
+    const auto sX = deps.get<slice<double>>(0);
     for (size_t i = 0; i < 64; i++)
     {
       sX(i) *= 2.0;
@@ -181,7 +181,7 @@ void test_stream_chained()
   auto s2 = ctx.host_launch();
   s2.add_deps(task_dep_untyped(lX, access_mode::rw));
   s2->*[](host_launch_deps& deps) {
-    auto sX = deps.get<slice<double>>(0);
+    const auto sX = deps.get<slice<double>>(0);
     for (size_t i = 0; i < 64; i++)
     {
       sX(i) += 10.0;
@@ -212,13 +212,13 @@ void test_graph_basic()
   }
 
   graph_ctx ctx;
-  auto lX = ctx.logical_data(X);
+  const auto lX = ctx.logical_data(X);
 
   auto scope = ctx.host_launch();
   scope.add_deps(task_dep_untyped(lX, access_mode::read));
   scope->*[](host_launch_deps& deps) {
     EXPECT(deps.size() == 1);
-    auto sX = deps.get<slice<double>>(0);
+    const auto sX = deps.get<slice<double>>(0);
     for (size_t i = 0; i < 64; i++)
     {
       EXPECT(sX(i) == static_cast<double>(i));
@@ -240,16 +240,16 @@ void test_graph_multiple_deps()
   }
 
   graph_ctx ctx;
-  auto lX = ctx.logical_data(X);
-  auto lY = ctx.logical_data(Y);
+  const auto lX = ctx.logical_data(X);
+  const auto lY = ctx.logical_data(Y);
 
   auto scope = ctx.host_launch();
   scope.add_deps(task_dep_untyped(lX, access_mode::read));
   scope.add_deps(task_dep_untyped(lY, access_mode::read));
   scope->*[](host_launch_deps& deps) {
     EXPECT(deps.size() == 2);
-    auto sX = deps.get<slice<double>>(0);
-    auto sY = deps.get<slice<double>>(1);
+    const auto sX = deps.get<slice<double>>(0);
+    const auto sY = deps.get<slice<double>>(1);
     for (size_t i = 0; i < 32; i++)
     {
       EXPECT(sX(i) == static_cast<double>(i));
@@ -278,7 +278,7 @@ void test_graph_user_data()
     EXPECT(deps.size() == 0);
     EXPECT(deps.user_data() != nullptr);
     EXPECT(deps.user_data_size() == sizeof(my_ctx));
-    auto* u = static_cast<my_ctx*>(deps.user_data());
+    const auto* u = static_cast<my_ctx*>(deps.user_data());
     EXPECT(u->magic == 42);
     EXPECT(u->value == 3.14);
   };
@@ -296,12 +296,12 @@ void test_graph_write_back()
   }
 
   graph_ctx ctx;
-  auto lX = ctx.logical_data(X);
+  const auto lX = ctx.logical_data(X);
 
   auto scope = ctx.host_launch();
   scope.add_deps(task_dep_untyped(lX, access_mode::rw));
   scope->*[](host_launch_deps& deps) {
-    auto sX = deps.get<slice<double>>(0);
+    const auto sX = deps.get<slice<double>>(0);
     for (size_t i = 0; i < 64; i++)
     {
       sX(i) = static_cast<double>(i * 2);
@@ -342,12 +342,12 @@ void test_graph_chained()
   }
 
   graph_ctx ctx;
-  auto lX = ctx.logical_data(X);
+  const auto lX = ctx.logical_data(X);
 
   auto s1 = ctx.host_launch();
   s1.add_deps(task_dep_untyped(lX, access_mode::rw));
   s1->*[](host_launch_deps& deps) {
-    auto sX = deps.get<slice<double>>(0);
+    const auto sX = deps.get<slice<double>>(0);
     for (size_t i = 0; i < 64; i++)
     {
       sX(i) *= 2.0;
@@ -357,7 +357,7 @@ void test_graph_chained()
   auto s2 = ctx.host_launch();
   s2.add_deps(task_dep_untyped(lX, access_mode::rw));
   s2->*[](host_launch_deps& deps) {
-    auto sX = deps.get<slice<double>>(0);
+    const auto sX = deps.get<slice<double>>(0);
     for (size_t i = 0; i < 64; i++)
     {
       sX(i) += 10.0;

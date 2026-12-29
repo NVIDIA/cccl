@@ -138,7 +138,15 @@ CUB_TEST("Test tex-obj texture iterator", "[iterator]", CUB_SMALL, types)
   c2h::host_vector<T> h_data(d_data);
 
   const auto h_reference = c2h::host_vector<T>{
-    h_data[0], h_data[100], h_data[1000], h_data[10000], h_data[1], h_data[21], h_data[11], h_data[0]};
+    h_data[0],
+    h_data[100],
+    h_data[1000],
+    h_data[10000],
+    h_data[1],
+    h_data[21],
+    h_data[11],
+    h_data[0],
+  };
   cub::TexObjInputIterator<T> d_obj_itr;
 
   CubDebugExit(
@@ -164,7 +172,8 @@ CUB_TEST("Test texture transform iterator", "[iterator]", CUB_SMALL, types)
     op(h_data[1]),
     op(h_data[21]),
     op(h_data[11]),
-    op(h_data[0])};
+    op(h_data[0]),
+  };
 
   using TextureIterator = cub::TexObjInputIterator<T>;
   TextureIterator d_tex_itr;

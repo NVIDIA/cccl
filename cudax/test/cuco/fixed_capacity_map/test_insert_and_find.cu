@@ -187,16 +187,22 @@ C2H_TEST(
   auto mr           = ::cuda::device_default_memory_pool(stream.device());
   const auto policy = ::cuda::execution::gpu.with(::cuda::get_stream, stream).with(::cuda::mr::get_memory_resource, mr);
 
-  map_type map{stream,
-               mr,
-               ::cuda::std::size_t{num_keys} * 2,
-               cudax::cuco::empty_key{empty_key_sentinel},
-               cudax::cuco::empty_value{empty_value_sentinel}};
+  map_type map{
+    stream,
+    mr,
+    ::cuda::std::size_t{num_keys} * 2,
+    cudax::cuco::empty_key{empty_key_sentinel},
+    cudax::cuco::empty_value{empty_value_sentinel},
+  };
 
   const auto initial_pairs = ::cuda::transform_iterator{
-    ::cuda::counting_iterator<::cuda::std::int32_t>{0}, iota_pair<value_type>{initial_payload_offset}};
+    ::cuda::counting_iterator<::cuda::std::int32_t>{0},
+    iota_pair<value_type>{initial_payload_offset},
+  };
   const auto duplicate_pairs = ::cuda::transform_iterator{
-    ::cuda::counting_iterator<::cuda::std::int32_t>{0}, iota_pair<value_type>{duplicate_payload_offset}};
+    ::cuda::counting_iterator<::cuda::std::int32_t>{0},
+    iota_pair<value_type>{duplicate_payload_offset},
+  };
 
   auto found    = ::cuda::make_buffer<mapped_type>(stream, mr, num_keys, mapped_type{0});
   auto inserted = ::cuda::make_buffer<::cuda::std::int32_t>(stream, mr, num_keys, 0);
@@ -390,11 +396,13 @@ C2H_TEST("fixed_capacity_map insert_and_find supports a nontrivial payload defau
   auto mr           = ::cuda::device_default_memory_pool(stream.device());
   const auto policy = ::cuda::execution::gpu.with(::cuda::get_stream, stream).with(::cuda::mr::get_memory_resource, mr);
 
-  map_type map{stream,
-               mr,
-               ::cuda::std::size_t{num_keys} * 2,
-               cudax::cuco::empty_key<key_type>{key_type{-1}},
-               cudax::cuco::empty_value<mapped_type>{mapped_type{-1}}};
+  map_type map{
+    stream,
+    mr,
+    ::cuda::std::size_t{num_keys} * 2,
+    cudax::cuco::empty_key<key_type>{key_type{-1}},
+    cudax::cuco::empty_value<mapped_type>{mapped_type{-1}},
+  };
 
   const auto first           = ::cuda::counting_iterator<::cuda::std::int32_t>{0};
   const auto last            = first + num_keys;

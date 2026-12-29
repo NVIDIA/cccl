@@ -78,7 +78,7 @@ template <typename EnvT, typename AlgorithmCallable>
 [[nodiscard]] CUB_RUNTIME_FUNCTION cudaError_t dispatch_with_env(const EnvT& env, AlgorithmCallable&& algorithm_callable)
 {
   // Query stream from environment
-  auto stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{cudaStream_t{}}, env);
+  const auto stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{cudaStream_t{}}, env);
 
   // Query memory resource from environment
   auto mr = ::cuda::__call_or(::cuda::mr::get_memory_resource, detail::device_memory_resource{}, env);
@@ -130,8 +130,8 @@ dispatch_with_env_and_runs_on(const EnvT& env, const AlgorithmCallable& algorith
 {
   static_assert(!::cuda::std::execution::__queryable_with<EnvT, experimental::__get_runs_on_t>,
                 "runs_on should be used inside guarantee to have an effect.");
-  auto guarantees = ::cuda::__call_or(::cuda::execution::__get_guarantees, ::cuda::std::execution::env<>{}, env);
-  auto runs_on    = ::cuda::__call_or(experimental::__get_runs_on, experimental::RunsOn{}, guarantees);
+  const auto guarantees = ::cuda::__call_or(::cuda::execution::__get_guarantees, ::cuda::std::execution::env<>{}, env);
+  auto runs_on          = ::cuda::__call_or(experimental::__get_runs_on, experimental::RunsOn{}, guarantees);
 
   return _CUB::detail::dispatch_with_env(
     env, [&](auto&& tuning, void* d_temp_storage, size_t& temp_storage_bytes, ::cudaStream_t stream) {
@@ -204,7 +204,7 @@ template <typename EnvT, typename AlgorithmCallable>
   void* d_temp_storage, size_t& temp_storage_bytes, const EnvT& env, AlgorithmCallable&& algorithm_callable)
 {
   // Query stream from environment
-  auto stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{cudaStream_t{}}, env);
+  const auto stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{cudaStream_t{}}, env);
 
   // Query tuning from environment
   const auto tuning = ::cuda::__call_or(::cuda::execution::__get_tuning, ::cuda::std::execution::env<>{}, env);
@@ -231,8 +231,8 @@ template <typename EnvT, typename AlgorithmCallable>
 {
   static_assert(!::cuda::std::execution::__queryable_with<EnvT, experimental::__get_runs_on_t>,
                 "runs_on should be used inside guarantee to have an effect.");
-  auto guarantees = ::cuda::__call_or(::cuda::execution::__get_guarantees, ::cuda::std::execution::env<>{}, env);
-  auto runs_on    = ::cuda::__call_or(experimental::__get_runs_on, experimental::RunsOn{}, guarantees);
+  const auto guarantees = ::cuda::__call_or(::cuda::execution::__get_guarantees, ::cuda::std::execution::env<>{}, env);
+  auto runs_on          = ::cuda::__call_or(experimental::__get_runs_on, experimental::RunsOn{}, guarantees);
 
   // Preserve the separate storage query so callers can size storage without a device.
   return _CUB::detail::dispatch_with_env(

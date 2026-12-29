@@ -68,7 +68,7 @@ __device__ void test_group_by(Config config)
                       cuda::gpu_thread, parent_group, prev_mapping_result))>);
 
       const coop::group_by mapping{cuda::std::cw<N>};
-      auto result  = mapping.map(cuda::gpu_thread, parent_group, prev_mapping_result);
+      auto result  = mapping.map(cuda::gpu_thread, parent_group, prev_mapping_result); // NOLINT(misc-const-correctness)
       using Result = decltype(result);
 
       static_assert(Result::static_group_count() == 32 / N);
@@ -124,7 +124,7 @@ __device__ void test_group_by(Config config)
                       cuda::gpu_thread, parent_group, prev_mapping_result))>);
 
       const coop::group_by mapping{static_cast<cuda::std::uint32_t>(N)};
-      auto result  = mapping.map(cuda::gpu_thread, parent_group, prev_mapping_result);
+      auto result  = mapping.map(cuda::gpu_thread, parent_group, prev_mapping_result); // NOLINT(misc-const-correctness)
       using Result = decltype(result);
 
       static_assert(Result::static_group_count() == cuda::std::dynamic_extent);
@@ -190,6 +190,7 @@ __device__ void test_group_by_non_exhaustive(Config config)
                       coop::non_exhaustive, cuda::gpu_thread, parent_group, prev_mapping_result))>);
 
       const coop::group_by mapping{cuda::std::cw<N>};
+      // NOLINTNEXTLINE(misc-const-correctness)
       auto result  = mapping.map(coop::non_exhaustive, cuda::gpu_thread, parent_group, prev_mapping_result);
       using Result = decltype(result);
 
@@ -251,6 +252,7 @@ __device__ void test_group_by_non_exhaustive(Config config)
                       coop::non_exhaustive, cuda::gpu_thread, parent_group, prev_mapping_result))>);
 
       const coop::group_by mapping{static_cast<cuda::std::uint32_t>(N)};
+      // NOLINTNEXTLINE(misc-const-correctness)
       auto result  = mapping.map(coop::non_exhaustive, cuda::gpu_thread, parent_group, prev_mapping_result);
       using Result = decltype(result);
 

@@ -137,7 +137,7 @@ _CCCL_HOST_DEVICE_API inline complex<float> ccoshf(const complex<float>& z)
 
 _CCCL_HOST_DEVICE_API inline complex<float> ccosf(const complex<float>& z)
 {
-  return (ccoshf(complex<float>(-z.imag(), z.real())));
+  return ccoshf(complex<float>(-z.imag(), z.real()));
 }
 } // namespace detail::complex
 

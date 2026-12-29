@@ -113,14 +113,16 @@ generate_lhs_rhs(std::size_t num_items_lhs, std::size_t num_items_rhs, bit_entro
   // selected for lhs and *all* items after the pivot point.
   constexpr std::size_t num_pivot_points = 1;
   thrust::device_vector<offset_t> pivot_point(num_pivot_points);
-  auto counting_it            = thrust::make_counting_iterator(offset_t{0});
+  auto counting_it            = thrust::make_counting_iterator(offset_t{0}); // NOLINT(misc-const-correctness)
   using counting_difference_t = decltype(counting_it)::difference_type;
   thrust::copy_if(
     counting_it,
     counting_it + static_cast<counting_difference_t>(elements),
     rnd_selector_val.begin(),
     cuda::make_tabulate_output_iterator(write_pivot_point_t<offset_t>{
-      static_cast<offset_t>(num_items_lhs), thrust::raw_pointer_cast(pivot_point.data())}),
+      static_cast<offset_t>(num_items_lhs),
+      thrust::raw_pointer_cast(pivot_point.data()),
+    }),
     select_lhs_op);
 
   thrust::device_vector<KeyT> keys_lhs(num_items_lhs);

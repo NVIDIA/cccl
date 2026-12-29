@@ -47,7 +47,9 @@ struct __unwrap_range_impl
     using _Unwrapped = decltype(::cuda::std::__unwrap_iter(::cuda::std::declval<_Iter>()));
     auto __last      = ::cuda::std::ranges::next(__first, __sent);
     return ::cuda::std::ranges::in_in_result<_Unwrapped, _Unwrapped>{
-      ::cuda::std::__unwrap_iter(::cuda::std::move(__first)), ::cuda::std::__unwrap_iter(::cuda::std::move(__last))};
+      ::cuda::std::__unwrap_iter(::cuda::std::move(__first)),
+      ::cuda::std::__unwrap_iter(::cuda::std::move(__last)),
+    };
   }
 
   _CCCL_EXEC_CHECK_DISABLE
@@ -80,7 +82,9 @@ struct __unwrap_range_impl<_Iter, _Iter>
   {
     using _Unwrapped = decltype(::cuda::std::__unwrap_iter(::cuda::std::declval<_Iter>()));
     return ::cuda::std::ranges::in_in_result<_Unwrapped, _Unwrapped>{
-      ::cuda::std::__unwrap_iter(::cuda::std::move(__first)), ::cuda::std::__unwrap_iter(::cuda::std::move(__last))};
+      ::cuda::std::__unwrap_iter(::cuda::std::move(__first)),
+      ::cuda::std::__unwrap_iter(::cuda::std::move(__last)),
+    };
   }
 
   _CCCL_EXEC_CHECK_DISABLE
@@ -108,8 +112,10 @@ _CCCL_EXEC_CHECK_DISABLE
 template <class _Iter, class _Unwrapped = decltype(::cuda::std::__unwrap_iter(::cuda::std::declval<_Iter>()))>
 _CCCL_API constexpr ::cuda::std::ranges::in_in_result<_Unwrapped, _Unwrapped> __unwrap_range(_Iter __first, _Iter __last)
 {
-  return {::cuda::std::__unwrap_iter(::cuda::std::move(__first)),
-          ::cuda::std::__unwrap_iter(::cuda::std::move(__last))};
+  return {
+    ::cuda::std::__unwrap_iter(::cuda::std::move(__first)),
+    ::cuda::std::__unwrap_iter(::cuda::std::move(__last)),
+  };
 }
 
 _CCCL_EXEC_CHECK_DISABLE

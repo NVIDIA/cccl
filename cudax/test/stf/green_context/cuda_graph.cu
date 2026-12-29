@@ -55,8 +55,8 @@ int main()
     Y[ind] = (2.0 * ind) - 3.0;
   }
 
-  auto handle_X = ctx.logical_data(make_slice(&X[0], n));
-  auto handle_Y = ctx.logical_data(make_slice(&Y[0], n));
+  const auto handle_X = ctx.logical_data(make_slice(&X[0], n));
+  auto handle_Y       = ctx.logical_data(make_slice(&Y[0], n));
 
   // The green_context_helper class automates the creation of green context views
   std::vector<green_context_helper> gc(ndevs);
@@ -69,8 +69,8 @@ int main()
   {
     for (int devid = 0; devid < ndevs; devid++)
     {
-      auto& g_ctx = gc[devid];
-      auto cnt    = g_ctx.get_count();
+      auto& g_ctx    = gc[devid];
+      const auto cnt = g_ctx.get_count();
       ctx.task(exec_place::green_ctx(g_ctx.get_view(iter % cnt)), handle_X.read(), handle_Y.rw())
           ->*[&](cudaStream_t stream, auto dX, auto dY) {
                 axpy<<<16, 16, 0, stream>>>(alpha, dX, dY);

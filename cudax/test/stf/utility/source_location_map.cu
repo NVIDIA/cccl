@@ -46,7 +46,7 @@ int main()
     funcB();
   }
 
-  for (auto& e : stats_map)
+  for (const auto& e : stats_map)
   {
     auto& loc = e.first;
     fprintf(stderr, "loc.function_name() %s : count %d\n", loc.function_name(), e.second);

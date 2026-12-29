@@ -118,7 +118,7 @@ CUB_RUNTIME_FUNCTION cudaError_t dispatch_topk(
   // `tie_break::unspecified` to be forward-compatible. Tracked in https://github.com/NVIDIA/cccl/issues/3701.
 
   // Query relevant properties from the environment
-  auto stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{cudaStream_t{}}, env);
+  const auto stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{cudaStream_t{}}, env);
 
   // Extract policy selector from environment tuning
   using default_policy_selector_t = topk::

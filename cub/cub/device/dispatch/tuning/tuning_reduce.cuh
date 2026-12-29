@@ -152,13 +152,13 @@ enum class offset_size
 {
   _4,
   _8,
-  unknown
+  unknown,
 };
 enum class op_type
 {
   plus,
   min_or_max,
-  unknown
+  unknown,
 };
 enum class accum_size
 {
@@ -167,7 +167,7 @@ enum class accum_size
   _4,
   _8,
   _16,
-  unknown
+  unknown,
 };
 template <class AccumT>
 _CCCL_HOST_DEVICE_API constexpr accum_size classify_accum_size()
@@ -548,16 +548,15 @@ struct policy_selector
       }
     }
 
-    if (cc >= ::cuda::compute_capability{9, 0})
+    // only tuned for float, fall through for other types
+    if (cc >= ::cuda::compute_capability{9, 0} && accum_t == type_t::float32)
     {
-      // only tuned for float, fall through for other types
-      if (accum_t == type_t::float32)
-      {
-        // ipt_13.tpb_224  1.107188  1.009709  1.097114  1.316820
-        const auto scaled = _CUB::detail::scale_mem_bound(224, 13, accum_size);
-        return {{scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
-                {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT}};
-      }
+      // ipt_13.tpb_224  1.107188  1.009709  1.097114  1.316820
+      const auto scaled = _CUB::detail::scale_mem_bound(224, 13, accum_size);
+      return {
+        {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
+        {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
+      };
     }
 
     if (cc >= ::cuda::compute_capability{8, 6})
@@ -567,28 +566,36 @@ struct policy_selector
       {
         // ipt_6.tpb_224  1.034383  1.000000  1.032097  1.090909
         const auto scaled = _CUB::detail::scale_mem_bound(224, 6, accum_size);
-        return {{scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
-                {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT}};
+        return {
+          {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
+          {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
+        };
       }
       if (accum_t == type_t::float64)
       {
         // ipt_11.tpb_128 ()  1.232089  1.002124  1.245336  1.582279
         const auto scaled = _CUB::detail::scale_mem_bound(128, 11, accum_size);
-        return {{scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
-                {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT}};
+        return {
+          {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
+          {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
+        };
       }
     }
 
     if (cc >= ::cuda::compute_capability{6, 0})
     {
       const auto scaled = _CUB::detail::scale_mem_bound(256, 16, accum_size);
-      return {{scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
-              {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT}};
+      return {
+        {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
+        {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
+      };
     }
 
     const auto scaled = _CUB::detail::scale_mem_bound(256, 20, accum_size);
-    return {{scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
-            {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT}};
+    return {
+      {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
+      {scaled.threads_per_block, scaled.items_per_thread, 1, BLOCK_REDUCE_RAKING, LOAD_DEFAULT},
+    };
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto get_two_phase_tuning(::cuda::compute_capability cc) const
@@ -605,7 +612,8 @@ struct policy_selector
             sm107_tuning->items,
             sm107_tuning->items_per_vec_load,
             BLOCK_REDUCE_WARP_REDUCTIONS,
-            LOAD_DEFAULT};
+            LOAD_DEFAULT,
+          };
           return {rp, rp};
         }
       }
@@ -619,7 +627,8 @@ struct policy_selector
             sm107_tuning->items,
             sm107_tuning->items_per_vec_load,
             BLOCK_REDUCE_WARP_REDUCTIONS,
-            LOAD_DEFAULT};
+            LOAD_DEFAULT,
+          };
           return {rp, rp};
         }
       }
@@ -630,7 +639,12 @@ struct policy_selector
           const auto [scaled_items, scaled_threads] =
             _CUB::detail::scale_mem_bound(sm107_tuning->threads, sm107_tuning->items, accum_size);
           const auto rp = ReducePassPolicy{
-            scaled_threads, scaled_items, sm107_tuning->items_per_vec_load, BLOCK_REDUCE_WARP_REDUCTIONS, LOAD_DEFAULT};
+            scaled_threads,
+            scaled_items,
+            sm107_tuning->items_per_vec_load,
+            BLOCK_REDUCE_WARP_REDUCTIONS,
+            LOAD_DEFAULT,
+          };
           return {rp, rp};
         }
       }
@@ -641,7 +655,12 @@ struct policy_selector
           const auto [scaled_items, scaled_threads] =
             _CUB::detail::scale_mem_bound(sm107_tuning->threads, sm107_tuning->items, accum_size);
           const auto rp = ReducePassPolicy{
-            scaled_threads, scaled_items, sm107_tuning->items_per_vec_load, BLOCK_REDUCE_WARP_REDUCTIONS, LOAD_DEFAULT};
+            scaled_threads,
+            scaled_items,
+            sm107_tuning->items_per_vec_load,
+            BLOCK_REDUCE_WARP_REDUCTIONS,
+            LOAD_DEFAULT,
+          };
           return {rp, rp};
         }
       }
@@ -656,7 +675,12 @@ struct policy_selector
       auto [scaled_items,
             scaled_threads] = _CUB::detail::scale_mem_bound(sm100_tuning->threads, sm100_tuning->items, accum_size);
       rp                    = ReducePassPolicy{
-        scaled_threads, scaled_items, sm100_tuning->items_per_vec_load, BLOCK_REDUCE_WARP_REDUCTIONS, LOAD_LDG};
+        scaled_threads,
+        scaled_items,
+        sm100_tuning->items_per_vec_load,
+        BLOCK_REDUCE_WARP_REDUCTIONS,
+        LOAD_LDG,
+      };
       return {rp, rp};
     }
 
@@ -721,7 +745,8 @@ struct policy_selector_from_types
       int{sizeof(OffsetT)},
       int{sizeof(AccumT)},
       Determinism,
-      classify_accum_input<AccumT>};
+      classify_accum_input<AccumT>,
+    };
     return policies(cc);
   }
 };

@@ -180,7 +180,7 @@ struct agent_t
       _CCCL_ASSERT(keys1_count_tile + keys2_count_tile == num_remaining, "");
     }
 
-    [[maybe_unused]] auto load2sh = [&] {
+    [[maybe_unused]] auto load2sh = [&] { // NOLINT(misc-const-correctness)
       if constexpr (UseBl2ShForKeys || UseBl2ShForItems)
       {
         return block_load_to_shared{storage.load2sh};
@@ -199,13 +199,19 @@ struct agent_t
     int keys2_offset;
     if constexpr (UseBl2ShForKeys)
     {
-      ::cuda::std::span keys1_src{THRUST_NS_QUALIFIER::unwrap_contiguous_iterator(keys1_in + keys1_beg),
-                                  static_cast<::cuda::std::size_t>(keys1_count_tile)};
-      ::cuda::std::span keys2_src{THRUST_NS_QUALIFIER::unwrap_contiguous_iterator(keys2_in + keys2_beg),
-                                  static_cast<::cuda::std::size_t>(keys2_count_tile)};
-      ::cuda::std::span keys_buffers{storage.keys_shared.c_array};
-      auto keys1_buffer = keys_buffers.first(_CUB::detail::LoadToSharedBufferSizeBytes<key_type>(keys1_count_tile));
-      auto keys2_buffer = keys_buffers.last(_CUB::detail::LoadToSharedBufferSizeBytes<key_type>(keys2_count_tile));
+      const ::cuda::std::span keys1_src{
+        THRUST_NS_QUALIFIER::unwrap_contiguous_iterator(keys1_in + keys1_beg),
+        static_cast<::cuda::std::size_t>(keys1_count_tile),
+      };
+      const ::cuda::std::span keys2_src{
+        THRUST_NS_QUALIFIER::unwrap_contiguous_iterator(keys2_in + keys2_beg),
+        static_cast<::cuda::std::size_t>(keys2_count_tile),
+      };
+      const ::cuda::std::span keys_buffers{storage.keys_shared.c_array};
+      const auto keys1_buffer =
+        keys_buffers.first(_CUB::detail::LoadToSharedBufferSizeBytes<key_type>(keys1_count_tile));
+      const auto keys2_buffer =
+        keys_buffers.last(_CUB::detail::LoadToSharedBufferSizeBytes<key_type>(keys2_count_tile));
       _CCCL_ASSERT(keys1_buffer.end() <= keys2_buffer.begin(),
                    "Keys buffer needs to be appropriately sized (internal)");
       keys1_shared = ::cuda::std::data(load2sh.CopyAsync(keys1_buffer, keys1_src));
@@ -217,8 +223,8 @@ struct agent_t
     }
     else
     {
-      auto keys1_in_cm = _CUB::detail::try_make_cache_modified_iterator<LoadModifier>(keys1_in);
-      auto keys2_in_cm = _CUB::detail::try_make_cache_modified_iterator<LoadModifier>(keys2_in);
+      const auto keys1_in_cm = _CUB::detail::try_make_cache_modified_iterator<LoadModifier>(keys1_in);
+      const auto keys2_in_cm = _CUB::detail::try_make_cache_modified_iterator<LoadModifier>(keys2_in);
       _CUB::detail::merge_sort::gmem_to_reg<ThreadsPerBlock, IsFullTile>(
         keys_loc, keys1_in_cm + keys1_beg, keys2_in_cm + keys2_beg, keys1_count_tile, keys2_count_tile);
       keys1_shared = &storage.keys_shared[0];
@@ -296,30 +302,35 @@ struct agent_t
       item_type* items1_shared;
       if constexpr (UseBl2ShForItems)
       {
-        ::cuda::std::span items1_src{THRUST_NS_QUALIFIER::unwrap_contiguous_iterator(items1_in + keys1_beg),
-                                     static_cast<::cuda::std::size_t>(keys1_count_tile)};
-        ::cuda::std::span items2_src{THRUST_NS_QUALIFIER::unwrap_contiguous_iterator(items2_in + keys2_beg),
-                                     static_cast<::cuda::std::size_t>(keys2_count_tile)};
-        ::cuda::std::span items_buffers{storage.items_shared.c_array};
-        auto items1_buffer =
+        const ::cuda::std::span items1_src{
+          THRUST_NS_QUALIFIER::unwrap_contiguous_iterator(items1_in + keys1_beg),
+          static_cast<::cuda::std::size_t>(keys1_count_tile),
+        };
+        const ::cuda::std::span items2_src{
+          THRUST_NS_QUALIFIER::unwrap_contiguous_iterator(items2_in + keys2_beg),
+          static_cast<::cuda::std::size_t>(keys2_count_tile),
+        };
+        const ::cuda::std::span items_buffers{storage.items_shared.c_array};
+        const auto items1_buffer =
           items_buffers.first(_CUB::detail::LoadToSharedBufferSizeBytes<item_type>(keys1_count_tile));
-        auto items2_buffer = items_buffers.last(_CUB::detail::LoadToSharedBufferSizeBytes<item_type>(keys2_count_tile));
+        const auto items2_buffer =
+          items_buffers.last(_CUB::detail::LoadToSharedBufferSizeBytes<item_type>(keys2_count_tile));
         _CCCL_ASSERT(items1_buffer.end() <= items2_buffer.begin(),
                      "Items buffer needs to be appropriately sized (internal)");
         // block_store_keys above uses shared memory, so make sure all threads are done before we write
         __syncthreads();
-        items1_shared            = ::cuda::std::data(load2sh.CopyAsync(items1_buffer, items1_src));
-        item_type* items2_shared = ::cuda::std::data(load2sh.CopyAsync(items2_buffer, items2_src));
-        auto token               = load2sh.Commit();
-        const int items2_offset  = static_cast<int>(items2_shared - items1_shared);
+        items1_shared                  = ::cuda::std::data(load2sh.CopyAsync(items1_buffer, items1_src));
+        const item_type* items2_shared = ::cuda::std::data(load2sh.CopyAsync(items2_buffer, items2_src));
+        auto token                     = load2sh.Commit();
+        const int items2_offset        = static_cast<int>(items2_shared - items1_shared);
         translate_indices(items2_offset);
         load2sh.Wait(::cuda::std::move(token));
       }
       else
       {
         {
-          auto items1_in_cm = _CUB::detail::try_make_cache_modified_iterator<LoadModifier>(items1_in);
-          auto items2_in_cm = _CUB::detail::try_make_cache_modified_iterator<LoadModifier>(items2_in);
+          const auto items1_in_cm = _CUB::detail::try_make_cache_modified_iterator<LoadModifier>(items1_in);
+          const auto items2_in_cm = _CUB::detail::try_make_cache_modified_iterator<LoadModifier>(items2_in);
           _CUB::detail::merge_sort::gmem_to_reg<ThreadsPerBlock, IsFullTile>(
             items_loc, items1_in_cm + keys1_beg, items2_in_cm + keys2_beg, keys1_count_tile, keys2_count_tile);
           __syncthreads(); // block_store_keys above uses SMEM, so make sure all threads are done before we write to it

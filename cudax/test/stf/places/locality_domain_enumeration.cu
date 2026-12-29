@@ -64,7 +64,7 @@ int main()
     bool threw = false;
     try
     {
-      auto v = helper.get_view(helper.get_count());
+      const auto v = helper.get_view(helper.get_count());
       (void) v;
     }
     catch (...)

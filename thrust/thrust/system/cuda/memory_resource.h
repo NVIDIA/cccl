@@ -60,7 +60,7 @@ public:
   {
     // We skip error checking here, we shouldn't throw in deallocate in case this is called in a destructor or after
     // main exits and CUDA calls can start returning errors about CUDA being cleaned up.
-    [[maybe_unused]] auto status = Dealloc(::cuda::std::to_address(p));
+    [[maybe_unused]] const auto status = Dealloc(::cuda::std::to_address(p));
   }
 };
 

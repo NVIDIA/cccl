@@ -113,7 +113,7 @@ void test_context_resources()
   CtxType ctx;
 
   // Add a simple host launch to ensure context has some work
-  ctx.host_launch()->*[]() {
+  ctx.host_launch()->*[] {
     // Trivial workload - just increment a counter
     static std::atomic<int> work_counter{0};
     work_counter.fetch_add(1);
@@ -126,14 +126,14 @@ void test_context_resources()
   // Add stream-dependent resources
   for (int i = 0; i < num_stream_resources; ++i)
   {
-    auto resource = ::std::make_shared<test_stream_resource>();
+    const auto resource = ::std::make_shared<test_stream_resource>();
     ctx.add_resource(resource);
   }
 
   // Add callback resources
   for (int i = 0; i < num_callback_resources; ++i)
   {
-    auto resource = ::std::make_shared<test_callback_resource>();
+    const auto resource = ::std::make_shared<test_callback_resource>();
     ctx.add_resource(resource);
   }
 
@@ -161,7 +161,7 @@ void test_graph_ctx_manual_resource_release()
 
   // Add a simple host launch with work counter
   std::atomic<int> work_counter{0};
-  ctx.host_launch()->*[&work_counter]() {
+  ctx.host_launch()->*[&work_counter] {
     work_counter.fetch_add(1);
   };
 

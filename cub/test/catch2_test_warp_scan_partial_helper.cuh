@@ -96,7 +96,7 @@ void warp_scan(c2h::device_vector<T>& in, c2h::device_vector<T>& out, ActionT ac
 enum class scan_mode
 {
   exclusive,
-  inclusive
+  inclusive,
 };
 
 template <class T, class ScanOpT>

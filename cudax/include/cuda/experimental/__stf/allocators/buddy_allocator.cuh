@@ -115,7 +115,7 @@ public:
     {
       const size_t buddy_index = get_buddy_index(index, level);
       auto& buddy_list         = free_lists_[level];
-      auto it = ::std::find_if(buddy_list.begin(), buddy_list.end(), [buddy_index](const avail_block& block) {
+      const auto it = ::std::find_if(buddy_list.begin(), buddy_list.end(), [buddy_index](const avail_block& block) {
         return block.index == buddy_index;
       });
 

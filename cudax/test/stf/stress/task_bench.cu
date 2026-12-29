@@ -31,7 +31,7 @@ enum class test_id
   RANDOM,
 };
 
-std::string test_name(test_id id)
+std::string_view test_name(test_id id)
 {
   switch (id)
   {
@@ -236,7 +236,7 @@ void bench(context& ctx, test_id id, size_t width, size_t nsteps, size_t repeat_
             auto tsk = ctx.task();
             tsk.add_deps(data[((t % b) * width) + i].rw());
 
-            auto deps = input_deps(id, static_cast<int>(t), static_cast<int>(i), static_cast<int>(width));
+            const auto deps = input_deps(id, static_cast<int>(t), static_cast<int>(i), static_cast<int>(width));
             for (const int d : deps)
             {
               tsk.add_deps(data[(((t - 1 + b) % b) * width) + d].read());
@@ -270,9 +270,11 @@ void bench(context& ctx, test_id id, size_t width, size_t nsteps, size_t repeat_
   const double variance          = sq_sum / static_cast<double>(tv.size());
   const double standardDeviation = ::std::sqrt(variance);
 
+  const auto name = test_name(id);
   fprintf(stderr,
-          "[%s] Elapsed: %.3lf+-%.4lf us per task (%zu tasks, %zu deps, %lf deps/task (avg)\n",
-          test_name(id).c_str(),
+          "[%.*s] Elapsed: %.3lf+-%.4lf us per task (%zu tasks, %zu deps, %lf deps/task (avg)\n",
+          static_cast<int>(name.size()),
+          name.data(),
           mean,
           standardDeviation,
           task_cnt,
@@ -280,7 +282,7 @@ void bench(context& ctx, test_id id, size_t width, size_t nsteps, size_t repeat_
           (1.0 * static_cast<double>(deps_cnt)) / static_cast<double>(task_cnt));
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   context ctx;
 

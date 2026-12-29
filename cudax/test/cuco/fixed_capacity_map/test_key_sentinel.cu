@@ -75,7 +75,8 @@ C2H_TEST("fixed_capacity_map — empty and erased key sentinels", "[sentinel]")
                cudax::cuco::empty_value{empty_value},
                cudax::cuco::erased_key{erased_sentinel}};
 
-  auto __pairs = cuda::transform_iterator(cuda::counting_iterator<int>{0}, iota_pair<::cuda::std::pair<int, int>>{});
+  const auto __pairs =
+    cuda::transform_iterator(cuda::counting_iterator<int>{0}, iota_pair<::cuda::std::pair<int, int>>{});
   map.insert(stream, __pairs, __pairs + num_keys);
 
   auto found = ::cuda::make_buffer<int>(stream, mr, num_keys, 0);

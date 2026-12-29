@@ -26,6 +26,7 @@
 #include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__type_traits/is_callable.h>
+#include <cuda/std/__utility/move.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -102,7 +103,7 @@ ThreadScanExclusive(T* input, T* output, ScanOp scan_op, T prefix, bool apply_pr
   {
     inclusive = scan_op(prefix, inclusive);
   }
-  output[0]   = prefix;
+  output[0]   = ::cuda::std::move(prefix);
   T exclusive = inclusive;
 
   return _CUB::detail::ThreadScanExclusive(

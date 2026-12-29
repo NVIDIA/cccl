@@ -246,13 +246,16 @@ CUB_TEST("Partial warp scan does not apply op to invalid elements and returns va
     d_in,
     d_out,
     merge_aggregate_op_t<params::mode>{
-      target_thread_id, thrust::raw_pointer_cast(d_warp_aggregates.data()), thrust::raw_pointer_cast(error_flag.data())},
+      target_thread_id,
+      thrust::raw_pointer_cast(d_warp_aggregates.data()),
+      thrust::raw_pointer_cast(error_flag.data()),
+    },
     valid_items);
   REQUIRE(false == error_flag.front());
 
   c2h::host_vector<type> h_out = d_in;
 
-  auto h_warp_aggregates = compute_host_reference(
+  const auto h_warp_aggregates = compute_host_reference(
     params::mode, h_out, params::logical_warp_threads, merge_segments_op{}, valid_items, segment{1, 1});
 
   // From the documentation -
@@ -361,13 +364,14 @@ CUB_TEST("Partial warp scan with initial value does not apply op to invalid elem
       target_thread_id,
       initial_value,
       thrust::raw_pointer_cast(d_warp_aggregates.data()),
-      thrust::raw_pointer_cast(error_flag.data())},
+      thrust::raw_pointer_cast(error_flag.data()),
+    },
     valid_items);
   REQUIRE(false == error_flag.front());
 
   c2h::host_vector<type> h_out = d_in;
 
-  auto h_warp_aggregates = compute_host_reference(
+  const auto h_warp_aggregates = compute_host_reference(
     params::mode, h_out, params::logical_warp_threads, merge_segments_op{}, valid_items, initial_value);
 
   REQUIRE(h_out == d_out);

@@ -105,7 +105,7 @@ __host__ __device__ constexpr bool test_interface()
 template <class Engine>
 __host__ __device__ void test_discard()
 {
-  for (auto count : {0ull, 1ull, 63ull, 64ull, 65ull, 255ull, 256ull, 257ull, 1000ull})
+  for (const auto count : {0ull, 1ull, 63ull, 64ull, 65ull, 255ull, 256ull, 257ull, 1000ull})
   {
     Engine step_engine{42};
     auto jump_engine = step_engine;
@@ -148,7 +148,7 @@ struct reference_values
 template <class Engine, cuda::std::size_t Size>
 __host__ __device__ void test_reference(const reference_values (&vectors)[Size])
 {
-  for (auto vector : vectors)
+  for (const auto vector : vectors)
   {
     Engine engine{vector.seed};
     engine.discard(vector.discard);

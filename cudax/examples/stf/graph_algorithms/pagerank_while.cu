@@ -40,7 +40,7 @@ __device__ void calculating_pagerank(
   const slice<const int>& loffsets,
   const slice<const int>& lnonzeros,
   const slice<const float>& lpage_rank,
-  slice<float>& lnew_page_rank,
+  const slice<float>& lnew_page_rank,
   float init_rank)
 {
   float rank_sum = 0.0;
@@ -75,12 +75,12 @@ int main()
   std::vector<float> page_rank(num_vertices, init_rank);
   std::vector<float> new_page_rank(num_vertices);
 
-  auto loffsets       = ctx.logical_data(offsets.data(), offsets.size());
-  auto lnonzeros      = ctx.logical_data(nonzeros.data(), nonzeros.size());
-  auto lpage_rank     = ctx.logical_data(page_rank.data(), page_rank.size());
-  auto lnew_page_rank = ctx.logical_data(new_page_rank.data(), new_page_rank.size());
-  auto lmax_diff      = ctx.logical_data(shape_of<scalar_view<float>>());
-  auto liter          = ctx.logical_data(shape_of<scalar_view<int>>());
+  const auto loffsets  = ctx.logical_data(offsets.data(), offsets.size());
+  const auto lnonzeros = ctx.logical_data(nonzeros.data(), nonzeros.size());
+  auto lpage_rank      = ctx.logical_data(page_rank.data(), page_rank.size());
+  auto lnew_page_rank  = ctx.logical_data(new_page_rank.data(), new_page_rank.size());
+  auto lmax_diff       = ctx.logical_data(shape_of<scalar_view<float>>());
+  auto liter           = ctx.logical_data(shape_of<scalar_view<int>>());
 
   // Initialize iteration counter
   ctx.parallel_for(box(1), liter.write())->*[] __device__(size_t, auto iter) {

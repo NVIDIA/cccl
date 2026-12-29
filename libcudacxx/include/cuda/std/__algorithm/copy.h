@@ -140,7 +140,7 @@ _CCCL_API constexpr ::cuda::std::ranges::in_out_result<_Tp*, _Up*> __copy(_Tp* _
 template <class _InputIterator, class _OutputIterator>
 _CCCL_API constexpr _OutputIterator copy(_InputIterator __first, _InputIterator __last, _OutputIterator __result)
 {
-  auto __ret =
+  const auto __ret =
     ::cuda::std::__copy<_ClassicAlgPolicy>(
       ::cuda::std::__unwrap_iter(__first), ::cuda::std::__unwrap_iter(__last), ::cuda::std::__unwrap_iter(__result))
       .out;

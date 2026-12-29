@@ -73,7 +73,7 @@ struct ReduceByKeyLookbackPolicy
 //! The algorithm used by the reduce-by-key policy.
 enum class ReduceByKeyAlgorithm
 {
-  lookback
+  lookback,
 };
 
 #if _CCCL_HOSTED()
@@ -81,7 +81,7 @@ namespace detail
 {
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr const char* to_string(ReduceByKeyAlgorithm algo) noexcept
 {
-  switch (algo)
+  switch (algo) // NOLINT(readability-trivial-switch)
   {
     case ReduceByKeyAlgorithm::lookback:
       return "ReduceByKeyAlgorithm::lookback";
@@ -133,21 +133,21 @@ namespace detail::reduce_by_key
 enum class primitive_key
 {
   no,
-  yes
+  yes,
 };
 
 // TODO(bgruber): remove in CCCL 4.0 when we drop the reduce-by-key dispatchers
 enum class primitive_accum
 {
   no,
-  yes
+  yes,
 };
 
 // TODO(bgruber): remove in CCCL 4.0 when we drop the reduce-by-key dispatchers
 enum class primitive_op
 {
   no,
-  yes
+  yes,
 };
 
 // TODO(bgruber): remove in CCCL 4.0 when we drop the reduce-by-key dispatchers
@@ -158,7 +158,7 @@ enum class key_size
   _4,
   _8,
   _16,
-  unknown
+  unknown,
 };
 
 // TODO(bgruber): remove in CCCL 4.0 when we drop the reduce-by-key dispatchers
@@ -169,7 +169,7 @@ enum class accum_size
   _4,
   _8,
   _16,
-  unknown
+  unknown,
 };
 
 // TODO(bgruber): remove in CCCL 4.0 when we drop the reduce-by-key dispatchers
@@ -1080,7 +1080,8 @@ private:
       prefer_thrust_tuning ? thrust_load_algorithm : BLOCK_LOAD_DIRECT,
       load_mod,
       BLOCK_SCAN_WARP_SCANS,
-      _CUB::detail::default_reduce_by_key_delay_constructor_policy(accum_size, sizeof(int), true, true)};
+      _CUB::detail::default_reduce_by_key_delay_constructor_policy(accum_size, sizeof(int), true, true),
+    };
   }
 
   // The policy of the former thrust::reduce_by_key implementation, optionally with a different tile size or load
@@ -1103,7 +1104,8 @@ private:
       load_algorithm,
       load_mod,
       BLOCK_SCAN_WARP_SCANS,
-      {LookbackDelayAlgorithm::fixed_delay, 350, 450}};
+      {LookbackDelayAlgorithm::fixed_delay, 350, 450},
+    };
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto get_lookback_policy(::cuda::compute_capability cc) const
@@ -1124,12 +1126,14 @@ private:
       // no_delay only sleeps for grids of 500 or more blocks.
       if (key_size == 4 && accum_size == 4)
       {
-        return {224,
-                14,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1005}};
+        return {
+          224,
+          14,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1005},
+        };
       }
       // otherwise, fall through to the SM100 tunings
     }
@@ -1139,12 +1143,14 @@ private:
       if (key_size == 1 && accum_size == 4 && (accum_t == type_t::int32 || accum_t == type_t::uint32))
       {
         // ipt_13.tpb_256.trp_0.ld_1.ns_824.dcid_7.l2w_380 1.203  1.206  1.190  1.190
-        return {256,
-                13,
-                BLOCK_LOAD_DIRECT,
-                LOAD_CA,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backon, 824, 380}};
+        return {
+          256,
+          13,
+          BLOCK_LOAD_DIRECT,
+          LOAD_CA,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backon, 824, 380},
+        };
       }
       if (key_size == 2 && accum_size == 4 && (accum_t == type_t::int32 || accum_t == type_t::uint32))
       {
@@ -1154,63 +1160,75 @@ private:
       if (key_size == 4 && accum_size == 4 && accum_t == type_t::float32)
       {
         // ipt_23.tpb_192.trp_1.ld_0.ns_1176.dcid_0.l2w_740 1.015  1.051  1.143  1.141
-        return {192,
-                23,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 740}};
+        return {
+          192,
+          23,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 740},
+        };
       }
       if (key_size == 4 && accum_size == 4 && (accum_t == type_t::int32 || accum_t == type_t::uint32))
       {
         // ipt_22.tpb_128.trp_1.ld_0.ns_24.dcid_0.l2w_875 1.034  1.005  1.080  1.100
         // ipt_22.tpb_128.trp_1.ld_0.ns_952.dcid_0.l2w_955 0.984  0.986  1.251  1.330
-        return {128,
-                22,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 875}};
+        return {
+          128,
+          22,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 875},
+        };
       }
       if (key_size == 4 && accum_size == 8 && (accum_t == type_t::int64 || accum_t == type_t::uint64))
       {
         // ipt_22.tpb_128.trp_1.ld_1.ns_144.dcid_5.l2w_795 0.982  1.004  1.212  1.259
-        return {128,
-                22,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_CA,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backon_jitter_window, 144, 795}};
+        return {
+          128,
+          22,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_CA,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backon_jitter_window, 144, 795},
+        };
       }
       if (key_size == 8 && accum_size == 4 && (accum_t == type_t::int32 || accum_t == type_t::uint32))
       {
         // ipt_23.tpb_128.trp_1.ld_0.ns_132.dcid_0.l2w_960 0.970  1.040  1.245  1.316
-        return {128,
-                23,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 960}};
+        return {
+          128,
+          23,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 960},
+        };
       }
       if (key_size == 8 && accum_size == 8 && accum_t == type_t::float64)
       {
         // ipt_15.tpb_192.trp_1.ld_1.ns_1996.dcid_0.l2w_645 0.994  1.068  1.083  1.118
-        return {192,
-                15,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_CA,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 645}};
+        return {
+          192,
+          15,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_CA,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 645},
+        };
       }
       if (key_size == 8 && accum_size == 8 && (accum_t == type_t::int64 || accum_t == type_t::uint64))
       {
         // ipt_21.tpb_128.trp_1.ld_0.ns_528.dcid_0.l2w_895 0.964  1.053  1.199  1.255
-        return {128,
-                21,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 895}};
+        return {
+          128,
+          21,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 895},
+        };
       }
       // no tuning found (e.g. 16-byte keys), fall through to the SM100 tunings
     }
@@ -1245,162 +1263,194 @@ private:
       if (key_size == 1 && accum_size == 1)
       {
         // ipt_13.tpb_576.trp_0.ld_1.ns_2044.dcid_5.l2w_240 1.161888  0.848558  1.134941  1.299109
-        return {576,
-                13,
-                BLOCK_LOAD_DIRECT,
-                LOAD_CA,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backon_jitter_window, 2044, 240}};
+        return {
+          576,
+          13,
+          BLOCK_LOAD_DIRECT,
+          LOAD_CA,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backon_jitter_window, 2044, 240},
+        };
       }
       if (key_size == 1 && accum_size == 2)
       {
         // ipt_10.tpb_224.trp_0.ld_0.ns_244.dcid_4.l2w_390 1.313932  1.260540  1.319588  1.427374
-        return {224,
-                10,
-                BLOCK_LOAD_DIRECT,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backoff_jitter_window, 224, 390}};
+        return {
+          224,
+          10,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backoff_jitter_window, 224, 390},
+        };
       }
       if (key_size == 1 && accum_size == 4)
       {
         // ipt_14.tpb_128.trp_0.ld_0.ns_248.dcid_2.l2w_285  1.118109  1.051534  1.134336  1.326788
-        return {128,
-                14,
-                BLOCK_LOAD_DIRECT,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backoff, 248, 285}};
+        return {
+          128,
+          14,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backoff, 248, 285},
+        };
       }
       if (key_size == 1 && accum_size == 8)
       {
         // ipt_19.tpb_128.trp_1.ld_0.ns_132.dcid_1.l2w_540 1.113820  1.002404  1.105014  1.202296
-        return {128,
-                19,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::fixed_delay, 132, 540}};
+        return {
+          128,
+          19,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::fixed_delay, 132, 540},
+        };
       }
       if (key_size == 2 && accum_size == 1)
       {
         // ipt_14.tpb_128.trp_1.ld_0.ns_164.dcid_2.l2w_290 1.239579  1.119705  1.239111  1.313112
-        return {128,
-                14,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backoff, 164, 290}};
+        return {
+          128,
+          14,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backoff, 164, 290},
+        };
       }
       if (key_size == 2 && accum_size == 2)
       {
         // ipt_14.tpb_256.trp_1.ld_0.ns_180.dcid_2.l2w_975 1.145635  1.012658  1.139956  1.251546
-        return {256,
-                14,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backoff, 180, 975}};
+        return {
+          256,
+          14,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backoff, 180, 975},
+        };
       }
       if (key_size == 2 && accum_size == 4 && accum_t != type_t::float32) // I16, F32, I32 regressed, fall back to SM90
       {
         // ipt_11.tpb_256.trp_0.ld_0.ns_224.dcid_2.l2w_550 1.066293  1.000109  1.073092  1.181818
-        return {256,
-                11,
-                BLOCK_LOAD_DIRECT,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backoff, 224, 550}};
+        return {
+          256,
+          11,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backoff, 224, 550},
+        };
       }
       if (key_size == 2 && accum_size == 8)
       {
         // ipt_10.tpb_160.trp_1.ld_0.ns_156.dcid_1.l2w_725 1.045007  1.002105  1.049690  1.141827
-        return {160,
-                10,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::fixed_delay, 156, 725}};
+        return {
+          160,
+          10,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::fixed_delay, 156, 725},
+        };
       }
       if (key_size == 4 && accum_size == 1)
       {
         // ipt_10.tpb_224.trp_0.ld_0.ns_324.dcid_2.l2w_285 1.157217  1.073724  1.166510  1.356940
-        return {224,
-                10,
-                BLOCK_LOAD_DIRECT,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backoff, 324, 285}};
+        return {
+          224,
+          10,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backoff, 324, 285},
+        };
       }
       if (key_size == 4 && accum_size == 2)
       {
         // ipt_11.tpb_256.trp_0.ld_0.ns_1984.dcid_5.l2w_115 1.214155  1.128842  1.214093  1.364476
-        return {256,
-                11,
-                BLOCK_LOAD_DIRECT,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backon_jitter_window, 1984, 115}};
+        return {
+          256,
+          11,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backon_jitter_window, 1984, 115},
+        };
       }
       if (key_size == 4 && accum_size == 4)
       {
         // ipt_14.tpb_224.trp_1.ld_0.ns_476.dcid_5.l2w_1005 1.187378  1.119705  1.185397  1.258420
-        return {224,
-                14,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backon_jitter_window, 476, 1005}};
+        return {
+          224,
+          14,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backon_jitter_window, 476, 1005},
+        };
       }
       if (key_size == 4 && accum_size == 8)
       {
         // ipt_10.tpb_256.trp_1.ld_0.ns_1868.dcid_7.l2w_145 1.142915  1.020581  1.137459  1.237913
-        return {256,
-                10,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backon, 1868, 145}};
+        return {
+          256,
+          10,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backon, 1868, 145},
+        };
       }
       if (key_size == 8 && accum_size == 1)
       {
         // ipt_9.tpb_224.trp_1.ld_0.ns_1940.dcid_5.l2w_460 1.157294  1.075650  1.153566  1.250729
-        return {224,
-                9,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backon_jitter_window, 1940, 460}};
+        return {
+          224,
+          9,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backon_jitter_window, 1940, 460},
+        };
       }
       if (key_size == 8 && accum_size == 2)
       {
         // ipt_11.tpb_224.trp_1.ld_1.ns_392.dcid_2.l2w_550 1.104034  1.007212  1.099543  1.220401
-        return {224,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_CA,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backoff, 392, 550}};
+        return {
+          224,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_CA,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backoff, 392, 550},
+        };
       }
       if (key_size == 8 && accum_size == 4)
       {
         // ipt_9.tpb_224.trp_1.ld_0.ns_244.dcid_2.l2w_475 1.130098  1.000000  1.130661  1.215722
-        return {224,
-                9,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backoff, 244, 475}};
+        return {
+          224,
+          9,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backoff, 244, 475},
+        };
       }
       if (key_size == 8 && accum_size == 8)
       {
         // ipt_9.tpb_224.trp_1.ld_0.ns_196.dcid_2.l2w_340 1.272056  1.142857  1.262499  1.352941
-        return {224,
-                9,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::exponential_backoff, 196, 340}};
+        return {
+          224,
+          9,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::exponential_backoff, 196, 340},
+        };
       }
     }
 
@@ -1408,12 +1458,14 @@ private:
     {
       if (key_size == 1 && accum_size == 1)
       {
-        return {256,
-                13,
-                BLOCK_LOAD_DIRECT,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::fixed_delay, 350, 450}};
+        return {
+          256,
+          13,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::fixed_delay, 350, 450},
+        };
       }
       if (key_size == 1 && accum_size == 2)
       {
@@ -1421,12 +1473,14 @@ private:
       }
       if (key_size == 1 && accum_size == 4)
       {
-        return {192,
-                14,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 735}};
+        return {
+          192,
+          14,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 735},
+        };
       }
       // F64 uses more registers with the shuffle-add warp reduction and would lose a block per SM with the row below
       if (key_size == 1 && accum_size == 8 && accum_t == type_t::float64)
@@ -1435,107 +1489,135 @@ private:
       }
       if (key_size == 1 && accum_size == 8)
       {
-        return {128,
-                13,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 580}};
+        return {
+          128,
+          13,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 580},
+        };
       }
       if (key_size == 1 && accum_size == 16)
       {
-        return {128,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1100}};
+        return {
+          128,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1100},
+        };
       }
       if (key_size == 2 && accum_size == 1)
       {
         return {
-          128, 23, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 985}};
+          128,
+          23,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 985},
+        };
       }
       if (key_size == 2 && accum_size == 2)
       {
-        return {256,
-                11,
-                BLOCK_LOAD_DIRECT,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::fixed_delay, 276, 650}};
+        return {
+          256,
+          11,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::fixed_delay, 276, 650},
+        };
       }
       if (key_size == 2 && accum_size == 4)
       {
-        return {256,
-                14,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::fixed_delay, 240, 765}};
+        return {
+          256,
+          14,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::fixed_delay, 240, 765},
+        };
       }
       if (key_size == 2 && accum_size == 8)
       {
-        return {128,
-                19,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1190}};
+        return {
+          128,
+          19,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1190},
+        };
       }
       if (key_size == 2 && accum_size == 16)
       {
-        return {128,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1175}};
+        return {
+          128,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1175},
+        };
       }
       if (key_size == 4 && accum_size == 1)
       {
-        return {256,
-                13,
-                BLOCK_LOAD_DIRECT,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::fixed_delay, 404, 645}};
+        return {
+          256,
+          13,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::fixed_delay, 404, 645},
+        };
       }
       if (key_size == 4 && accum_size == 2)
       {
-        return {256,
-                18,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1160}};
+        return {
+          256,
+          18,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1160},
+        };
       }
       if (key_size == 4 && accum_size == 4)
       {
-        return {256,
-                18,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1170}};
+        return {
+          256,
+          18,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1170},
+        };
       }
       if (key_size == 4 && accum_size == 8)
       {
-        return {128,
-                13,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1055}};
+        return {
+          128,
+          13,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1055},
+        };
       }
       if (key_size == 4 && accum_size == 16)
       {
-        return {128,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1195}};
+        return {
+          128,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1195},
+        };
       }
       if (key_size == 8 && accum_size == 1)
       {
@@ -1543,84 +1625,102 @@ private:
       }
       if (key_size == 8 && accum_size == 2)
       {
-        return {256,
-                9,
-                BLOCK_LOAD_DIRECT,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::fixed_delay, 236, 1030}};
+        return {
+          256,
+          9,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::fixed_delay, 236, 1030},
+        };
       }
       if (key_size == 8 && accum_size == 4)
       {
-        return {128,
-                13,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::fixed_delay, 152, 560}};
+        return {
+          128,
+          13,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::fixed_delay, 152, 560},
+        };
       }
       if (key_size == 8 && accum_size == 8)
       {
-        return {128,
-                23,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1030}};
+        return {
+          128,
+          23,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1030},
+        };
       }
       if (key_size == 8 && accum_size == 16)
       {
-        return {128,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1125}};
+        return {
+          128,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1125},
+        };
       }
       if (key_size == 16 && accum_size == 1)
       {
-        return {128,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1080}};
+        return {
+          128,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1080},
+        };
       }
       if (key_size == 16 && accum_size == 2)
       {
-        return {128,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::fixed_delay, 320, 1005}};
+        return {
+          128,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::fixed_delay, 320, 1005},
+        };
       }
       if (key_size == 16 && accum_size == 4)
       {
-        return {128,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::fixed_delay, 232, 1100}};
+        return {
+          128,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::fixed_delay, 232, 1100},
+        };
       }
       if (key_size == 16 && accum_size == 8)
       {
-        return {128,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1195}};
+        return {
+          128,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1195},
+        };
       }
       if (key_size == 16 && accum_size == 16)
       {
-        return {128,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1150}};
+        return {
+          128,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1150},
+        };
       }
 
       // no tuning, use a default one based on Thrust (always neutral or faster)
@@ -1687,187 +1787,277 @@ private:
       if (key_size == 1 && accum_size == 1)
       {
         return {
-          256, 13, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 975}};
+          256,
+          13,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 975},
+        };
       }
       if (key_size == 1 && accum_size == 2)
       {
         return {
-          224, 12, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 840}};
+          224,
+          12,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 840},
+        };
       }
       if (key_size == 1 && accum_size == 4)
       {
-        return {256,
-                15,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 760}};
+        return {
+          256,
+          15,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 760},
+        };
       }
       if (key_size == 1 && accum_size == 8)
       {
         return {
-          224, 7, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 1070}};
+          224,
+          7,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1070},
+        };
       }
       if (key_size == 1 && accum_size == 16)
       {
-        return {128,
-                9,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1175}};
+        return {
+          128,
+          9,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1175},
+        };
       }
       if (key_size == 2 && accum_size == 1)
       {
         return {
-          256, 11, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 620}};
+          256,
+          11,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 620},
+        };
       }
       if (key_size == 2 && accum_size == 2)
       {
-        return {224,
-                14,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 640}};
+        return {
+          224,
+          14,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 640},
+        };
       }
       if (key_size == 2 && accum_size == 4)
       {
-        return {256,
-                14,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 905}};
+        return {
+          256,
+          14,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 905},
+        };
       }
       if (key_size == 2 && accum_size == 8)
       {
-        return {224,
-                9,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 810}};
+        return {
+          224,
+          9,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 810},
+        };
       }
       if (key_size == 2 && accum_size == 16)
       {
-        return {160,
-                9,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1115}};
+        return {
+          160,
+          9,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1115},
+        };
       }
       if (key_size == 4 && accum_size == 1)
       {
         return {
-          288, 11, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 1110}};
+          288,
+          11,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1110},
+        };
       }
       if (key_size == 4 && accum_size == 2)
       {
-        return {192,
-                15,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1200}};
+        return {
+          192,
+          15,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1200},
+        };
       }
       if (key_size == 4 && accum_size == 4)
       {
         return {
-          256, 15, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 1110}};
+          256,
+          15,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1110},
+        };
       }
       if (key_size == 4 && accum_size == 8)
       {
-        return {224,
-                9,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1165}};
+        return {
+          224,
+          9,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1165},
+        };
       }
       if (key_size == 4 && accum_size == 16)
       {
-        return {160,
-                9,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1100}};
+        return {
+          160,
+          9,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1100},
+        };
       }
       if (key_size == 8 && accum_size == 1)
       {
-        return {192,
-                10,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1175}};
+        return {
+          192,
+          10,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1175},
+        };
       }
       if (key_size == 8 && accum_size == 2)
       {
         return {
-          224, 7, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 1075}};
+          224,
+          7,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1075},
+        };
       }
       if (key_size == 8 && accum_size == 4)
       {
         return {
-          384, 7, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 1040}};
+          384,
+          7,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1040},
+        };
       }
       if (key_size == 8 && accum_size == 8)
       {
-        return {128,
-                14,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1080}};
+        return {
+          128,
+          14,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1080},
+        };
       }
       if (key_size == 8 && accum_size == 16)
       {
-        return {128,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 430}};
+        return {
+          128,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 430},
+        };
       }
       if (key_size == 16 && accum_size == 1)
       {
         return {
-          192, 7, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 1105}};
+          192,
+          7,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1105},
+        };
       }
       if (key_size == 16 && accum_size == 2)
       {
-        return {192,
-                7,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 755}};
+        return {
+          192,
+          7,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 755},
+        };
       }
       if (key_size == 16 && accum_size == 4)
       {
-        return {192,
-                7,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 535}};
+        return {
+          192,
+          7,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 535},
+        };
       }
       if (key_size == 16 && accum_size == 8)
       {
         return {
-          192, 7, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 1035}};
+          192,
+          7,
+          BLOCK_LOAD_DIRECT,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1035},
+        };
       }
       if (key_size == 16 && accum_size == 16)
       {
-        return {128,
-                11,
-                BLOCK_LOAD_WARP_TRANSPOSE,
-                LOAD_DEFAULT,
-                BLOCK_SCAN_WARP_SCANS,
-                {LookbackDelayAlgorithm::no_delay, 0, 1090}};
+        return {
+          128,
+          11,
+          BLOCK_LOAD_WARP_TRANSPOSE,
+          LOAD_DEFAULT,
+          BLOCK_SCAN_WARP_SCANS,
+          {LookbackDelayAlgorithm::no_delay, 0, 1090},
+        };
       }
 
       // no tuning, use a default one

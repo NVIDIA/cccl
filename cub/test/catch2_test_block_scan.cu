@@ -109,7 +109,7 @@ void block_scan_single(c2h::device_vector<T>& in, c2h::device_vector<T>& out, Ac
 enum class scan_mode
 {
   exclusive,
-  inclusive
+  inclusive,
 };
 
 template <scan_mode Mode>
@@ -669,7 +669,10 @@ CUB_TEST("Block custom op scan with initial value returns valid block aggregate"
     d_in,
     d_out,
     min_init_value_aggregate_op_t<type, mode>{
-      target_thread_id, initial_value, thrust::raw_pointer_cast(d_block_aggregate.data())});
+      target_thread_id,
+      initial_value,
+      thrust::raw_pointer_cast(d_block_aggregate.data()),
+    });
 
   c2h::host_vector<type> h_out = d_in;
   const type h_block_aggregate = host_scan(

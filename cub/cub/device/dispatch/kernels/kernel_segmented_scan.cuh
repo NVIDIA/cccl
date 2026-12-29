@@ -353,7 +353,9 @@ public:
     }
 
     const ::cuda::std::span<OffsetT> cum_sizes{
-      temp_storage.logical_segment_offsets, static_cast<::cuda::std::size_t>(n_segments)};
+      temp_storage.logical_segment_offsets,
+      static_cast<::cuda::std::size_t>(n_segments),
+    };
 
     const OffsetT items_per_block = cum_sizes[n_segments - 1];
 
@@ -482,7 +484,7 @@ private:
         block_scan_aug_t scanner(temp_storage.reused.scan_aug);
         if (chunk_id == 0)
         {
-          const auto augmented_init_value = [&]() {
+          const auto augmented_init_value = [&] {
             if constexpr (has_init)
             {
               return augmented_value_t{initial_value, false};
@@ -678,9 +680,9 @@ __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().block.threads_p
     const auto end_offset = ::cuda::std::min<IdT>(suggested_end_offset, n_segments);
     const int size        = end_offset - start_offset;
 
-    auto worker_input_begin_idx_it  = begin_offset_d_in + start_offset;
-    auto worker_input_end_idx_it    = end_offset_d_in + start_offset;
-    auto worker_output_begin_idx_it = begin_offset_d_out + start_offset;
+    const auto worker_input_begin_idx_it  = begin_offset_d_in + start_offset;
+    const auto worker_input_end_idx_it    = end_offset_d_in + start_offset;
+    const auto worker_output_begin_idx_it = begin_offset_d_out + start_offset;
 
     if (size == 1)
     {

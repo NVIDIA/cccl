@@ -137,7 +137,8 @@ _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto __labeled_partition_map(
       (__match_mask == __prev_mask) ? 0u : static_cast<uint32_t>(__label),
       __unit_count,
       __unit_rank,
-      ::cuda::device::lane_mask{__match_mask}};
+      ::cuda::device::lane_mask{__match_mask},
+    };
   }
   else
   {
@@ -154,7 +155,12 @@ _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto __labeled_partition_map(
     const auto __group_rank  = static_cast<uint32_t>(::cuda::std::popcount(__root_mask & (__match_mask - 1u)));
 
     return _MappingResult{
-      __group_count, __group_rank, __unit_count, __unit_rank, ::cuda::device::lane_mask{__match_mask}};
+      __group_count,
+      __group_rank,
+      __unit_count,
+      __unit_rank,
+      ::cuda::device::lane_mask{__match_mask},
+    };
   }
 }
 

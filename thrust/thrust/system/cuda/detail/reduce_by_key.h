@@ -197,10 +197,10 @@ THRUST_RUNTIME_FUNCTION ::cuda::std::pair<KeysOutputIt, ValuesOutputIt> reduce_b
   }
 
   // Pass raw pointers for contiguous iterators, this saves some registers
-  auto keys_in_unwrap    = thrust::try_unwrap_contiguous_iterator(keys_first);
-  auto values_in_unwrap  = thrust::try_unwrap_contiguous_iterator(values_first);
-  auto keys_out_unwrap   = thrust::try_unwrap_contiguous_iterator(keys_output);
-  auto values_out_unwrap = thrust::try_unwrap_contiguous_iterator(values_output);
+  const auto keys_in_unwrap    = thrust::try_unwrap_contiguous_iterator(keys_first);
+  const auto values_in_unwrap  = thrust::try_unwrap_contiguous_iterator(values_first);
+  const auto keys_out_unwrap   = thrust::try_unwrap_contiguous_iterator(keys_output);
+  const auto values_out_unwrap = thrust::try_unwrap_contiguous_iterator(values_output);
 
   size_type num_selected                 = 0;
   cudaError_t status                     = cudaSuccess;

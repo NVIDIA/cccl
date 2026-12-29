@@ -100,7 +100,7 @@ CUB_TEST_CASE("Device ArgMin[Last]Max works with default environment", "[reduce]
   auto max_out   = c2h::device_vector<float>(1, thrust::no_init);
   auto max_index = c2h::device_vector<cuda::std::int64_t>(1, thrust::no_init);
 
-  auto error = call_argminmax_api(
+  const auto error = call_argminmax_api(
     last_max,
     input.begin(),
     min_out.begin(),
@@ -143,7 +143,7 @@ CUB_TEST("Device ArgMin[Last]Max uses environment", "[reduce][device]", CUB_SMAL
       max_index.begin(),
       n));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   call_argminmax_launch_wrapper(
     last_max, input.begin(), min_out.begin(), min_index.begin(), max_out.begin(), max_index.begin(), n, env);
@@ -181,7 +181,7 @@ CUB_TEST("Device ArgMin[Last]Max with compare_op uses environment", "[reduce][de
       n,
       cuda::std::less{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   call_argminmax_launch_wrapper(
     last_max,
@@ -249,7 +249,7 @@ CUB_TEST("Device ArgMin[Last]Max can be tuned", "[reduce][device]", CUB_SMALL, b
   const auto n                                = static_cast<int>(input.size());
   const cuda::std::int64_t expected_max_index = last_max ? 2 : 1;
 
-  auto env = cuda::execution::tune(reduce_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(reduce_tuning<target_block_size>{});
 
   call_argminmax_launch_wrapper(
     last_max, input.begin(), min_out.begin(), min_index.begin(), max_out.begin(), max_index.begin(), n, compare_op, env);
@@ -278,7 +278,7 @@ CUB_TEST_CASE("Device ArgMin[Last]Max tuning can be modified", "[reduce][device]
 
   const auto n = static_cast<int>(input.size());
 
-  auto env = cuda::execution::tune(reduce_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(reduce_tuning_transform<target_block_size>{});
 
   {
     call_argminmax_launch_wrapper(

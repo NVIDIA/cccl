@@ -78,8 +78,10 @@ _CCCL_REQUIRES(::cuda::std::__is_extended_arithmetic_v<_Tp>)
   else if constexpr (::cuda::std::__is_nvfp16_v<_Tp>)
   {
     const auto __result_float = ::cuda::sincos(::cuda::std::__nvfp16_to_float(__v));
-    return {::cuda::std::__nvfp16_from_float<_Tp>(__result_float.sin),
-            ::cuda::std::__nvfp16_from_float<_Tp>(__result_float.cos)};
+    return {
+      ::cuda::std::__nvfp16_from_float<_Tp>(__result_float.sin),
+      ::cuda::std::__nvfp16_from_float<_Tp>(__result_float.cos),
+    };
   }
 #endif // _LIBCUDACXX_HAS_NVFP16()
   else

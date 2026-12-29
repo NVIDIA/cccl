@@ -35,29 +35,30 @@ void test_adjacent_difference(
   const Policy& policy, const thrust::device_vector<int>& input, thrust::device_vector<int>& output)
 {
   { // empty should not access anything
-    auto res = cuda::std::adjacent_difference(
+    const auto res = cuda::std::adjacent_difference(
       policy, static_cast<int*>(nullptr), static_cast<int*>(nullptr), output.begin(), cuda::std::minus<>{});
     CHECK(res == output.begin());
   }
 
   const cuda::constant_iterator<int> expected{1};
   {
-    auto res = cuda::std::adjacent_difference(policy, input.begin(), input.end(), output.begin(), cuda::std::minus<>{});
+    const auto res =
+      cuda::std::adjacent_difference(policy, input.begin(), input.end(), output.begin(), cuda::std::minus<>{});
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // non contiguous input
-    auto res = cuda::std::adjacent_difference(
-      policy, cuda::counting_iterator{1}, cuda::counting_iterator{int{size + 1}}, output.begin(), cuda::std::minus<>{});
+    const auto res = cuda::std::adjacent_difference(
+      policy, cuda::counting_iterator{1}, cuda::counting_iterator{size + 1}, output.begin(), cuda::std::minus<>{});
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // different input type
-    auto res = cuda::std::adjacent_difference(
+    const auto res = cuda::std::adjacent_difference(
       policy,
       cuda::counting_iterator{short{1}},
       cuda::counting_iterator{short{size + 1}},

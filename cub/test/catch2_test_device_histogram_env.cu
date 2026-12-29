@@ -111,7 +111,7 @@ CUB_TEST_CASE("DeviceHistogram::HistogramEven works with user provided memory an
   auto d_temp        = c2h::device_vector<uint8_t>(expected_bytes_allocated, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_histogram_even = [&](const auto& env) {
+  const auto test_histogram_even = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceHistogram::HistogramEven(
       nullptr,
@@ -197,7 +197,7 @@ CUB_TEST_CASE("DeviceHistogram::HistogramRange works with user provided memory a
   auto d_temp        = c2h::device_vector<uint8_t>(expected_bytes_allocated, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_histogram_range = [&](const auto& env) {
+  const auto test_histogram_range = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceHistogram::HistogramRange(
       nullptr,
@@ -253,7 +253,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven works with default environmen
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   REQUIRE(cudaSuccess
           == cub::DeviceHistogram::MultiHistogramEven<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
@@ -285,7 +286,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange works with default environme
   const cuda::std::array<const unsigned char*, NUM_ACTIVE_CHANNELS> d_levels = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, 0);
   auto d_histogram_g = c2h::device_vector<int>(2, 0);
@@ -294,7 +296,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange works with default environme
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   REQUIRE(cudaSuccess
           == cub::DeviceHistogram::MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
@@ -387,7 +390,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven 2D works with default environ
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   REQUIRE(
     cudaSuccess
@@ -434,7 +438,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D works with default enviro
   const cuda::std::array<const unsigned char*, NUM_ACTIVE_CHANNELS> d_levels = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, 0);
   auto d_histogram_g = c2h::device_vector<int>(2, 0);
@@ -443,7 +448,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D works with default enviro
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   REQUIRE(
     cudaSuccess
@@ -491,7 +497,7 @@ CUB_TEST("DeviceHistogram::HistogramEven uses environment", "[histogram][device]
       upper_level,
       num_samples));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   histogram_even(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -531,8 +537,8 @@ CUB_TEST_CASE("DeviceHistogram::HistogramEven uses custom stream", "[histogram][
       upper_level,
       num_samples));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   histogram_even(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -571,7 +577,7 @@ CUB_TEST("DeviceHistogram::HistogramRange uses environment", "[histogram][device
       thrust::raw_pointer_cast(d_levels.data()),
       num_samples));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   histogram_range(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -608,8 +614,8 @@ CUB_TEST_CASE("DeviceHistogram::HistogramRange uses custom stream", "[histogram]
       thrust::raw_pointer_cast(d_levels.data()),
       num_samples));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   histogram_range(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -646,7 +652,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven uses environment", "[histogram][de
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   size_t expected_bytes_allocated{};
   REQUIRE(
@@ -661,7 +668,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven uses environment", "[histogram][de
       upper_level,
       num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, lower_level, upper_level, num_items, env);
@@ -693,7 +700,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven uses custom stream", "[histog
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   cudaStream_t custom_stream;
   REQUIRE(cudaSuccess == cudaStreamCreate(&custom_stream));
@@ -711,8 +719,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven uses custom stream", "[histog
       upper_level,
       num_items));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, lower_level, upper_level, num_items, env);
@@ -749,7 +757,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange works with user provided memory a
   cuda::std::array<const unsigned char*, NUM_ACTIVE_CHANNELS> d_levels = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, 0);
   auto d_histogram_g = c2h::device_vector<int>(2, 0);
@@ -758,7 +767,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange works with user provided memory a
   cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   const c2h::device_vector<int> expected_r{1, 1};
   const c2h::device_vector<int> expected_g{1, 1};
@@ -780,7 +790,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange works with user provided memory a
   auto d_temp        = c2h::device_vector<uint8_t>(expected_bytes_allocated, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_multi_histogram_range = [&](const auto& env) {
+  const auto test_multi_histogram_range = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceHistogram::MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
       nullptr, num_bytes, thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_items, env);
@@ -829,7 +839,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange uses environment", "[histogram][d
   const cuda::std::array<const unsigned char*, NUM_ACTIVE_CHANNELS> d_levels = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, 0);
   auto d_histogram_g = c2h::device_vector<int>(2, 0);
@@ -838,7 +849,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange uses environment", "[histogram][d
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   size_t expected_bytes_allocated{};
   REQUIRE(
@@ -852,7 +864,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange uses environment", "[histogram][d
       d_levels,
       num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_items, env);
@@ -882,7 +894,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange uses custom stream", "[histo
   const cuda::std::array<const unsigned char*, NUM_ACTIVE_CHANNELS> d_levels = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, 0);
   auto d_histogram_g = c2h::device_vector<int>(2, 0);
@@ -891,7 +904,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange uses custom stream", "[histo
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   cudaStream_t custom_stream;
   REQUIRE(cudaSuccess == cudaStreamCreate(&custom_stream));
@@ -908,8 +922,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange uses custom stream", "[histo
       d_levels,
       num_items));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_items, env);
@@ -952,7 +966,7 @@ CUB_TEST("DeviceHistogram::HistogramEven 2D uses environment", "[histogram][devi
       num_rows,
       row_stride_bytes));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   histogram_even(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -998,8 +1012,8 @@ CUB_TEST_CASE("DeviceHistogram::HistogramEven 2D uses custom stream", "[histogra
       num_rows,
       row_stride_bytes));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   histogram_even(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -1044,7 +1058,7 @@ CUB_TEST("DeviceHistogram::HistogramRange 2D uses environment", "[histogram][dev
       num_rows,
       row_stride_bytes));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   histogram_range(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -1087,8 +1101,8 @@ CUB_TEST_CASE("DeviceHistogram::HistogramRange 2D uses custom stream", "[histogr
       num_rows,
       row_stride_bytes));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   histogram_range(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -1131,7 +1145,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven 2D uses environment", "[histogram]
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   size_t expected_bytes_allocated{};
   REQUIRE(
@@ -1148,7 +1163,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven 2D uses environment", "[histogram]
       num_rows,
       row_stride_bytes));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -1192,7 +1207,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven 2D uses custom stream", "[his
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   cudaStream_t custom_stream;
   REQUIRE(cudaSuccess == cudaStreamCreate(&custom_stream));
@@ -1212,8 +1228,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven 2D uses custom stream", "[his
       num_rows,
       row_stride_bytes));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -1264,7 +1280,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven works with user provided memo
   cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   c2h::device_vector<int> expected_r{1, 1, 1, 1};
   c2h::device_vector<int> expected_g{0, 1, 1, 1};
@@ -1289,7 +1306,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven works with user provided memo
   auto d_temp        = c2h::device_vector<uint8_t>(expected_bytes_allocated, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_multi_histogram_even = [&](const auto& env) {
+  const auto test_multi_histogram_even = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceHistogram::MultiHistogramEven<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
       nullptr,
@@ -1355,7 +1372,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange 2D uses environment", "[histogram
   const cuda::std::array<const unsigned char*, NUM_ACTIVE_CHANNELS> d_levels = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, 0);
   auto d_histogram_g = c2h::device_vector<int>(2, 0);
@@ -1364,7 +1382,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange 2D uses environment", "[histogram
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   size_t expected_bytes_allocated{};
   REQUIRE(
@@ -1380,7 +1399,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange 2D uses environment", "[histogram
       num_rows,
       row_stride_bytes));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -1421,7 +1440,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D uses custom stream", "[hi
   const cuda::std::array<const unsigned char*, NUM_ACTIVE_CHANNELS> d_levels = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, 0);
   auto d_histogram_g = c2h::device_vector<int>(2, 0);
@@ -1430,7 +1450,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D uses custom stream", "[hi
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   cudaStream_t custom_stream;
   REQUIRE(cudaSuccess == cudaStreamCreate(&custom_stream));
@@ -1449,8 +1470,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D uses custom stream", "[hi
       num_rows,
       row_stride_bytes));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()),
@@ -1510,7 +1531,7 @@ CUB_TEST("DeviceHistogram::HistogramEven can be tuned", "[histogram][device]", C
   const int upper_level = 256;
   auto d_histogram      = c2h::device_vector<int>(num_levels - 1, 0);
 
-  auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
 
   histogram_even(
     d_samples, thrust::raw_pointer_cast(d_histogram.data()), num_levels, lower_level, upper_level, num_samples, env);
@@ -1542,7 +1563,7 @@ CUB_TEST("DeviceHistogram::HistogramEven tuning can be modified", "[histogram][d
     d_block_size[0] = 0;
   }
 
-  auto env = cuda::execution::tune(histogram_tuning_transformer<target_block_size>{});
+  const auto env = cuda::execution::tune(histogram_tuning_transformer<target_block_size>{});
 
   histogram_even(
     d_samples, thrust::raw_pointer_cast(d_histogram.data()), num_levels, lower_level, upper_level, num_samples, env);
@@ -1559,7 +1580,7 @@ CUB_TEST("DeviceHistogram::HistogramRange can be tuned", "[histogram][device]", 
   const int num_levels  = static_cast<int>(d_levels.size());
   auto d_histogram      = c2h::device_vector<int>(num_levels - 1, 0);
 
-  auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
 
   histogram_range(
     d_samples,
@@ -1592,9 +1613,10 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven can be tuned", "[histogram][device
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
-  auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
 
   multi_histogram_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     d_samples, d_histogram, num_levels, lower_level, upper_level, num_items, env);
@@ -1620,7 +1642,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange can be tuned", "[histogram][devic
   const cuda::std::array<const int*, NUM_ACTIVE_CHANNELS> d_levels = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, 0);
   auto d_histogram_g = c2h::device_vector<int>(2, 0);
@@ -1629,9 +1652,10 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange can be tuned", "[histogram][devic
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
-  auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
 
   multi_histogram_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(d_samples, d_histogram, num_levels, d_levels, num_items, env);
   REQUIRE(d_block_size[0] == target_block_size);
@@ -1665,7 +1689,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange raw-array overload works wit
   const unsigned char* const d_levels[NUM_ACTIVE_CHANNELS] = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, thrust::no_init);
   auto d_histogram_g = c2h::device_vector<int>(2, thrust::no_init);
@@ -1674,7 +1699,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange raw-array overload works wit
   int* d_histogram[NUM_ACTIVE_CHANNELS] = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   const c2h::device_vector<int> expected_r{1, 1};
   const c2h::device_vector<int> expected_g{1, 1};
@@ -1755,7 +1781,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D raw-array overload works 
   const unsigned char* const d_levels[NUM_ACTIVE_CHANNELS] = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, thrust::no_init);
   auto d_histogram_g = c2h::device_vector<int>(2, thrust::no_init);
@@ -1764,7 +1791,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D raw-array overload works 
   int* d_histogram[NUM_ACTIVE_CHANNELS] = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   const c2h::device_vector<int> expected_r{2, 2};
   const c2h::device_vector<int> expected_g{2, 2};
@@ -1848,7 +1876,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange raw-array overload accepts l
   const unsigned char* const d_levels[NUM_ACTIVE_CHANNELS] = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, thrust::no_init);
   auto d_histogram_g = c2h::device_vector<int>(2, thrust::no_init);
@@ -1857,7 +1886,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange raw-array overload accepts l
   int* d_histogram[NUM_ACTIVE_CHANNELS] = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   const auto multi_histogram_range_on = [&](const auto& stream) {
     size_t temp_storage_bytes = 0;
@@ -1930,7 +1960,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange raw-array overload can be tuned w
   const int* const d_levels[NUM_ACTIVE_CHANNELS] = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, thrust::no_init);
   auto d_histogram_g = c2h::device_vector<int>(2, thrust::no_init);
@@ -1939,7 +1970,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange raw-array overload can be tuned w
   int* d_histogram[NUM_ACTIVE_CHANNELS] = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   const auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
 
@@ -1995,7 +2027,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange 2D raw-array overload can be tune
   const int* const d_levels[NUM_ACTIVE_CHANNELS] = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = c2h::device_vector<int>(2, thrust::no_init);
   auto d_histogram_g = c2h::device_vector<int>(2, thrust::no_init);
@@ -2004,7 +2037,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange 2D raw-array overload can be tune
   int* d_histogram[NUM_ACTIVE_CHANNELS] = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   const auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
 

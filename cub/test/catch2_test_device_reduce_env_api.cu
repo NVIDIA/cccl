@@ -152,14 +152,14 @@ CUB_TEST("cub::DeviceReduce::Reduce accepts run_to_run determinism requirements"
 {
   // TODO(srinivas): replace with gpu_to_gpu once offset size restriction is relaxed
   // example-begin reduce-env-determinism
-  auto op     = cuda::std::plus{};
-  auto input  = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
-  auto output = thrust::device_vector<float>(1);
-  auto init   = 0.0f;
+  const auto op   = cuda::std::plus{};
+  auto input      = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
+  auto output     = thrust::device_vector<float>(1);
+  const auto init = 0.0f;
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error = cub::DeviceReduce::Reduce(input.begin(), output.begin(), input.size(), op, init, env);
+  const auto error = cub::DeviceReduce::Reduce(input.begin(), output.begin(), input.size(), op, init, env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Reduce failed with status: " << error << '\n';
@@ -175,14 +175,14 @@ CUB_TEST("cub::DeviceReduce::Reduce accepts run_to_run determinism requirements"
 CUB_TEST("cub::DeviceReduce::Reduce accepts not_guaranteed determinism requirements", "[reduce][env]", CUB_SMALL)
 {
   // example-begin reduce-env-non-determinism
-  auto op     = cuda::std::plus{};
-  auto input  = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
-  auto output = thrust::device_vector<float>(1);
-  auto init   = 0.0f;
+  const auto op   = cuda::std::plus{};
+  auto input      = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
+  auto output     = thrust::device_vector<float>(1);
+  const auto init = 0.0f;
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error = cub::DeviceReduce::Reduce(input.begin(), output.begin(), input.size(), op, init, env);
+  const auto error = cub::DeviceReduce::Reduce(input.begin(), output.begin(), input.size(), op, init, env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Reduce failed with status: " << error << '\n';
@@ -198,15 +198,15 @@ CUB_TEST("cub::DeviceReduce::Reduce accepts not_guaranteed determinism requireme
 CUB_TEST("cub::DeviceReduce::Reduce accepts stream", "[reduce][env]", CUB_SMALL)
 {
   // example-begin reduce-env-stream
-  auto op     = cuda::std::plus{};
-  auto input  = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
-  auto output = thrust::device_vector<float>(1);
-  auto init   = 0.0f;
+  const auto op   = cuda::std::plus{};
+  auto input      = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
+  auto output     = thrust::device_vector<float>(1);
+  const auto init = 0.0f;
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceReduce::Reduce(input.begin(), output.begin(), input.size(), op, init, stream_ref);
+  const auto error = cub::DeviceReduce::Reduce(input.begin(), output.begin(), input.size(), op, init, stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Reduce failed with status: " << error << '\n';
@@ -226,7 +226,7 @@ CUB_TEST("cub::DeviceReduce::Reduce accepts a checked custom environment", "[red
   auto output = thrust::device_vector<int>(1);
 
   const cuda::stream stream{cuda::devices[0]};
-  auto env = cuda::checked_env<cuda::get_stream_t>(custom_stream_env{cuda::stream_ref{stream}});
+  const auto env = cuda::checked_env<cuda::get_stream_t>(custom_stream_env{cuda::stream_ref{stream}});
 
   const auto error =
     cub::DeviceReduce::Reduce(input.begin(), output.begin(), input.size(), cuda::std::plus<>{}, 0, env);
@@ -257,9 +257,9 @@ CUB_TEST("cub::DeviceReduce::Sum accepts run_to_run determinism requirements", "
   auto input  = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
   auto output = thrust::device_vector<float>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error = cub::DeviceReduce::Sum(input.begin(), output.begin(), input.size(), env);
+  const auto error = cub::DeviceReduce::Sum(input.begin(), output.begin(), input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Sum failed with status: " << error << '\n';
@@ -278,9 +278,9 @@ CUB_TEST("cub::DeviceReduce::Sum accepts not_guaranteed determinism requirements
   auto input  = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
   auto output = thrust::device_vector<float>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error = cub::DeviceReduce::Sum(input.begin(), output.begin(), input.size(), env);
+  const auto error = cub::DeviceReduce::Sum(input.begin(), output.begin(), input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Sum failed with status: " << error << '\n';
@@ -302,7 +302,7 @@ CUB_TEST("cub::DeviceReduce::Sum accepts stream", "[reduce][env]", CUB_SMALL)
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceReduce::Sum(input.begin(), output.begin(), input.size(), stream_ref);
+  const auto error = cub::DeviceReduce::Sum(input.begin(), output.begin(), input.size(), stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Sum failed with status: " << error << '\n';
@@ -322,9 +322,9 @@ CUB_TEST("cub::DeviceReduce::Min accepts run_to_run determinism requirements", "
   auto input  = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
   auto output = thrust::device_vector<float>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error = cub::DeviceReduce::Min(input.begin(), output.begin(), input.size(), env);
+  const auto error = cub::DeviceReduce::Min(input.begin(), output.begin(), input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Min failed with status: " << error << '\n';
@@ -343,9 +343,9 @@ CUB_TEST("cub::DeviceReduce::Min accepts not_guaranteed determinism requirements
   auto input  = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
   auto output = thrust::device_vector<float>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error = cub::DeviceReduce::Min(input.begin(), output.begin(), input.size(), env);
+  const auto error = cub::DeviceReduce::Min(input.begin(), output.begin(), input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Min failed with status: " << error << '\n';
@@ -367,7 +367,7 @@ CUB_TEST("cub::DeviceReduce::Min accepts stream", "[reduce][env]", CUB_SMALL)
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceReduce::Min(input.begin(), output.begin(), input.size(), stream_ref);
+  const auto error = cub::DeviceReduce::Min(input.begin(), output.begin(), input.size(), stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Min failed with status: " << error << '\n';
@@ -387,9 +387,9 @@ CUB_TEST("cub::DeviceReduce::Max accepts run_to_run determinism requirements", "
   auto input  = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
   auto output = thrust::device_vector<float>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error = cub::DeviceReduce::Max(input.begin(), output.begin(), input.size(), env);
+  const auto error = cub::DeviceReduce::Max(input.begin(), output.begin(), input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Max failed with status: " << error << '\n';
@@ -408,9 +408,9 @@ CUB_TEST("cub::DeviceReduce::Max accepts not_guaranteed determinism requirements
   auto input  = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
   auto output = thrust::device_vector<float>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error = cub::DeviceReduce::Max(input.begin(), output.begin(), input.size(), env);
+  const auto error = cub::DeviceReduce::Max(input.begin(), output.begin(), input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Max failed with status: " << error << '\n';
@@ -432,7 +432,7 @@ CUB_TEST("cub::DeviceReduce::Max accepts stream", "[reduce][env]", CUB_SMALL)
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceReduce::Max(input.begin(), output.begin(), input.size(), stream_ref);
+  const auto error = cub::DeviceReduce::Max(input.begin(), output.begin(), input.size(), stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Max failed with status: " << error << '\n';
@@ -453,9 +453,9 @@ CUB_TEST("cub::DeviceReduce::ArgMin accepts run_to_run determinism requirements"
   auto min_output   = thrust::device_vector<float>(1);
   auto index_output = thrust::device_vector<cuda::std::int64_t>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error = cub::DeviceReduce::ArgMin(
+  const auto error = cub::DeviceReduce::ArgMin(
     input.begin(), min_output.begin(), index_output.begin(), static_cast<::cuda::std::int64_t>(input.size()), env);
   if (error != cudaSuccess)
   {
@@ -478,9 +478,9 @@ CUB_TEST("cub::DeviceReduce::ArgMin accepts not_guaranteed determinism requireme
   auto min_output   = thrust::device_vector<float>(1);
   auto index_output = thrust::device_vector<cuda::std::int64_t>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error = cub::DeviceReduce::ArgMin(
+  const auto error = cub::DeviceReduce::ArgMin(
     input.begin(), min_output.begin(), index_output.begin(), static_cast<::cuda::std::int64_t>(input.size()), env);
   if (error != cudaSuccess)
   {
@@ -506,7 +506,7 @@ CUB_TEST("cub::DeviceReduce::ArgMin accepts stream", "[reduce][env]", CUB_SMALL)
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceReduce::ArgMin(
+  const auto error = cub::DeviceReduce::ArgMin(
     input.begin(),
     min_output.begin(),
     index_output.begin(),
@@ -534,9 +534,9 @@ CUB_TEST("cub::DeviceReduce::ArgMax accepts run_to_run determinism requirements"
   auto max_output   = thrust::device_vector<float>(1);
   auto index_output = thrust::device_vector<cuda::std::int64_t>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error = cub::DeviceReduce::ArgMax(
+  const auto error = cub::DeviceReduce::ArgMax(
     input.begin(), max_output.begin(), index_output.begin(), static_cast<::cuda::std::int64_t>(input.size()), env);
   if (error != cudaSuccess)
   {
@@ -559,9 +559,9 @@ CUB_TEST("cub::DeviceReduce::ArgMax accepts not_guaranteed determinism requireme
   auto max_output   = thrust::device_vector<float>(1);
   auto index_output = thrust::device_vector<cuda::std::int64_t>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error = cub::DeviceReduce::ArgMax(
+  const auto error = cub::DeviceReduce::ArgMax(
     input.begin(), max_output.begin(), index_output.begin(), static_cast<::cuda::std::int64_t>(input.size()), env);
   if (error != cudaSuccess)
   {
@@ -587,7 +587,7 @@ CUB_TEST("cub::DeviceReduce::ArgMax accepts stream", "[reduce][env]", CUB_SMALL)
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceReduce::ArgMax(
+  const auto error = cub::DeviceReduce::ArgMax(
     input.begin(),
     max_output.begin(),
     index_output.begin(),
@@ -610,15 +610,15 @@ CUB_TEST("cub::DeviceReduce::ArgMax accepts stream", "[reduce][env]", CUB_SMALL)
 CUB_TEST("cub::DeviceReduce::TransformReduce accepts determinism requirements", "[reduce][env]", CUB_SMALL)
 {
   // example-begin transform-reduce-env-determinism
-  auto op        = cuda::std::plus{};
-  auto transform = cuda::std::negate{};
-  auto input     = thrust::device_vector<float>{1.0f, 2.0f, 3.0f, 4.0f};
-  auto output    = thrust::device_vector<float>(1);
-  auto init      = 0.0f;
+  const auto op        = cuda::std::plus{};
+  const auto transform = cuda::std::negate{};
+  auto input           = thrust::device_vector<float>{1.0f, 2.0f, 3.0f, 4.0f};
+  auto output          = thrust::device_vector<float>(1);
+  const auto init      = 0.0f;
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error =
+  const auto error =
     cub::DeviceReduce::TransformReduce(input.begin(), output.begin(), input.size(), op, transform, init, env);
   if (error != cudaSuccess)
   {
@@ -637,15 +637,15 @@ CUB_TEST("cub::DeviceReduce::TransformReduce accepts not_guaranteed determinism 
          CUB_SMALL)
 {
   // example-begin transform-reduce-env-non-determinism
-  auto op        = cuda::std::plus{};
-  auto transform = cuda::std::negate{};
-  auto input     = thrust::device_vector<float>{1.0f, 2.0f, 3.0f, 4.0f};
-  auto output    = thrust::device_vector<float>(1);
-  auto init      = 0.0f;
+  const auto op        = cuda::std::plus{};
+  const auto transform = cuda::std::negate{};
+  auto input           = thrust::device_vector<float>{1.0f, 2.0f, 3.0f, 4.0f};
+  auto output          = thrust::device_vector<float>(1);
+  const auto init      = 0.0f;
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error =
+  const auto error =
     cub::DeviceReduce::TransformReduce(input.begin(), output.begin(), input.size(), op, transform, init, env);
   if (error != cudaSuccess)
   {
@@ -662,16 +662,16 @@ CUB_TEST("cub::DeviceReduce::TransformReduce accepts not_guaranteed determinism 
 CUB_TEST("cub::DeviceReduce::TransformReduce accepts stream", "[reduce][env]", CUB_SMALL)
 {
   // example-begin transform-reduce-env-stream
-  auto op        = cuda::std::plus{};
-  auto transform = cuda::std::negate{};
-  auto input     = thrust::device_vector<float>{1.0f, 2.0f, 3.0f, 4.0f};
-  auto output    = thrust::device_vector<float>(1);
-  auto init      = 0.0f;
+  const auto op        = cuda::std::plus{};
+  const auto transform = cuda::std::negate{};
+  auto input           = thrust::device_vector<float>{1.0f, 2.0f, 3.0f, 4.0f};
+  auto output          = thrust::device_vector<float>(1);
+  const auto init      = 0.0f;
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error =
+  const auto error =
     cub::DeviceReduce::TransformReduce(input.begin(), output.begin(), input.size(), op, transform, init, stream_ref);
   if (error != cudaSuccess)
   {
@@ -695,9 +695,9 @@ CUB_TEST("cub::DeviceReduce::ReduceByKey accepts run_to_run determinism requirem
   auto aggregates_out  = thrust::device_vector<int>(5);
   auto num_runs_out    = thrust::device_vector<int>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error = cub::DeviceReduce::ReduceByKey(
+  const auto error = cub::DeviceReduce::ReduceByKey(
     keys_in.begin(),
     unique_keys_out.begin(),
     values_in.begin(),
@@ -732,9 +732,9 @@ CUB_TEST("cub::DeviceReduce::ReduceByKey accepts not_guaranteed determinism requ
   auto aggregates_out  = thrust::device_vector<int>(5);
   auto num_runs_out    = thrust::device_vector<int>(1);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error = cub::DeviceReduce::ReduceByKey(
+  const auto error = cub::DeviceReduce::ReduceByKey(
     keys_in.begin(),
     unique_keys_out.begin(),
     values_in.begin(),
@@ -772,7 +772,7 @@ CUB_TEST("cub::DeviceReduce::ReduceByKey accepts stream", "[reduce][env]", CUB_S
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceReduce::ReduceByKey(
+  const auto error = cub::DeviceReduce::ReduceByKey(
     keys_in.begin(),
     unique_keys_out.begin(),
     values_in.begin(),
@@ -808,11 +808,11 @@ CUB_TEST("cub::DeviceReduce::Sum queries both stream and resource from composed 
 
   size_t bytes_allocated{};
   size_t bytes_deallocated{};
-  auto mr = device_memory_resource{stream.get(), &bytes_allocated, &bytes_deallocated};
+  const auto mr = device_memory_resource{stream.get(), &bytes_allocated, &bytes_deallocated};
 
-  auto env = cuda::std::execution::env{cuda::stream_ref{stream}, mr};
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}, mr};
 
-  auto error = cub::DeviceReduce::Sum(input.begin(), output.begin(), static_cast<int>(input.size()), env);
+  const auto error = cub::DeviceReduce::Sum(input.begin(), output.begin(), static_cast<int>(input.size()), env);
 
   stream.sync();
   REQUIRE(error == cudaSuccess);
@@ -828,7 +828,7 @@ CUB_TEST("cub::DeviceReduce::Sum accepts a memory resource", "[reduce][env]", CU
 
   size_t bytes_allocated{};
   size_t bytes_deallocated{};
-  auto mr = device_memory_resource{nullptr, &bytes_allocated, &bytes_deallocated};
+  const auto mr = device_memory_resource{nullptr, &bytes_allocated, &bytes_deallocated};
 
   const auto error = cub::DeviceReduce::Sum(input.begin(), output.begin(), static_cast<int>(input.size()), mr);
 
@@ -845,8 +845,8 @@ CUB_TEST("cub::DeviceReduce::Sum accepts a memory resource reference", "[reduce]
 
   size_t bytes_allocated{};
   size_t bytes_deallocated{};
-  auto mr     = device_memory_resource{nullptr, &bytes_allocated, &bytes_deallocated};
-  auto mr_ref = cuda::mr::resource_ref<>{mr};
+  auto mr           = device_memory_resource{nullptr, &bytes_allocated, &bytes_deallocated};
+  const auto mr_ref = cuda::mr::resource_ref<>{mr};
 
   const auto error = cub::DeviceReduce::Sum(input.begin(), output.begin(), static_cast<int>(input.size()), mr_ref);
 

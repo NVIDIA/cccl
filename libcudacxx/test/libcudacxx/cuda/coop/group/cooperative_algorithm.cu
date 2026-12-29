@@ -47,7 +47,7 @@ __device__ cuda::std::optional<T> sum(const coop::this_warp<Hierarchy>& group, T
 
   const auto partial = cub::ThreadReduce(array, cuda::std::plus<T>{});
   const auto result  = WarpReduce{scratch}.Sum(partial);
-  return (cuda::gpu_thread.is_root_rank(group)) ? cuda::std::optional{result} : cuda::std::nullopt;
+  return cuda::gpu_thread.is_root_rank(group) ? cuda::std::optional{result} : cuda::std::nullopt;
 }
 
 template <class Hierarchy, class T, cuda::std::size_t N>
@@ -65,7 +65,7 @@ __device__ cuda::std::optional<T> sum(const coop::this_block<Hierarchy>& group, 
 
   __shared__ typename BlockReduce::TempStorage scratch;
   const auto result = BlockReduce{scratch}.Sum(array);
-  return (cuda::gpu_thread.is_root_rank(group)) ? cuda::std::optional{result} : cuda::std::nullopt;
+  return cuda::gpu_thread.is_root_rank(group) ? cuda::std::optional{result} : cuda::std::nullopt;
 }
 
 template <class Hierarchy, class T, cuda::std::size_t N>
@@ -116,7 +116,7 @@ __device__ cuda::std::optional<T> sum(const coop::this_cluster<Hierarchy>& group
                  }
                }))
 
-  return (cuda::gpu_thread.is_root_rank(group)) ? cuda::std::optional{result} : cuda::std::nullopt;
+  return cuda::gpu_thread.is_root_rank(group) ? cuda::std::optional{result} : cuda::std::nullopt;
 }
 
 // todo(dabayer): Add support for warp and cluster levels.
@@ -153,7 +153,7 @@ __device__ cuda::std::optional<T> sum(const Group& group, T (&array)[N])
   // Wait until all unit_group roots add the intermediate sum to the shared memory.
   group.sync(coop::aligned);
 
-  return (cuda::gpu_thread.is_root_rank(group)) ? cuda::std::optional{group_sums[group_rank]} : cuda::std::nullopt;
+  return cuda::gpu_thread.is_root_rank(group) ? cuda::std::optional{group_sums[group_rank]} : cuda::std::nullopt;
 }
 
 template <class Group>
@@ -187,9 +187,17 @@ struct TestKernel
     test_cooperative_algorithm(coop::this_cluster{config});
 
     test_cooperative_algorithm(coop::generic_group{
-      cuda::gpu_thread, coop::this_block{config}, coop::group_by{cuda::std::cw<2>}, coop::lane_synchronizer{}});
+      cuda::gpu_thread,
+      coop::this_block{config},
+      coop::group_by{cuda::std::cw<2>},
+      coop::lane_synchronizer{},
+    });
     test_cooperative_algorithm(coop::generic_group{
-      cuda::gpu_thread, coop::this_block{config}, coop::group_by{cuda::std::cw<2>}, coop::lane_synchronizer{}});
+      cuda::gpu_thread,
+      coop::this_block{config},
+      coop::group_by{cuda::std::cw<2>},
+      coop::lane_synchronizer{},
+    });
   }
 };
 

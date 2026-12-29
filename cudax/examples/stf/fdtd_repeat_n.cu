@@ -38,7 +38,7 @@ _CCCL_DEVICE double Source(double t, double x, double y, double z)
   return sin((k * x) - (omega * t));
 }
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) // NOLINT(misc-const-correctness)
 {
 #if _CCCL_CTK_BELOW(12, 4)
   fprintf(stderr, "Waiving test: conditional nodes are only available since CUDA 12.4.\n");
@@ -119,7 +119,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
   std::cout << "Grid size: " << SIZE_X << "x" << SIZE_Y << "x" << SIZE_Z << '\n';
 
   {
-    auto repeat_guard = ctx.repeat_graph_scope(timesteps);
+    const auto repeat_guard = ctx.repeat_graph_scope(timesteps);
 
     // Update Ex
     ctx.parallel_for(Es, lEx.rw(), lHy.read(), lHz.read(), lepsilon.read())

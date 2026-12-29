@@ -88,7 +88,7 @@ bool check_segment(const c2h::host_vector<ValueT>& h_output,
       ValueT act_av = (act_v > ValueT{0}) ? act_v : -act_v;
 
       ValueT eps = ::cuda::std::numeric_limits<ValueT>::epsilon();
-      correct    = correct && (adiff < 3 * eps + 2 * eps * (::cuda::std::max(ref_av, act_av)));
+      correct    = correct && (adiff < 3 * eps + 2 * eps * ::cuda::std::max(ref_av, act_av));
     }
     else if constexpr (cuda::std::is_same_v<ValueT, half_t> || cuda::std::is_same_v<ValueT, bfloat16_t>)
     {
@@ -102,7 +102,7 @@ bool check_segment(const c2h::host_vector<ValueT>& h_output,
         const float act_av = (act_v > float{0}) ? act_v : -act_v;
 
         const float eps = float{1} / float{128};
-        correct         = correct && (adiff < (3 * eps) + (5 * eps * (::cuda::std::max(ref_av, act_av))));
+        correct         = correct && (adiff < (3 * eps) + (5 * eps * ::cuda::std::max(ref_av, act_av)));
       }
     }
     else
@@ -218,7 +218,7 @@ CUB_TEST("Device segmented_scan works with all device interfaces",
     using h_accum_t = cuda::std::__accumulator_t<op_t, input_t, input_t>;
 
     // Scan operator
-    auto scan_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
+    const auto scan_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
 
     // check 3 offset iterators API
     device_inclusive_segmented_scan(
@@ -269,7 +269,7 @@ CUB_TEST("Device segmented_scan works with all device interfaces",
     CAPTURE(c2h::type_name<accum_t>(), c2h::type_name<h_accum_t>());
 
     // Scan operator
-    auto scan_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
+    const auto scan_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
 
     // Run test
     accum_t init_value{};

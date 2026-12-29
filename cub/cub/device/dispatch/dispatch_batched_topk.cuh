@@ -808,7 +808,10 @@ _CCCL_HOST_API cudaError_t launch_baseline_arm(
     static constexpr auto multi_worker_per_segment_tile_size =
       multi_worker_per_segment_policy.threads_per_block * multi_worker_per_segment_policy.items_per_thread;
     const segment_size_scan_input_op_t segment_size_scan_input_op{
-      segment_sizes, multi_worker_per_segment_tile_size, num_segments_val};
+      segment_sizes,
+      multi_worker_per_segment_tile_size,
+      num_segments_val,
+    };
     // Transform iterator over [0, num_segments] producing the tile-count for each segment, and zero for the index after
     // the last segment.
     [[maybe_unused]] const auto segment_size_scan_input_it = ::cuda::transform_iterator(
@@ -1361,8 +1364,8 @@ _CCCL_HOST_API cudaError_t dispatch(
 
       temporary_storage::layout<3> temporary_storage_layout;
       auto selection_storage = temporary_storage_layout.get_slot(0)->create_alias<::cuda::std::uint8_t>();
-      auto key_scratch       = temporary_storage_layout.get_slot(1)->create_alias<key_t>(scratch_elements);
-      auto value_scratch =
+      const auto key_scratch = temporary_storage_layout.get_slot(1)->create_alias<key_t>(scratch_elements);
+      const auto value_scratch =
         temporary_storage_layout.get_slot(2)->create_alias<value_t>(is_keys_only ? 0 : scratch_elements);
 
       // Null placeholders are used only to query the selection temporary-storage requirement.

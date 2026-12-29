@@ -68,8 +68,8 @@ void test(bool is_graph)
 
   double alpha = 3.14;
 
-  auto lX = ctx.logical_data(X);
-  auto lY = ctx.logical_data(Y);
+  const auto lX = ctx.logical_data(X);
+  auto lY       = ctx.logical_data(Y);
 
   // runtime global kernel
   ctx.cuda_kernel(lX.read(), lY.rw())->*[&](auto dX, auto dY) {

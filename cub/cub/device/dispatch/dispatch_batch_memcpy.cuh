@@ -51,7 +51,7 @@ CUB_NAMESPACE_BEGIN
 enum class CopyAlg
 {
   Memcpy,
-  Copy
+  Copy,
 };
 
 namespace detail::batch_memcpy
@@ -318,10 +318,9 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   cudaStream_t stream,
   PolicySelectorT policy_selector = {})
 {
-  using per_invocation_buffer_offset_t = detail::batch_memcpy::per_invocation_buffer_offset_t;
-  using BufferSizeT                    = cub::detail::it_value_t<BufferSizeIteratorT>;
-  using BLevBufferOffsetTileState      = cub::ScanTileState<per_invocation_buffer_offset_t>;
-  using BLevBlockOffsetTileState       = cub::ScanTileState<BlockOffsetT>;
+  using BufferSizeT               = cub::detail::it_value_t<BufferSizeIteratorT>;
+  using BLevBufferOffsetTileState = cub::ScanTileState<per_invocation_buffer_offset_t>;
+  using BLevBlockOffsetTileState  = cub::ScanTileState<BlockOffsetT>;
 
   ::cuda::compute_capability cc{};
   if (const auto error = CubDebug(_CUB::detail::ptx_compute_cap(cc)))
@@ -348,7 +347,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     // Memory for the scan tile states of the prefix sum over the number of thread block's
     // assigned up to and including a certain block-level buffer
     MEM_BLEV_BLOCK_SCAN_STATE,
-    MEM_NUM_ALLOCATIONS
+    MEM_NUM_ALLOCATIONS,
   };
 
   constexpr BlockOffsetT init_kernel_threads = 128U;
@@ -477,8 +476,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   {
     return error;
   }
-  const int batch_memcpy_blev_grid_size =
-    static_cast<int>(sm_count * batch_memcpy_blev_occupancy * subscription_factor);
+  const int batch_memcpy_blev_grid_size = sm_count * batch_memcpy_blev_occupancy * subscription_factor;
 
   const ::cuda::std::int64_t num_invocations = ::cuda::ceil_div(num_buffers, max_num_buffers_per_invocation);
 

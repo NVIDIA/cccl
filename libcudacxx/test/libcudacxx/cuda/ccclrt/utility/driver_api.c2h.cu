@@ -130,12 +130,12 @@ C2H_TEST("Driver function results preserve lookup and call diagnostics", "[utili
   int result               = 0;
   int argument_evaluations = 0;
   const function_result available{&test_driver_call, driver::__driver_success("test_driver_call")};
-  auto success = _CCCLRT_CALL_DRIVER_FUNCTION(available, (++argument_evaluations, &result), CUDA_SUCCESS);
+  const auto success = _CCCLRT_CALL_DRIVER_FUNCTION(available, (++argument_evaluations, &result), CUDA_SUCCESS);
   REQUIRE(success.__ok());
   REQUIRE(result == 42);
   REQUIRE(argument_evaluations == 1);
 
-  auto failure = _CCCLRT_CALL_DRIVER_FUNCTION(available, &result, CUDA_ERROR_INVALID_VALUE);
+  const auto failure = _CCCLRT_CALL_DRIVER_FUNCTION(available, &result, CUDA_ERROR_INVALID_VALUE);
   REQUIRE(failure.__status_ == CUDA_ERROR_INVALID_VALUE);
   REQUIRE(failure.__source_ == driver::__driver_error_source::__api_call);
   REQUIRE(failure.__api_ == available.__status_.__api_);
@@ -143,9 +143,9 @@ C2H_TEST("Driver function results preserve lookup and call diagnostics", "[utili
   const function_result missing{
     nullptr,
     {CUDA_ERROR_NOT_SUPPORTED, driver::__driver_error_source::__entry_point_lookup, "missing", "Lookup failed"}};
-  result               = 0;
-  argument_evaluations = 0;
-  auto missing_call    = _CCCLRT_CALL_DRIVER_FUNCTION(missing, (++argument_evaluations, &result), CUDA_SUCCESS);
+  result                  = 0;
+  argument_evaluations    = 0;
+  const auto missing_call = _CCCLRT_CALL_DRIVER_FUNCTION(missing, (++argument_evaluations, &result), CUDA_SUCCESS);
   REQUIRE(result == 0);
   REQUIRE(argument_evaluations == 0);
   REQUIRE(missing_call.__status_ == missing.__status_.__status_);

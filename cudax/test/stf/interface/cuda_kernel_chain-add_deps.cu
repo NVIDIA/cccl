@@ -62,21 +62,21 @@ int main()
   double beta  = 4.5;
   double gamma = -4.1;
 
-  auto lX = ctx.logical_data(X);
-  auto lY = ctx.logical_data(Y);
+  const auto lX = ctx.logical_data(X);
+  auto lY       = ctx.logical_data(Y);
 
   /* Compute Y = Y + alpha X, Y = Y + beta X and then  Y = Y + gamma X */
   auto t = ctx.cuda_kernel_chain();
   t.add_deps(lX.read());
   t.add_deps(lY.rw());
-  t->*[&]() {
+  t->*[&] {
     auto dX = t.template get<slice<double>>(0);
     auto dY = t.template get<slice<double>>(1);
     // clang-format off
     return std::vector<cuda_kernel_desc> {
         { axpy, 16, 128, 0, alpha, dX, dY },
         { axpy, 16, 128, 0, beta, dX, dY },
-        { axpy, 16, 128, 0, gamma, dX, dY }
+        { axpy, 16, 128, 0, gamma, dX, dY },
     };
     // clang-format on
   };

@@ -166,7 +166,8 @@ template <const auto& Attr, ::CUfunction_attribute ExpectedAttr, class ExpectedR
 {
   STATIC_REQUIRE(Attr == ExpectedAttr);
 
-  auto result = kernel.attribute(Attr, dev);
+  // NOLINTNEXTLINE(misc-const-correctness)
+  auto result = kernel.attribute(Attr, dev); // NOLINT(readability-redundant-parentheses) false positive on NTTP
   STATIC_REQUIRE(::cuda::std::is_same_v<decltype(result), ExpectedResult>);
   if (expected_value.has_value())
   {

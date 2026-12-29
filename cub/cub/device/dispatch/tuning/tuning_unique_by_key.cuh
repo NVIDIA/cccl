@@ -74,12 +74,12 @@ namespace detail::unique_by_key
 enum class primitive_key
 {
   no,
-  yes
+  yes,
 };
 enum class primitive_val
 {
   no,
-  yes
+  yes,
 };
 enum class key_size
 {
@@ -88,7 +88,7 @@ enum class key_size
   _4,
   _8,
   _16,
-  unknown
+  unknown,
 };
 enum class val_size
 {
@@ -97,7 +97,7 @@ enum class val_size
   _4,
   _8,
   _16,
-  unknown
+  unknown,
 };
 
 template <class T>
@@ -888,12 +888,14 @@ private:
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto get_default_policy() const -> UniqueByKeyPolicy
   {
-    return {64,
-            default_items_per_thread(),
-            BLOCK_LOAD_WARP_TRANSPOSE,
-            LOAD_LDG,
-            BLOCK_SCAN_WARP_SCANS,
-            LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 350, 450}};
+    return {
+      64,
+      default_items_per_thread(),
+      BLOCK_LOAD_WARP_TRANSPOSE,
+      LOAD_LDG,
+      BLOCK_SCAN_WARP_SCANS,
+      LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 350, 450},
+    };
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto get_sm100_tuning() const
@@ -919,7 +921,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 948, 955}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 948, 955},
+              };
             case 2:
               // ipt_14.tpb_512.trp_0.ld_0.ns_1228.dcid_7.l2w_320 1.151229  1.007229  1.151131  1.443520
               return UniqueByKeyPolicy{
@@ -928,7 +931,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 1228, 320}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 1228, 320},
+              };
             case 4:
               // ipt_14.tpb_512.trp_0.ld_0.ns_2016.dcid_7.l2w_620 1.165300  1.095238  1.164478  1.266667
               return UniqueByKeyPolicy{
@@ -937,7 +941,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 2016, 620}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 2016, 620},
+              };
             case 8:
               // ipt_10.tpb_384.trp_0.ld_0.ns_1728.dcid_5.l2w_980 1.118716  0.997167  1.116537  1.400000
               return UniqueByKeyPolicy{
@@ -946,7 +951,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 1728, 980}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 1728, 980},
+              };
             default:
               return {};
           }
@@ -961,7 +967,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 508, 1020}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 508, 1020},
+              };
             case 2:
               // ipt_12.tpb_384.trp_0.ld_0.ns_928.dcid_7.l2w_605 1.166564  0.997579  1.154805  1.406709
               return UniqueByKeyPolicy{
@@ -970,7 +977,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 928, 605}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 928, 605},
+              };
             case 4:
               // ipt_11.tpb_384.trp_0.ld_1.ns_1620.dcid_7.l2w_810 1.144483  1.011085  1.152798  1.393750
               return UniqueByKeyPolicy{
@@ -979,7 +987,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_CA,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 1620, 810}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 1620, 810},
+              };
             case 8:
               // ipt_10.tpb_384.trp_0.ld_0.ns_1984.dcid_5.l2w_935 1.605554  1.177083  1.564488  1.946224
               return UniqueByKeyPolicy{
@@ -988,7 +997,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 1984, 935}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 1984, 935},
+              };
             default:
               return {};
           }
@@ -1003,7 +1013,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 1136, 605}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 1136, 605},
+              };
             case 2:
               // ipt_11.tpb_384.trp_0.ld_0.ns_656.dcid_7.l2w_825 1.216312  1.090485  1.211800  1.535714
               return UniqueByKeyPolicy{
@@ -1012,7 +1023,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 656, 825}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon, 656, 825},
+              };
             case 8:
               // ipt_10.tpb_384.trp_0.ld_0.ns_1012.dcid_5.l2w_800 1.164713  1.014819  1.174307  1.526042
               return UniqueByKeyPolicy{
@@ -1021,7 +1033,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 1012, 800}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 1012, 800},
+              };
             default:
               return {};
           }
@@ -1036,7 +1049,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 864, 1130}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 864, 1130},
+              };
             case 4:
               // ipt_10.tpb_384.trp_0.ld_0.ns_772.dcid_5.l2w_665 1.152243  1.019816  1.166636  1.517526
               return UniqueByKeyPolicy{
@@ -1045,7 +1059,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 772, 665}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backon_jitter_window, 772, 665},
+              };
             default:
               return {};
           }
@@ -1078,7 +1093,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 550}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 550},
+              };
             case 2:
               return UniqueByKeyPolicy{
                 448,
@@ -1086,7 +1102,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 725}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 725},
+              };
             case 4:
               return UniqueByKeyPolicy{
                 256,
@@ -1094,7 +1111,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1130}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1130},
+              };
             case 8:
               return UniqueByKeyPolicy{
                 512,
@@ -1102,7 +1120,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1100}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1100},
+              };
             default:
               return {};
           }
@@ -1116,7 +1135,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 640}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 640},
+              };
             case 2:
               return UniqueByKeyPolicy{
                 288,
@@ -1124,7 +1144,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 404, 710}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 404, 710},
+              };
             case 4:
               return UniqueByKeyPolicy{
                 512,
@@ -1132,7 +1153,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 525}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 525},
+              };
             case 8:
               return UniqueByKeyPolicy{
                 256,
@@ -1140,7 +1162,8 @@ private:
                 BLOCK_LOAD_WARP_TRANSPOSE,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1200}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1200},
+              };
             default:
               return {};
           }
@@ -1154,7 +1177,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 348, 580}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 348, 580},
+              };
             case 2:
               return UniqueByKeyPolicy{
                 384,
@@ -1162,7 +1186,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1060}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1060},
+              };
             case 4:
               return UniqueByKeyPolicy{
                 512,
@@ -1170,7 +1195,8 @@ private:
                 BLOCK_LOAD_WARP_TRANSPOSE,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1045}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1045},
+              };
             case 8:
               return UniqueByKeyPolicy{
                 512,
@@ -1178,7 +1204,8 @@ private:
                 BLOCK_LOAD_WARP_TRANSPOSE,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1120}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1120},
+              };
             default:
               return {};
           }
@@ -1192,7 +1219,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1060}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1060},
+              };
             case 2:
               return UniqueByKeyPolicy{
                 384,
@@ -1200,7 +1228,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 964, 1125}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 964, 1125},
+              };
             case 4:
               return UniqueByKeyPolicy{
                 640,
@@ -1208,7 +1237,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1070}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1070},
+              };
             case 8:
               return UniqueByKeyPolicy{
                 448,
@@ -1216,7 +1246,8 @@ private:
                 BLOCK_LOAD_WARP_TRANSPOSE,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1190}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1190},
+              };
             default:
               return {};
           }
@@ -1236,7 +1267,8 @@ private:
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 344, 1165}};
+            LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 344, 1165},
+          };
         case 2:
           return UniqueByKeyPolicy{
             224,
@@ -1244,7 +1276,8 @@ private:
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 424, 1055}};
+            LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 424, 1055},
+          };
         case 4:
           return UniqueByKeyPolicy{
             384,
@@ -1252,7 +1285,8 @@ private:
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1025}};
+            LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1025},
+          };
         case 8:
           return UniqueByKeyPolicy{
             256,
@@ -1260,7 +1294,8 @@ private:
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1155}};
+            LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1155},
+          };
         default:
           return {};
       }
@@ -1290,7 +1325,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 835}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 835},
+              };
             case 2:
               return UniqueByKeyPolicy{
                 256,
@@ -1298,7 +1334,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 765}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 765},
+              };
             case 4:
               return UniqueByKeyPolicy{
                 256,
@@ -1306,7 +1343,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1155}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1155},
+              };
             case 8:
               return UniqueByKeyPolicy{
                 224,
@@ -1314,7 +1352,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1065}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1065},
+              };
             default:
               return {};
           }
@@ -1328,7 +1367,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1020}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1020},
+              };
             case 2:
               return UniqueByKeyPolicy{
                 192,
@@ -1336,7 +1376,8 @@ private:
                 BLOCK_LOAD_WARP_TRANSPOSE,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 328, 1080}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 328, 1080},
+              };
             case 4:
               return UniqueByKeyPolicy{
                 256,
@@ -1344,7 +1385,8 @@ private:
                 BLOCK_LOAD_WARP_TRANSPOSE,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 535}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 535},
+              };
             case 8:
               return UniqueByKeyPolicy{
                 256,
@@ -1352,7 +1394,8 @@ private:
                 BLOCK_LOAD_WARP_TRANSPOSE,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1055}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1055},
+              };
             default:
               return {};
           }
@@ -1366,7 +1409,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1120}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1120},
+              };
             case 2:
               return UniqueByKeyPolicy{
                 256,
@@ -1374,7 +1418,8 @@ private:
                 BLOCK_LOAD_WARP_TRANSPOSE,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1185}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1185},
+              };
             case 4:
               return UniqueByKeyPolicy{
                 256,
@@ -1382,7 +1427,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1115}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 0, 1115},
+              };
             case 8:
               return UniqueByKeyPolicy{
                 256,
@@ -1390,7 +1436,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 320, 1115}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 320, 1115},
+              };
             default:
               return {};
           }
@@ -1404,7 +1451,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 24, 555}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 24, 555},
+              };
             case 2:
               return UniqueByKeyPolicy{
                 256,
@@ -1412,7 +1460,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 324, 1105}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 324, 1105},
+              };
             case 4:
               return UniqueByKeyPolicy{
                 256,
@@ -1420,7 +1469,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 740, 1105}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 740, 1105},
+              };
             case 8:
               return UniqueByKeyPolicy{
                 192,
@@ -1428,7 +1478,8 @@ private:
                 BLOCK_LOAD_DIRECT,
                 LOAD_DEFAULT,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 764, 1155}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 764, 1155},
+              };
             default:
               return {};
           }
@@ -1448,7 +1499,8 @@ private:
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 248, 1200}};
+            LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 248, 1200},
+          };
         case 8:
           return UniqueByKeyPolicy{
             128,
@@ -1456,7 +1508,8 @@ private:
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 992, 1135}};
+            LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 992, 1135},
+          };
         default:
           return {};
       }
@@ -1488,7 +1541,8 @@ private:
         BLOCK_LOAD_DIRECT,
         LOAD_DEFAULT,
         BLOCK_SCAN_WARP_SCANS,
-        LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backoff_jitter, 384, 615}};
+        LookbackDelayPolicy{LookbackDelayAlgorithm::exponential_backoff_jitter, 384, 615},
+      };
     }
     if (key_size == 2 && value_size == 2)
     {
@@ -1499,7 +1553,8 @@ private:
         BLOCK_LOAD_DIRECT,
         LOAD_DEFAULT,
         BLOCK_SCAN_WARP_SCANS,
-        LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 1768, 355}};
+        LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 1768, 355},
+      };
     }
     if (key_size == 4 && value_size == 4)
     {
@@ -1515,7 +1570,8 @@ private:
         BLOCK_LOAD_WARP_TRANSPOSE,
         LOAD_DEFAULT,
         BLOCK_SCAN_WARP_SCANS,
-        LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 1044, 910}};
+        LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 1044, 910},
+      };
     }
     if (key_size == 4 && value_size == 8)
     {
@@ -1526,7 +1582,8 @@ private:
         BLOCK_LOAD_DIRECT,
         LOAD_DEFAULT,
         BLOCK_SCAN_WARP_SCANS,
-        LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 808, 820}};
+        LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 808, 820},
+      };
     }
     if (key_size == 8 && value_size == 4)
     {
@@ -1537,7 +1594,8 @@ private:
         BLOCK_LOAD_WARP_TRANSPOSE,
         LOAD_CA,
         BLOCK_SCAN_WARP_SCANS,
-        LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 216, 750}};
+        LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 216, 750},
+      };
     }
     if (key_size == 8 && value_size == 8)
     {
@@ -1550,7 +1608,8 @@ private:
           BLOCK_LOAD_DIRECT,
           LOAD_DEFAULT,
           BLOCK_SCAN_WARP_SCANS,
-          LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 308, 585}};
+          LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 308, 585},
+        };
       }
       // ipt_10.tpb_512.trp_0.ld_1.ns_44.dcid_1.l2w_540  1.060  1.063  1.144  1.155
       return UniqueByKeyPolicy{
@@ -1559,7 +1618,8 @@ private:
         BLOCK_LOAD_DIRECT,
         LOAD_CA,
         BLOCK_SCAN_WARP_SCANS,
-        LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 44, 540}};
+        LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 44, 540},
+      };
     }
     if (key_size == 16 && value_size == 16)
     {
@@ -1570,7 +1630,8 @@ private:
         BLOCK_LOAD_WARP_TRANSPOSE,
         LOAD_CA,
         BLOCK_SCAN_WARP_SCANS,
-        LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 0, 525}};
+        LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 0, 525},
+      };
     }
 
     return {};
@@ -1634,7 +1695,8 @@ struct policy_selector_from_types
       is_primitive<KeyT>::value && sizeof(KeyT) <= 8,
       is_primitive<ValueT>::value && sizeof(ValueT) <= 8,
       classify_type<KeyT>,
-      classify_type<ValueT>}(cc);
+      classify_type<ValueT>,
+    }(cc);
   }
 };
 
@@ -1642,12 +1704,14 @@ template <typename ActivePolicyT>
 _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> UniqueByKeyPolicy
 {
   using policy_t = typename ActivePolicyT::UniqueByKeyPolicyT;
-  return {policy_t::BLOCK_THREADS,
-          policy_t::ITEMS_PER_THREAD,
-          policy_t::LOAD_ALGORITHM,
-          policy_t::LOAD_MODIFIER,
-          policy_t::SCAN_ALGORITHM,
-          lookback_delay_policy_from_type<typename policy_t::detail::delay_constructor_t>};
+  return {
+    policy_t::BLOCK_THREADS,
+    policy_t::ITEMS_PER_THREAD,
+    policy_t::LOAD_ALGORITHM,
+    policy_t::LOAD_MODIFIER,
+    policy_t::SCAN_ALGORITHM,
+    lookback_delay_policy_from_type<typename policy_t::detail::delay_constructor_t>,
+  };
 }
 
 template <typename PolicyHub>

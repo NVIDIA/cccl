@@ -188,14 +188,14 @@ _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
   _Tp __real_x_abs   = ::cuda::std::fabs(__x.real());
 
   // Special cases that don't fall through the rest of the algo:
-  if (::cuda::std::isnan(__real_x_abs) || !(::cuda::std::isfinite(__imag_x)))
+  if (::cuda::std::isnan(__real_x_abs) || !::cuda::std::isfinite(__imag_x))
   {
-    if (!(::cuda::std::isfinite(__imag_x)) && (__real_x_abs == numeric_limits<_Tp>::infinity()))
+    if (!::cuda::std::isfinite(__imag_x) && (__real_x_abs == numeric_limits<_Tp>::infinity()))
     {
       return complex<_Tp>{numeric_limits<_Tp>::infinity(), numeric_limits<_Tp>::quiet_NaN()};
     }
 
-    if (!(::cuda::std::isfinite(__imag_x)) && (__real_x_abs == _Tp{0}))
+    if (!::cuda::std::isfinite(__imag_x) && (__real_x_abs == _Tp{0}))
     {
       // Real part sign is unspecified
       return complex<_Tp>{numeric_limits<_Tp>::quiet_NaN(), _Tp{0}};

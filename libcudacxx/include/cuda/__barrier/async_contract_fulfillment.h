@@ -30,7 +30,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 enum async_contract_fulfillment // NOLINT(cppcoreguidelines-use-enum-class)
 {
   none,
-  async
+  async,
 };
 
 _CCCL_END_NAMESPACE_CUDA

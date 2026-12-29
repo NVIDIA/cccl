@@ -105,7 +105,7 @@ __host__ __device__ double Source(double t, double x, [[maybe_unused]] double y,
 }
 #endif // !_CCCL_COMPILER(MSVC)
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) // NOLINT(misc-const-correctness)
 {
 #if !_CCCL_COMPILER(MSVC)
 #  if _CCCL_CTK_BELOW(12, 4)
@@ -197,14 +197,14 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
   {
     fprintf(stderr, "WHILE BLAAAAA...\n");
     // Counter for while loop iterations
-    auto counter_shape = shape_of<scalar_view<int>>();
-    auto lcounter      = ctx.logical_data(counter_shape);
+    const auto counter_shape = shape_of<scalar_view<int>>();
+    auto lcounter            = ctx.logical_data(counter_shape);
     // Initialize counter
     ctx.parallel_for(box(1), lcounter.write())->*[=] __device__(size_t, auto counter) {
       *counter = iterations_per_graph;
     };
 
-    auto while_guard = ctx.while_graph_scope();
+    const auto while_guard = ctx.while_graph_scope();
     {
       // Update the electric fields
 
@@ -268,7 +268,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
             Hz(i, j, k) - ((DT / (mu(i, j, k) * DX)) * (Ey(i + 1, j, k) - Ey(i, j, k) - Ex(i, j + 1, k) + Ex(i, j, k)));
         };
 
-      auto handle = while_guard.cond_handle();
+      const auto handle = while_guard.cond_handle();
       ctx.parallel_for(box(1), lcounter.rw())->*[handle] __device__(size_t, auto counter) {
         (*counter)--;
         const bool should_continue = (*counter > 0);

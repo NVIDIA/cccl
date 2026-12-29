@@ -141,7 +141,7 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRight works with user provided memor
   auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_subtract_right = [&](const auto& env) {
+  const auto test_subtract_right = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceAdjacentDifference::SubtractRight(
       static_cast<void*>(nullptr), num_bytes, in.begin(), num_items, cuda::std::minus<>{}, env);
@@ -214,7 +214,7 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy works with user provided m
   auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_subtract_right_copy = [&](const auto& env) {
+  const auto test_subtract_right_copy = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceAdjacentDifference::SubtractRightCopy(
       static_cast<void*>(nullptr), num_bytes, in.begin(), out.begin(), num_items, cuda::std::minus<>{}, env);

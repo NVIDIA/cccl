@@ -292,7 +292,7 @@ TEST_CASE("TestFindAsymmetricEquality", "[find]")
   thrust::host_vector<int> v(1000);
   thrust::sequence(v.begin(), v.end());
   thrust::device_vector<int> dv(v);
-  auto result = thrust::find(dv.begin(), dv.end(), Weird(333, 0));
+  const auto result = thrust::find(dv.begin(), dv.end(), Weird(333, 0));
   REQUIRE(*result == 333);
   REQUIRE(result - dv.begin() == 333);
 }

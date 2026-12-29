@@ -38,7 +38,7 @@ int main()
   }
 
   // Construct a new `nosync` execution policy with the custom stream
-  auto nosync_exec_policy = thrust::cuda::par_nosync.on(custom_stream);
+  const auto nosync_exec_policy = thrust::cuda::par_nosync.on(custom_stream);
 
   // Fill the vector with sequential data.
   // This will execute using the custom stream and the stream will *not* be
@@ -50,7 +50,7 @@ int main()
   thrust::sequence(nosync_exec_policy, d_vec.begin(), d_vec.end());
 
   // Construct a new *synchronous* execution policy with the same custom stream
-  auto sync_exec_policy = thrust::cuda::par.on(custom_stream);
+  const auto sync_exec_policy = thrust::cuda::par.on(custom_stream);
 
   // Compute in-place inclusive sum scan of data in the vector.
   // This also executes in the custom stream, but the execution policy ensures

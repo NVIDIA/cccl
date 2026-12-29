@@ -65,9 +65,9 @@ _CCCL_HOST_DEVICE_API ValuesOutIt inclusive_scan_by_key_n(
   using accum_t = thrust::detail::it_value_t<ValuesInIt>;
 
   // Convert to raw pointers if possible:
-  auto keys_unwrap   = thrust::try_unwrap_contiguous_iterator(keys);
-  auto values_unwrap = thrust::try_unwrap_contiguous_iterator(values);
-  auto result_unwrap = thrust::try_unwrap_contiguous_iterator(result);
+  const auto keys_unwrap   = thrust::try_unwrap_contiguous_iterator(keys);
+  const auto values_unwrap = thrust::try_unwrap_contiguous_iterator(values);
+  const auto result_unwrap = thrust::try_unwrap_contiguous_iterator(result);
 
   cudaStream_t stream = thrust::cuda_cub::stream(policy);
   cudaError_t status{};
@@ -149,9 +149,9 @@ _CCCL_HOST_DEVICE_API ValuesOutIt exclusive_scan_by_key_n(
   }
 
   // Convert to raw pointers if possible:
-  auto keys_unwrap   = thrust::try_unwrap_contiguous_iterator(keys);
-  auto values_unwrap = thrust::try_unwrap_contiguous_iterator(values);
-  auto result_unwrap = thrust::try_unwrap_contiguous_iterator(result);
+  auto keys_unwrap         = thrust::try_unwrap_contiguous_iterator(keys);
+  auto values_unwrap       = thrust::try_unwrap_contiguous_iterator(values);
+  const auto result_unwrap = thrust::try_unwrap_contiguous_iterator(result);
 
   cudaStream_t stream = thrust::cuda_cub::stream(policy);
   cudaError_t status{};

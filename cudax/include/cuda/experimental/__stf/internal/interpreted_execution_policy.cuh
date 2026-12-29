@@ -225,7 +225,7 @@ public:
    * elegant and safer way to do the below exists. */
   _CCCL_HOST_API hw_scope last_level_scope() const
   {
-    return (levels[0].get_desc())[0].first;
+    return levels[0].get_desc()[0].first;
   }
 
   /* Compute overall memory requirements */

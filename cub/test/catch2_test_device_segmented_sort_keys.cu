@@ -294,7 +294,7 @@ try
     const segmented_verification_helper<key_t> verification_helper{max_histo_size};
     verification_helper.prepare_input_data(in_keys);
 
-    auto offsets = cuda::transform_iterator(
+    const auto offsets = cuda::transform_iterator(
       cuda::counting_iterator(std::size_t{0}),
       segment_iterator_t{num_empty_segments, num_segments, segment_size, num_items});
 
@@ -416,12 +416,32 @@ struct multiple_bins_per_thread_tuning
   {
     return cub::SegmentedSortPolicy{
       cub::SegmentedSortRadixSortPolicy{
-        64, 4, cub::BLOCK_LOAD_DIRECT, cub::LOAD_DEFAULT, cub::RADIX_RANK_MEMOIZE, cub::BLOCK_SCAN_WARP_SCANS, 7},
+        64,
+        4,
+        cub::BLOCK_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::RADIX_RANK_MEMOIZE,
+        cub::BLOCK_SCAN_WARP_SCANS,
+        7,
+      },
       cub::SegmentedSortSubWarpMergeSortPolicy{
-        64, 32, 1, cub::WARP_LOAD_DIRECT, cub::LOAD_DEFAULT, cub::WARP_STORE_DIRECT},
+        64,
+        32,
+        1,
+        cub::WARP_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::WARP_STORE_DIRECT,
+      },
       cub::SegmentedSortSubWarpMergeSortPolicy{
-        64, 4, 1, cub::WARP_LOAD_DIRECT, cub::LOAD_DEFAULT, cub::WARP_STORE_DIRECT},
-      1000000};
+        64,
+        4,
+        1,
+        cub::WARP_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::WARP_STORE_DIRECT,
+      },
+      1000000,
+    };
   }
 };
 

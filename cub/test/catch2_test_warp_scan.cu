@@ -97,7 +97,7 @@ void warp_scan(c2h::device_vector<T>& in, c2h::device_vector<T>& out, ActionT ac
 enum class scan_mode
 {
   exclusive,
-  inclusive
+  inclusive,
 };
 
 template <scan_mode Mode>
@@ -482,7 +482,8 @@ CUB_TEST("Warp scan returns valid warp aggregate",
 
   c2h::host_vector<type> h_out = d_in;
 
-  auto h_warp_aggregates = compute_host_reference(params::mode, h_out, params::logical_warp_threads, std::plus<type>{});
+  const auto h_warp_aggregates =
+    compute_host_reference(params::mode, h_out, params::logical_warp_threads, std::plus<type>{});
   REQUIRE(h_out == d_out);
   REQUIRE(h_warp_aggregates == d_warp_aggregates);
 }
@@ -548,7 +549,7 @@ CUB_TEST(
 
   c2h::host_vector<type> h_out = d_in;
 
-  auto h_warp_aggregates = compute_host_reference(
+  const auto h_warp_aggregates = compute_host_reference(
     params::mode,
     h_out,
     params::logical_warp_threads,
@@ -626,11 +627,14 @@ CUB_TEST("Warp custom op scan with initial value returns valid warp aggregate",
     d_in,
     d_out,
     min_init_value_aggregate_op_t<type, params::mode>{
-      target_thread_id, initial_value, thrust::raw_pointer_cast(d_warp_aggregates.data())});
+      target_thread_id,
+      initial_value,
+      thrust::raw_pointer_cast(d_warp_aggregates.data()),
+    });
 
   c2h::host_vector<type> h_out = d_in;
 
-  auto h_warp_aggregates = compute_host_reference(
+  const auto h_warp_aggregates = compute_host_reference(
     params::mode,
     h_out,
     params::logical_warp_threads,

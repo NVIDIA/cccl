@@ -288,14 +288,14 @@ void test_copy_if_with_magnitude(int magnitude)
   // Prepare input
   const offset_t num_items = offset_t{1ull} << magnitude;
   const thrust::counting_iterator<offset_t> begin(offset_t{0});
-  auto end = begin + static_cast<std::ptrdiff_t>(num_items);
+  const auto end = begin + static_cast<std::ptrdiff_t>(num_items);
   REQUIRE(static_cast<offset_t>(::cuda::std::distance(begin, end)) == num_items);
 
   // Run algorithm on large number of items
   const offset_t match_every_nth     = 1000000;
   const offset_t expected_num_copied = (num_items + match_every_nth - 1) / match_every_nth;
   thrust::device_vector<offset_t> copied_out(expected_num_copied);
-  auto selected_out_end = thrust::copy_if(begin, end, copied_out.begin(), mod_n<offset_t>{match_every_nth});
+  const auto selected_out_end = thrust::copy_if(begin, end, copied_out.begin(), mod_n<offset_t>{match_every_nth});
 
   // Ensure number of selected items are correct
   const offset_t num_selected_out = static_cast<offset_t>(::cuda::std::distance(copied_out.begin(), selected_out_end));
@@ -303,7 +303,7 @@ void test_copy_if_with_magnitude(int magnitude)
   copied_out.resize(expected_num_copied);
 
   // Ensure selected items are correct
-  auto expected_out_it           = thrust::make_transform_iterator(begin, multiply_n<offset_t>{match_every_nth});
+  const auto expected_out_it     = thrust::make_transform_iterator(begin, multiply_n<offset_t>{match_every_nth});
   const bool all_results_correct = thrust::equal(copied_out.begin(), copied_out.end(), expected_out_it);
   REQUIRE(all_results_correct);
 }
@@ -323,7 +323,7 @@ void test_copy_if_stencil_with_magnitude(int magnitude)
   // Prepare input
   const offset_t num_items = offset_t{1ull} << magnitude;
   const thrust::counting_iterator<offset_t> begin(offset_t{0});
-  auto end = begin + static_cast<std::ptrdiff_t>(num_items);
+  const auto end = begin + static_cast<std::ptrdiff_t>(num_items);
   const thrust::counting_iterator<offset_t> stencil(offset_t{0});
   REQUIRE(static_cast<offset_t>(::cuda::std::distance(begin, end)) == num_items);
 
@@ -331,7 +331,8 @@ void test_copy_if_stencil_with_magnitude(int magnitude)
   const offset_t match_every_nth     = 1000000;
   const offset_t expected_num_copied = (num_items + match_every_nth - 1) / match_every_nth;
   thrust::device_vector<offset_t> copied_out(expected_num_copied);
-  auto selected_out_end = thrust::copy_if(begin, end, stencil, copied_out.begin(), mod_n<offset_t>{match_every_nth});
+  const auto selected_out_end =
+    thrust::copy_if(begin, end, stencil, copied_out.begin(), mod_n<offset_t>{match_every_nth});
 
   // Ensure number of selected items are correct
   const offset_t num_selected_out = static_cast<offset_t>(::cuda::std::distance(copied_out.begin(), selected_out_end));
@@ -339,7 +340,7 @@ void test_copy_if_stencil_with_magnitude(int magnitude)
   copied_out.resize(expected_num_copied);
 
   // Ensure selected items are correct
-  auto expected_out_it           = thrust::make_transform_iterator(begin, multiply_n<offset_t>{match_every_nth});
+  const auto expected_out_it     = thrust::make_transform_iterator(begin, multiply_n<offset_t>{match_every_nth});
   const bool all_results_correct = thrust::equal(copied_out.begin(), copied_out.end(), expected_out_it);
   REQUIRE(all_results_correct);
 }

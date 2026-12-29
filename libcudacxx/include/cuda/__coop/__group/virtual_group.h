@@ -63,7 +63,8 @@ template <class _Unit, class _ParentGroup>
     /*initial group rank*/ 0,
     ::cuda::__coop::__count_query_group<::cuda::std::uint32_t, _Unit>(__parent_group),
     ::cuda::__coop::__rank_query_group<::cuda::std::uint32_t, _Unit>(__parent_group),
-    __parent_group.__mapping_result().lane_mask()};
+    __parent_group.__mapping_result().lane_mask(),
+  };
 }
 
 template <class _Unit, class _MappingResult>
@@ -154,7 +155,8 @@ public:
         _CCCL_AND ::cuda::std::is_same_v<_MappingResult, __group_mapping_result_t<_Unit, _Parent, _Mapping>>)
   _CCCL_DEVICE_API explicit virtual_group(const _Unit& __unit, const _Parent& __parent, _Mapping&& __mapping)
       : __mapping_result_{
-          ::cuda::__coop::__do_group_mapping(__unit, __parent, ::cuda::std::forward<_Mapping>(__mapping))}
+          ::cuda::__coop::__do_group_mapping(__unit, __parent, ::cuda::std::forward<_Mapping>(__mapping)),
+        }
       , __synchronizer_instance_{__parent.__synchronizer_instance()}
   {
     _CCCL_ASSERT(__mapping_result_.is_valid(), "virtual_group requires all units to be part of the group");

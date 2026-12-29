@@ -86,7 +86,7 @@ CUB_TEST("Radix operations extract digits from fundamental types", "[radix][oper
   using extractor_t  = fundamental_extractor_t<key_t>;
   using decomposer_t = cub::detail::identity_decomposer_t;
 
-  auto decomposer            = decomposer_t{};
+  const auto decomposer      = decomposer_t{};
   constexpr int max_key_bits = sizeof(key_t) * CHAR_BIT;
   REQUIRE(traits::default_end_bit(decomposer) == max_key_bits);
 
@@ -104,7 +104,7 @@ CUB_TEST("Radix operations extract digits from fundamental types", "[radix][oper
 
     for (int num_bits = 1; num_bits < max_bits; num_bits++)
     {
-      auto extractor = traits::template digit_extractor<extractor_t>(current_bit, num_bits, decomposer);
+      const auto extractor = traits::template digit_extractor<extractor_t>(current_bit, num_bits, decomposer);
 
       std::uint32_t digit = extractor.Digit(val);
       std::memcpy(output_buffer, &digit, sizeof(std::uint32_t));
@@ -265,7 +265,7 @@ void test_tuple()
   const char* input_buffer = thrust::raw_pointer_cast(input_buffer_mem.data());
   buffer_to_tpl(input_buffer, tpl);
 
-  auto decomposer        = decomposer_t{};
+  const auto decomposer  = decomposer_t{};
   const int max_key_bits = tpl_to_max_bits(tpl);
   REQUIRE(traits::default_end_bit(decomposer) == max_key_bits);
 
@@ -275,7 +275,7 @@ void test_tuple()
 
     for (int num_bits = 1; num_bits < max_bits; num_bits++)
     {
-      auto extractor = traits::template digit_extractor<extractor_t>(current_bit, num_bits, decomposer);
+      const auto extractor = traits::template digit_extractor<extractor_t>(current_bit, num_bits, decomposer);
 
       std::uint32_t digit = extractor.Digit(tpl);
       std::memcpy(output_buffer, &digit, sizeof(std::uint32_t));
@@ -339,7 +339,7 @@ CUB_TEST("Radix operations inverse fundamental types", "[radix][operations]", CU
   using extractor_t  = fundamental_extractor_t<key_t>;
   using decomposer_t = cub::detail::identity_decomposer_t;
 
-  auto decomposer = decomposer_t{};
+  const auto decomposer = decomposer_t{};
 
   key_t val{};
   c2h::host_vector<char> output_buffer_mem(sizeof(key_t));
@@ -381,7 +381,7 @@ CUB_TEST("Radix operations inverse pairs", "[radix][operations]", CUB_SMALL, fun
   using decomposer_t = tuple_decomposer_t<tpl_t>;
   using extractor_t  = cub::detail::radix::custom_digit_extractor_t<decomposer_t>;
 
-  auto decomposer = decomposer_t{};
+  const auto decomposer = decomposer_t{};
 
   tpl_t tpl{};
   c2h::host_vector<char> input_buffer_mem = get_random_buffer<tpl_t>();
@@ -603,7 +603,7 @@ CUB_TEST_CASE("Radix operations treat -0/+0 as being equal", "[radix][operations
 
   for (int bit = 0; bit < 8; bit += num_bits)
   {
-    auto extractor = traits::digit_extractor<extractor_t>(bit, num_bits, decomposer_t{});
+    const auto extractor = traits::digit_extractor<extractor_t>(bit, num_bits, decomposer_t{});
 
     const std::uint32_t digit_positive = extractor.Digit(ordered_positibe);
     const std::uint32_t digit_negative = extractor.Digit(ordered_negative);
@@ -636,7 +636,7 @@ CUB_TEST_CASE("Radix operations allow fields permutation", "[radix][operations]"
 
   for (int current_bit = aggregate_bits - num_bits; current_bit >= 0; current_bit -= num_bits)
   {
-    auto extractor = traits::digit_extractor<extractor_t>(current_bit, num_bits, decomposer_t{});
+    const auto extractor = traits::digit_extractor<extractor_t>(current_bit, num_bits, decomposer_t{});
 
     const std::uint32_t digit_lhs = extractor.Digit(ordered_lhs);
     const std::uint32_t digit_rhs = extractor.Digit(ordered_rhs);

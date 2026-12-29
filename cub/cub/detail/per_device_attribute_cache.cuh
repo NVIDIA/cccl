@@ -56,7 +56,7 @@ struct PerDeviceAttributeCache
   {
     DeviceEntryEmpty,
     DeviceEntryInitializing,
-    DeviceEntryReady
+    DeviceEntryReady,
   };
 
   struct DeviceEntry // NOLINT(cppcoreguidelines-pro-type-member-init)

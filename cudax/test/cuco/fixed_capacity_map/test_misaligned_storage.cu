@@ -119,7 +119,8 @@ void run_misaligned_external_storage()
     cudax::cuco::empty_value<Mapped>{empty_v},
     ::cuda::std::equal_to<Key>{},
     probing_type{},
-    span_type{slots, capacity}};
+    span_type{slots, capacity},
+  };
 
   cuda::launch(stream,
                cuda::make_config(cuda::grid_dims((num_keys + block - 1) / block), cuda::block_dims<block>()),

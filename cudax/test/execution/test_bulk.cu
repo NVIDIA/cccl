@@ -80,13 +80,14 @@ struct ignore_lvalue_ref
 
 void bulk_returns_a_sender()
 {
-  auto sndr = ex::bulk(ex::just(19), ex::par, 8, [] _CCCL_HOST_DEVICE(int, int) {});
+  auto sndr = ex::bulk(ex::just(19), ex::par, 8, [] _CCCL_HOST_DEVICE(int, int) {}); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(ex::sender<decltype(sndr)>);
   (void) sndr;
 }
 
 void bulk_chunked_returns_a_sender()
 {
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto sndr = ex::bulk_chunked(ex::just(19), ex::par, 8, [] _CCCL_HOST_DEVICE(int, int, int) {});
   STATIC_REQUIRE(ex::sender<decltype(sndr)>);
   (void) sndr;
@@ -94,6 +95,7 @@ void bulk_chunked_returns_a_sender()
 
 void bulk_unchunked_returns_a_sender()
 {
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto sndr = ex::bulk_unchunked(ex::just(19), ex::par, 8, [] _CCCL_HOST_DEVICE(int, int) {});
   STATIC_REQUIRE(ex::sender<decltype(sndr)>);
   (void) sndr;
@@ -101,13 +103,14 @@ void bulk_unchunked_returns_a_sender()
 
 void bulk_with_environment_returns_a_sender()
 {
-  auto sndr = ex::bulk(ex::just(19), ex::par, 8, [] _CCCL_HOST_DEVICE(int, int) {});
+  auto sndr = ex::bulk(ex::just(19), ex::par, 8, [] _CCCL_HOST_DEVICE(int, int) {}); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(ex::sender_in<decltype(sndr), ex::env<>>);
   (void) sndr;
 }
 
 void bulk_chunked_with_environment_returns_a_sender()
 {
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto sndr = ex::bulk_chunked(ex::just(19), ex::par, 8, [] _CCCL_HOST_DEVICE(int, int, int) {});
   STATIC_REQUIRE(ex::sender_in<decltype(sndr), ex::env<>>);
   (void) sndr;
@@ -115,6 +118,7 @@ void bulk_chunked_with_environment_returns_a_sender()
 
 void bulk_unchunked_with_environment_returns_a_sender()
 {
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto sndr = ex::bulk_unchunked(ex::just(19), ex::par, 8, [] _CCCL_HOST_DEVICE(int, int) {});
   STATIC_REQUIRE(ex::sender_in<decltype(sndr), ex::env<>>);
   (void) sndr;
@@ -122,22 +126,22 @@ void bulk_unchunked_with_environment_returns_a_sender()
 
 void bulk_can_be_piped()
 {
-  auto sndr = ex::just() //
-            | ex::bulk(ex::par, 42, [] _CCCL_HOST_DEVICE(int) {});
+  const auto sndr = ex::just() //
+                  | ex::bulk(ex::par, 42, [] _CCCL_HOST_DEVICE(int) {});
   (void) sndr;
 }
 
 void bulk_chunked_can_be_piped()
 {
-  auto sndr = ex::just() //
-            | ex::bulk_chunked(ex::par, 42, [] _CCCL_HOST_DEVICE(int, int) {});
+  const auto sndr = ex::just() //
+                  | ex::bulk_chunked(ex::par, 42, [] _CCCL_HOST_DEVICE(int, int) {});
   (void) sndr;
 }
 
 void bulk_unchunked_can_be_piped()
 {
-  auto sndr = ex::just() //
-            | ex::bulk_unchunked(ex::par, 42, [] _CCCL_HOST_DEVICE(int) {});
+  const auto sndr = ex::just() //
+                  | ex::bulk_unchunked(ex::par, 42, [] _CCCL_HOST_DEVICE(int) {});
   (void) sndr;
 }
 
@@ -425,12 +429,16 @@ void bulk_unchunked_can_be_used_with_a_lambda()
 
 void bulk_works_with_all_standard_execution_policies()
 {
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto snd1 = ex::just() //
             | ex::bulk(ex::seq, 9, [] _CCCL_HOST_DEVICE(int) {});
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto snd2 = ex::just() //
             | ex::bulk(ex::par, 9, [] _CCCL_HOST_DEVICE(int) {});
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto snd3 = ex::just() //
             | ex::bulk(ex::par_unseq, 9, [] _CCCL_HOST_DEVICE(int) {});
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto snd4 = ex::just() //
             | ex::bulk(ex::unseq, 9, [] _CCCL_HOST_DEVICE(int) {});
 
@@ -446,12 +454,16 @@ void bulk_works_with_all_standard_execution_policies()
 
 void bulk_chunked_works_with_all_standard_execution_policies()
 {
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto snd1 = ex::just() //
             | ex::bulk_chunked(ex::seq, 9, [] _CCCL_HOST_DEVICE(int, int) {});
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto snd2 = ex::just() //
             | ex::bulk_chunked(ex::par, 9, [] _CCCL_HOST_DEVICE(int, int) {});
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto snd3 = ex::just() //
             | ex::bulk_chunked(ex::par_unseq, 9, [] _CCCL_HOST_DEVICE(int, int) {});
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto snd4 = ex::just() //
             | ex::bulk_chunked(ex::unseq, 9, [] _CCCL_HOST_DEVICE(int, int) {});
 

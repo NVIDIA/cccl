@@ -383,7 +383,7 @@ struct CCCL_DEPRECATED_BECAUSE("Please use DeviceRunLengthEncode") DeviceRleDisp
     constexpr auto tile_size        = static_cast<global_offset_t>(threads_per_block * items_per_thread);
 
     // The upper bound for the number of items that a single kernel invocation will ever process
-    auto capped_num_items_per_invocation = num_items;
+    auto capped_num_items_per_invocation = num_items; // NOLINT(misc-const-correctness)
     if constexpr (use_streaming_invocation)
     {
       capped_num_items_per_invocation =
@@ -496,7 +496,8 @@ struct CCCL_DEPRECATED_BECAUSE("Please use DeviceRunLengthEncode") DeviceRleDisp
           &tmp_prefix[buffer_selector],
           &tmp_prefix[buffer_selector ^ 0x01],
           &tmp_num_uniques[buffer_selector],
-          &tmp_num_uniques[buffer_selector ^ 0x01]};
+          &tmp_num_uniques[buffer_selector ^ 0x01],
+        };
 
         error = CubDebug(
           detail::TripleChevronFactory{}(num_current_tiles, threads_per_block, 0, stream)
@@ -687,7 +688,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   const auto tile_size =
     static_cast<global_offset_t>(threads_per_block) * static_cast<global_offset_t>(items_per_thread);
 
-  auto capped_num_items_per_invocation = num_items;
+  auto capped_num_items_per_invocation = num_items; // NOLINT(misc-const-correctness)
   if constexpr (use_streaming_invocation)
   {
     capped_num_items_per_invocation =
@@ -756,7 +757,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     }
     _CUB_LOG_KERNEL_LAUNCH("device_rle_sweep_kernel", num_current_tiles, 1, 1, threads_per_block, 0, stream, "");
 
-    auto streaming_context = [&] {
+    const auto streaming_context = [&] {
       if constexpr (use_streaming_invocation)
       {
         auto tmp_num_uniques          = static_cast<global_offset_t*>(allocations[1]);
@@ -771,7 +772,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
           &tmp_prefix[buffer_selector],
           &tmp_prefix[buffer_selector ^ 0x01],
           &tmp_num_uniques[buffer_selector],
-          &tmp_num_uniques[buffer_selector ^ 0x01]};
+          &tmp_num_uniques[buffer_selector ^ 0x01],
+        };
       }
       else
       {

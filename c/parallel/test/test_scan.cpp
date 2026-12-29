@@ -37,7 +37,7 @@ struct scan_cleanup
   }
 };
 
-static std::string init_kind_as_key(cccl_init_kind_t k)
+static std::string_view init_kind_as_key(cccl_init_kind_t k)
 {
   switch (k)
   {
@@ -55,8 +55,11 @@ static std::string init_kind_as_key(cccl_init_kind_t k)
 template <typename T>
 std::optional<std::string> make_scan_key(bool inclusive, cccl_init_kind_t init_kind)
 {
-  const std::string parts[] = {
-    KeyBuilder::type_as_key<T>(), KeyBuilder::bool_as_key(inclusive), init_kind_as_key(init_kind)};
+  const std::string_view parts[] = {
+    KeyBuilder::type_as_key<T>(),
+    KeyBuilder::bool_as_key(inclusive),
+    init_kind_as_key(init_kind),
+  };
   return KeyBuilder::join(parts);
 }
 
@@ -673,7 +676,7 @@ C2H_TEST("Scan works with C++ source operations", "[scan]")
   // Test key including flag that this uses C++ source
   const std::optional<std::string> test_key = std::format("cpp_source_test_{}_{}", num_items, typeid(T).name());
 
-  auto& cache                                 = get_cache<integral_types>();
+  const auto& cache                           = get_cache<integral_types>();
   std::optional<scan_build_cache_t> cache_opt = cache;
   scan(input_ptr, output_ptr, num_items, op, init, false, cache_opt, test_key);
 

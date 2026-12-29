@@ -235,7 +235,7 @@ _CCCL_DEVICE_API Tp warpScanExclusive(const Tp regInput, ScanOpT& scan_op)
   static_assert(::cuda::std::is_same_v<typename warp_scan_t::TempStorage, Uninitialized<NullType>>,
                 "WarpScan for a full warp must not require temporary storage");
   typename warp_scan_t::TempStorage temp_storage;
-  Tp result;
+  Tp result; // NOLINT(cppcoreguidelines-pro-type-member-init) output of ExclusiveScan
   warp_scan_t{temp_storage}.ExclusiveScan(regInput, result, scan_op);
   return result;
 }
@@ -258,7 +258,7 @@ warpScanExclusivePartial(Tp regInput, ScanOpT& scan_op, const int num_items, boo
     using warp_scan_t = WarpScan<Tp>;
     static_assert(::cuda::std::is_same_v<typename warp_scan_t::TempStorage, Uninitialized<NullType>>,
                   "WarpScan for a full warp must not require temporary storage");
-    Tp result;
+    Tp result; // NOLINT(cppcoreguidelines-pro-type-member-init) output of ExclusiveScanPartial
     typename warp_scan_t::TempStorage temp_storage;
     warp_scan_t{temp_storage}.ExclusiveScanPartial(regInput, result, scan_op, num_items);
     return result;
@@ -411,7 +411,7 @@ struct lookahead_scan_closure
     {
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_100,
-        (__scan_detail::squadGetNextBlockIdx(squad, refNextBlockIdxW);),
+        (_CUB::detail::scan::__scan_detail::squadGetNextBlockIdx(squad, refNextBlockIdxW);),
         (_CUB::detail::scan::__scan_detail::squadGetNextBlockIdxAtomic(squad, refNextBlockIdxW, params.atomicCounter);));
     }
   }
@@ -596,8 +596,10 @@ struct lookahead_scan_closure
     _CCCL_ASSERT(0 < valid_warps && valid_warps <= squad.warpCount(), "");
 
     // Load tile from shared memory and reduce across thread and warp
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-member-init) assigned below
     AccumT regThreadAggr;
     AccumT regWarpAggr;
+    // NOLINTEND(cppcoreguidelines-pro-type-member-init)
     {
       // Acquire phaseInOutRW only in this short scope
       warpspeed::SmemRef refInOutRW = phaseInOutRW.acquireRef();
@@ -637,7 +639,7 @@ struct lookahead_scan_closure
     // Reduce across squad
     // We need to accumulate the first element by hand because of the potential initial element and partial tiles
     _CCCL_IKET_RANGE_PUSH(ReduceSquad);
-    AccumT regSquadAggr;
+    AccumT regSquadAggr; // NOLINT(cppcoreguidelines-pro-type-member-init) assigned below
     if constexpr (hasInit)
     {
       if (is_first_tile)
@@ -771,9 +773,11 @@ struct lookahead_scan_closure
     ::cuda::std::size_t idxTileBase) /*const*/ // FIXME(bgruber): this const causes a large SASS diff
   {
     // need to init these to silence nvcc warning about reading uninitialized data
+    // NOLINTBEGIN(misc-const-correctness)
     [[maybe_unused]] int valid_items_this_thread = 0;
     [[maybe_unused]] int valid_threads_this_warp = 0;
     [[maybe_unused]] int valid_warps             = 0;
+    // NOLINTEND(misc-const-correctness)
     if constexpr (IsLastTile)
     {
       valid_items_this_thread =
@@ -792,7 +796,7 @@ struct lookahead_scan_closure
     }
 
     // Aggregate of all threads up to but not including this one
-    AccumT aggrExclusive;
+    AccumT aggrExclusive; // NOLINT(cppcoreguidelines-pro-type-member-init) assigned below
 
     // Include warp and thread aggregates of current tile
     {
@@ -808,7 +812,7 @@ struct lookahead_scan_closure
       for (int i = 0; i < squadScan.warpCount(); ++i)
       {
         // We want a predicated unrolled loop here.
-        bool include_warp = i < squad.warpRank();
+        bool include_warp = i < squad.warpRank(); // NOLINT(misc-const-correctness)
         if constexpr (IsLastTile)
         {
           include_warp &= i < valid_warps;
@@ -851,7 +855,7 @@ struct lookahead_scan_closure
       // scan_op, and aggrExclusiveIntraWarp is invalid when the inputs were
       // invalid.
       AccumT regAggrThread = refThreadAndWarpAggrR.data()[squad.threadRank()];
-      AccumT aggrExclusiveIntraWarp;
+      AccumT aggrExclusiveIntraWarp; // NOLINT(cppcoreguidelines-pro-type-member-init) assigned below
       if constexpr (IsLastTile) // this branch would cost up to 4% BW for I8 and I16 if it were at
                                 // runtime
       {
@@ -876,7 +880,7 @@ struct lookahead_scan_closure
       else
       {
         // lane0 has an undefined value for aggrExclusiveIntraWarp, so skip it
-        bool includeIntraWarpAggr = specialRegisters.laneIdx != 0;
+        bool includeIntraWarpAggr = specialRegisters.laneIdx != 0; // NOLINT(misc-const-correctness)
         if constexpr (IsLastTile)
         {
           includeIntraWarpAggr &= specialRegisters.laneIdx < static_cast<uint32_t>(valid_threads_this_warp);
@@ -1026,7 +1030,7 @@ struct lookahead_scan_closure
     ::cuda::std::size_t idxTileBase) const
   {
     // Wait until the scan squad has written the output tile to shared memory
-    warpspeed::SmemRef refInOutS = phaseInOutS.acquireRef();
+    warpspeed::SmemRef refInOutS = phaseInOutS.acquireRef(); // NOLINT(misc-const-correctness)
     if constexpr (!scanSquadStores)
     {
       const auto storeInfo = ::cuda::device::__make_aligned_ptr(params.ptrOut + idxTileBase, 16);
@@ -1054,6 +1058,7 @@ struct lookahead_scan_closure
 
     // Cache lookahead progress within a batch, readiness acquired for each squad, and unpublished reader completions.
     int idxTilePrev = 0;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     AccumT AggrExclusiveCtaPrev; // only valid in squadLookahead lane_0
     [[maybe_unused]] ::cuda::std::uint64_t previous_batch     = ~::cuda::std::uint64_t{};
     [[maybe_unused]] ::cuda::std::uint64_t ready_batch        = ~::cuda::std::uint64_t{};
@@ -1067,7 +1072,7 @@ struct lookahead_scan_closure
       tile_index_t first_tile;
       if constexpr (IsDeferred)
       {
-        __shared__ ::cuda::std::uint64_t s_first_tile;
+        __shared__::cuda::std::uint64_t s_first_tile;
         if (specialRegisters.threadIdxX == 0)
         {
           s_first_tile = _CUB::detail::warpspeed::atomic_fetch_add_relaxed(

@@ -760,7 +760,8 @@ TEST_CASE("TestInclusiveScanWithNonCommutativeOp", "[scan]")
     {3, 4, 1, 2, 0},
     {4, 2, 1, 0, 3},
     {4, 0, 1, 3, 2},
-    {0, 2, 3, 1, 4}};
+    {0, 2, 3, 1, 4},
+  };
   thrust::device_vector<permutation_t> output(10);
   constexpr auto identity = permutation_t{0, 1, 2, 3, 4};
 

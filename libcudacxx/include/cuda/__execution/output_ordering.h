@@ -54,7 +54,7 @@ enum class __output_ordering_t
 {
   __sorted,
   __unsorted,
-  __stable_sorted
+  __stable_sorted,
 };
 
 template <__output_ordering_t _Guarantee>

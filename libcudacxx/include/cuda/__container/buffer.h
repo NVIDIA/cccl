@@ -248,7 +248,8 @@ private:
       reinterpret_cast<_Up*>(__alloc.ptr),
       __alloc.capacity * sizeof(_Tp) / sizeof(_Up),
       __alloc.size * sizeof(_Tp) / sizeof(_Up),
-      __alloc.alignment};
+      __alloc.alignment,
+    };
     _CCCL_TRY
     {
       return ::cuda::__acquire_buffer<_Up, _Properties...>(::cuda::std::move(__new_alloc));
@@ -1050,8 +1051,9 @@ _CCCL_HOST_API void __fill_n(cuda::stream_ref __stream, _Tp* __first, ::cuda::st
   {
     __driver::__pointer_attribute_value_type_t<CU_POINTER_ATTRIBUTE_MEMORY_TYPE> __type;
     bool __is_managed{};
-    auto __status1 = ::cuda::__driver::__pointerGetAttributeNoThrow<CU_POINTER_ATTRIBUTE_MEMORY_TYPE>(__type, __first);
-    auto __status2 =
+    const auto __status1 =
+      ::cuda::__driver::__pointerGetAttributeNoThrow<CU_POINTER_ATTRIBUTE_MEMORY_TYPE>(__type, __first);
+    const auto __status2 =
       ::cuda::__driver::__pointerGetAttributeNoThrow<CU_POINTER_ATTRIBUTE_IS_MANAGED>(__is_managed, __first);
     if (__status1 != ::cudaSuccess || __status2 != ::cudaSuccess)
     {
@@ -1109,7 +1111,12 @@ _CCCL_REQUIRES(
   const _Env& __env = {})
 {
   buffer<_Tp, _FirstProperty, _RestProperties...> __res{
-    __stream, ::cuda::std::forward<_Resource>(__mr), __source.size(), no_init, __env};
+    __stream,
+    ::cuda::std::forward<_Resource>(__mr),
+    __source.size(),
+    no_init,
+    __env,
+  };
 
   ::cuda::__copy_cross_buffers(__stream, __res, __source);
 
@@ -1248,7 +1255,12 @@ _CCCL_REQUIRES(
 make_buffer(stream_ref __stream, _Resource&& __mr, size_t __size, ::cuda::no_init_t, const _Env& __env = {})
 {
   return buffer<_Tp, _FirstProperty, _RestProperties...>{
-    __stream, ::cuda::std::forward<_Resource>(__mr), __size, ::cuda::no_init, __env};
+    __stream,
+    ::cuda::std::forward<_Resource>(__mr),
+    __size,
+    ::cuda::no_init,
+    __env,
+  };
 }
 #  endif // _CCCL_DOXYGEN_INVOKED
 
@@ -1288,7 +1300,12 @@ _CCCL_REQUIRES(
 make_buffer(stream_ref __stream, _Resource&& __mr, _Iter __first, _Iter __last, const _Env& __env = {})
 {
   return buffer<_Tp, _FirstProperty, _RestProperties...>{
-    __stream, ::cuda::std::forward<_Resource>(__mr), __first, __last, __env};
+    __stream,
+    ::cuda::std::forward<_Resource>(__mr),
+    __first,
+    __last,
+    __env,
+  };
 }
 #  endif // _CCCL_DOXYGEN_INVOKED
 
@@ -1326,7 +1343,11 @@ _CCCL_REQUIRES(
   stream_ref __stream, _Resource&& __mr, const ::cuda::std::initializer_list<_Tp>& __ilist, const _Env& __env = {})
 {
   return buffer<_Tp, _FirstProperty, _RestProperties...>{
-    __stream, ::cuda::std::forward<_Resource>(__mr), __ilist, __env};
+    __stream,
+    ::cuda::std::forward<_Resource>(__mr),
+    __ilist,
+    __env,
+  };
 }
 
 _CCCL_TEMPLATE(
@@ -1338,7 +1359,11 @@ _CCCL_REQUIRES(
   stream_ref __stream, _Resource&& __mr, const ::cuda::std::initializer_list<_Tp>&& __ilist, const _Env& __env = {})
 {
   return buffer<_Tp, _FirstProperty, _RestProperties...>{
-    __stream, ::cuda::std::forward<_Resource>(__mr), ::cuda::std::move(__ilist), __env};
+    __stream,
+    ::cuda::std::forward<_Resource>(__mr),
+    ::cuda::std::move(__ilist),
+    __env,
+  };
 }
 #  endif // _CCCL_DOXYGEN_INVOKED
 
@@ -1392,7 +1417,11 @@ _CCCL_REQUIRES(
 make_buffer(stream_ref __stream, _Resource&& __mr, _Range&& __range, const _Env& __env = {})
 {
   return buffer<_Tp, _FirstProperty, _RestProperties...>{
-    __stream, ::cuda::std::forward<_Resource>(__mr), ::cuda::std::forward<_Range>(__range), __env};
+    __stream,
+    ::cuda::std::forward<_Resource>(__mr),
+    ::cuda::std::forward<_Range>(__range),
+    __env,
+  };
 }
 #  endif // _CCCL_DOXYGEN_INVOKED
 

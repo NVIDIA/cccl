@@ -510,7 +510,7 @@ public:
   _CCCL_HOST_API cudaGraph_t& get_graph() const
   {
     assert(state()._graph);
-    return *(state()._graph);
+    return *state()._graph;
   }
 
   _CCCL_HOST_API size_t get_graph_stage() const
@@ -533,7 +533,7 @@ public:
     // Make sure all pending async ops are sync'ed with
     fence_impl(*this);
 
-    auto& state = this->state();
+    const auto& state = this->state();
 
     if (::getenv("CUDASTF_DISPLAY_GRAPH_INFO"))
     {
@@ -553,7 +553,7 @@ public:
 
     ::cuda::experimental::stf::cuda_try(::cudaGraphGetNodes(*g, nullptr, &nnodes));
 #if _CCCL_CTK_AT_LEAST(13, 0)
-    cuda_try(cudaGraphGetEdges(*g, nullptr, nullptr, nullptr, &nedges));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(*g, nullptr, nullptr, nullptr, &nedges));
 #else // _CCCL_CTK_AT_LEAST(13, 0)
     ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(*g, nullptr, nullptr, &nedges));
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
@@ -581,8 +581,8 @@ public:
     {
       /* This will lookup in the cache (if any) and update an existing entry, or
        * instantiate a graph if none is found. */
-      auto query_result = async_resources().cached_graphs_query(nnodes, nedges, *g);
-      state.exec_graph  = query_result.first;
+      const auto query_result = async_resources().cached_graphs_query(nnodes, nedges, *g);
+      state.exec_graph        = query_result.first;
 
       hit = query_result.second; // indicate if this was a hit or miss in the cache
     }
@@ -615,7 +615,7 @@ public:
 
     size_t numEdges;
 #if _CCCL_CTK_AT_LEAST(13, 0)
-    cuda_try(cudaGraphGetEdges(g, nullptr, nullptr, nullptr, &numEdges));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(g, nullptr, nullptr, nullptr, &numEdges));
 #else // _CCCL_CTK_AT_LEAST(13, 0)
     ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(g, nullptr, nullptr, &numEdges));
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
@@ -701,7 +701,7 @@ private:
     // destroy it in that case (that would mask the instantiation error).
     // A deleter cannot throw; a failing destroy leaks the handle and is
     // reported, with its location, rather than dropped silently.
-    auto cudaGraphExecDeleter = [](cudaGraphExec_t* pGraphExec) {
+    const auto cudaGraphExecDeleter = [](cudaGraphExec_t* pGraphExec) {
       if (*pGraphExec)
       {
         sump::notify->*[&] {
@@ -729,7 +729,7 @@ private:
     //
     // Not a bare call: a failed destroy would otherwise be dropped silently and leave a sticky
     // error to surface at some later, unrelated CUDA call. Reported here, with its location.
-    auto cudaGraphDeleter = [](cudaGraph_t* pGraph) {
+    const auto cudaGraphDeleter = [](cudaGraph_t* pGraph) {
       if (*pGraph)
       {
         sump::notify->*[&] {
@@ -771,7 +771,7 @@ private:
 
     ::cuda::experimental::stf::cuda_try(::cudaGraphGetNodes(g, nullptr, &nnodes));
 #if _CCCL_CTK_AT_LEAST(13, 0)
-    cuda_try(cudaGraphGetEdges(g, nullptr, nullptr, nullptr, &nedges));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(g, nullptr, nullptr, nullptr, &nedges));
 #else // _CCCL_CTK_AT_LEAST(13, 0)
     ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(g, nullptr, nullptr, &nedges));
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
@@ -813,7 +813,7 @@ private:
     if (!found)
     {
       // We need to instantiate a new exec_graph
-      auto e_graph_ptr = graph_instantiate(g);
+      const auto e_graph_ptr = graph_instantiate(g);
 
       // Save for future use
       state.previous_exec_graphs.emplace_back(nnodes, nedges, e_graph_ptr, stage);
@@ -827,12 +827,12 @@ private:
   }
 
 public:
-  _CCCL_HOST_API friend cudaGraph_t ctx_to_graph(backend_ctx_untyped& ctx)
+  _CCCL_HOST_API friend cudaGraph_t ctx_to_graph(const backend_ctx_untyped& ctx)
   {
     return ctx.graph();
   }
 
-  _CCCL_HOST_API friend size_t ctx_to_graph_stage(backend_ctx_untyped& ctx)
+  _CCCL_HOST_API friend size_t ctx_to_graph_stage(const backend_ctx_untyped& ctx)
   {
     return ctx.stage();
   }
@@ -1157,7 +1157,7 @@ _CCCL_HOST_API inline void unit_test_launch_graph()
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.launch(lA.write())->*[] _CCCL_DEVICE(auto t, slice<size_t> A) {
-    for (auto i : t.apply_partition(::cuda::experimental::stf::shape(A)))
+    for (const auto i : t.apply_partition(::cuda::experimental::stf::shape(A)))
     {
       A(i) = 2 * i;
     }
@@ -1183,7 +1183,7 @@ _CCCL_HOST_API inline void unit_test_launch_many_graph_ctx()
     graph_ctx ctx;
     auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
     ctx.launch(lA.write())->*[] _CCCL_DEVICE(auto t, slice<size_t> A) {
-      for (auto i : t.apply_partition(::cuda::experimental::stf::shape(A)))
+      for (const auto i : t.apply_partition(::cuda::experimental::stf::shape(A)))
       {
         A(i) = 2 * i;
       }

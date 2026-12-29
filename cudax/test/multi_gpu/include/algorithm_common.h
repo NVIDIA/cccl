@@ -76,7 +76,7 @@ void run_threaded(cuda::std::size_t num_ranks, Fn fn)
           // The standard gives no mechanism to abandon or cancel a task launched with
           // std::async, and futures block in their destructor for task completion. So to make
           // this error message actually useful, we need to toss them all into the oubliette.
-          [[maybe_unused]] auto* _ = new std::vector<std::future<void>>{std::move(futures)};
+          [[maybe_unused]] const auto* _ = new std::vector<std::future<void>>{std::move(futures)};
           static_assert(std::is_same_v<std::remove_cv_t<decltype(timeout)>, std::chrono::seconds>);
           FAIL("Future for rank " << i << " timed out after " << timeout.count() << "s, likely a deadlock");
           break;

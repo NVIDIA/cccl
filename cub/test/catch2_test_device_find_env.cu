@@ -88,7 +88,7 @@ CUB_TEST_CASE("Device FindIf works with default environment", "[find][device]", 
 
   SECTION("Without provided memory")
   {
-    auto error = cub::DeviceFind::FindIf(d_in.begin(), d_out.begin(), predicate, num_items);
+    const auto error = cub::DeviceFind::FindIf(d_in.begin(), d_out.begin(), predicate, num_items);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
     REQUIRE(cudaSuccess == cudaDeviceSynchronize());
@@ -124,7 +124,7 @@ CUB_TEST_CASE("Device FindIf no match returns num_items with default environment
 
   SECTION("Without provided memory")
   {
-    auto error = cub::DeviceFind::FindIf(d_in.begin(), d_out.begin(), predicate, num_items);
+    const auto error = cub::DeviceFind::FindIf(d_in.begin(), d_out.begin(), predicate, num_items);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
     REQUIRE(cudaSuccess == cudaDeviceSynchronize());
@@ -157,7 +157,7 @@ CUB_TEST_CASE("Device LowerBound works with default environment", "[find][device
   auto d_values = c2h::device_vector<int>{1, 3, 5, 7};
   auto d_output = c2h::device_vector<int>(4);
 
-  auto error = cub::DeviceFind::LowerBound(
+  const auto error = cub::DeviceFind::LowerBound(
     d_range.begin(),
     static_cast<int>(d_range.size()),
     d_values.begin(),
@@ -176,7 +176,7 @@ CUB_TEST_CASE("Device UpperBound works with default environment", "[find][device
   auto d_values = c2h::device_vector<int>{1, 3, 5, 7};
   auto d_output = c2h::device_vector<int>(4);
 
-  auto error = cub::DeviceFind::UpperBound(
+  const auto error = cub::DeviceFind::UpperBound(
     d_range.begin(),
     static_cast<int>(d_range.size()),
     d_values.begin(),
@@ -202,7 +202,7 @@ CUB_TEST("Device FindIf uses environment", "[find][device]", CUB_SMALL)
   REQUIRE(
     cudaSuccess
     == cub::DeviceFind::FindIf(nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), predicate, num_items));
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_find_if(d_in.begin(), d_out.begin(), predicate, num_items, env);
   REQUIRE(d_out[0] == 5);
@@ -222,7 +222,7 @@ CUB_TEST("Device FindIf works with user provided memory and environment", "[find
   auto temp          = c2h::device_vector<uint8_t>(expected_bytes_allocated, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(temp.data());
 
-  auto test_find_if = [&](const auto& env) {
+  const auto test_find_if = [&](const auto& env) {
     size_t num_bytes = 0;
     error = cub::DeviceFind::FindIf(nullptr, num_bytes, d_in.begin(), d_out.begin(), predicate, num_items, env);
     REQUIRE(error == cudaSuccess);
@@ -259,7 +259,7 @@ CUB_TEST("Device LowerBound uses environment", "[find][device]", CUB_SMALL)
       d_output.begin(),
       cuda::std::less{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_lower_bound(
     d_range.begin(),
@@ -295,7 +295,7 @@ CUB_TEST("Device LowerBound works with user provided memory and environment", "[
   auto temp          = c2h::device_vector<uint8_t>(expected_bytes_allocated, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(temp.data());
 
-  auto test_lower_bound = [&](const auto& env) {
+  const auto test_lower_bound = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceFind::LowerBound(
       nullptr,
@@ -350,7 +350,7 @@ CUB_TEST("Device UpperBound uses environment", "[find][device]", CUB_SMALL)
       d_output.begin(),
       cuda::std::less{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_upper_bound(
     d_range.begin(),
@@ -386,7 +386,7 @@ CUB_TEST("Device UpperBound works with user provided memory and environment", "[
   auto temp          = c2h::device_vector<uint8_t>(expected_bytes_allocated, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(temp.data());
 
-  auto test_upper_bound = [&](const auto& env) {
+  const auto test_upper_bound = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceFind::UpperBound(
       nullptr,
@@ -434,7 +434,7 @@ CUB_TEST("Device FindIf can be tuned", "[find][device]", CUB_SMALL, block_sizes)
 
   const block_size_extracting_predicate_t predicate{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(find_tuning<static_cast<int>(target_block_size)>{});
+  const auto env = cuda::execution::tune(find_tuning<static_cast<int>(target_block_size)>{});
 
   device_find_if(d_in.begin(), d_out.begin(), predicate, num_items, env);
 
@@ -460,7 +460,7 @@ CUB_TEST("Device FindIf tuning can be modified", "[find][device]", CUB_SMALL)
     d_block_size[0] = 0;
   }
 
-  auto env = cuda::execution::tune(find_tuning_transformer<static_cast<int>(target_block_size)>{});
+  const auto env = cuda::execution::tune(find_tuning_transformer<static_cast<int>(target_block_size)>{});
 
   device_find_if(d_in.begin(), d_out.begin(), predicate, num_items, env);
 

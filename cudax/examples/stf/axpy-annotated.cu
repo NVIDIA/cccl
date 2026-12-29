@@ -69,8 +69,8 @@ int main()
 
   double alpha = 3.14;
 
-  auto lX = ctx.logical_data(X).set_symbol("X");
-  auto lY = ctx.logical_data(Y).set_symbol("Y");
+  const auto lX = ctx.logical_data(X).set_symbol("X");
+  auto lY       = ctx.logical_data(Y).set_symbol("Y");
 
   /* Compute Y = Y + alpha X */
   ctx.task(lX.read(), lY.rw()).set_symbol("axpy")->*[&](cudaStream_t s, auto dX, auto dY) {

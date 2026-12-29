@@ -222,7 +222,7 @@ struct __with_try_get_property
   [[nodiscard]] _CCCL_HOST_API friend auto try_get_property(const _Derived& __self, _Property) noexcept
     -> __try_property_result_t<_Property>
   {
-    auto __prop = ::cuda::__dynamic_any_cast<const __iproperty<_Property>*>(&__self);
+    const auto __prop = ::cuda::__dynamic_any_cast<const __iproperty<_Property>*>(&__self);
     if constexpr (::cuda::std::is_void_v<__property_result_t<_Property>>)
     {
       return __prop != nullptr;
@@ -1151,7 +1151,9 @@ template <class... _DstProperties, class... _SrcProperties>
   -> any_resource<_DstProperties...>
 {
   return any_resource<_DstProperties...>{
-    __from_base_tag{}, ::cuda::__dynamic_any_cast<__iasync_resource<_DstProperties...>>(::cuda::std::move(__src))};
+    __from_base_tag{},
+    ::cuda::__dynamic_any_cast<__iasync_resource<_DstProperties...>>(::cuda::std::move(__src)),
+  };
 }
 
 //! @overload
@@ -1160,7 +1162,9 @@ template <class... _DstProperties, class... _SrcProperties>
   -> any_synchronous_resource<_DstProperties...>
 {
   return any_synchronous_resource<_DstProperties...>{
-    __from_base_tag{}, ::cuda::__dynamic_any_cast<__iresource<_DstProperties...>>(::cuda::std::move(__src))};
+    __from_base_tag{},
+    ::cuda::__dynamic_any_cast<__iresource<_DstProperties...>>(::cuda::std::move(__src)),
+  };
 }
 
 //! @overload
@@ -1169,7 +1173,9 @@ template <class... _DstProperties, class... _SrcProperties>
   -> resource_ref<_DstProperties...>
 {
   return resource_ref<_DstProperties...>{
-    __from_base_tag{}, ::cuda::__dynamic_any_cast<__iasync_resource<_DstProperties...>&>(*__src)};
+    __from_base_tag{},
+    ::cuda::__dynamic_any_cast<__iasync_resource<_DstProperties...>&>(*__src),
+  };
 }
 
 //! @overload
@@ -1178,7 +1184,9 @@ template <class... _DstProperties, class... _SrcProperties>
   -> synchronous_resource_ref<_DstProperties...>
 {
   return synchronous_resource_ref<_DstProperties...>{
-    __from_base_tag{}, ::cuda::__dynamic_any_cast<__iresource<_DstProperties...>&>(*__src)};
+    __from_base_tag{},
+    ::cuda::__dynamic_any_cast<__iresource<_DstProperties...>&>(*__src),
+  };
 }
 
 _CCCL_END_NAMESPACE_CUDA_MR

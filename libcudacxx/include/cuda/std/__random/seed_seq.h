@@ -64,7 +64,7 @@ public:
   template <class _InputIt>
   _CCCL_HOST_DEVICE_API _CCCL_CONSTEXPR_CXX20 seed_seq(_InputIt __begin, _InputIt __end)
   {
-    auto __n = ::cuda::std::distance(__begin, __end);
+    const auto __n = ::cuda::std::distance(__begin, __end);
     if (__n <= 0)
     {
       return;

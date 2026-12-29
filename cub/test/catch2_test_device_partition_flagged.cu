@@ -251,7 +251,7 @@ CUB_TEST("DevicePartition::Flagged works with user provided memory and environme
   auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_partition_flagged = [&](const auto& env) {
+  const auto test_partition_flagged = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DevicePartition::Flagged(
       static_cast<void*>(nullptr), num_bytes, in.begin(), flags.begin(), out.begin(), d_num_selected_out, num_items, env);
@@ -475,20 +475,20 @@ try
   // We select the first <cut_off_index> items and reject the rest
   const offset_t cut_off_index = num_items / 4;
 
-  auto in = cuda::counting_iterator(offset_t{0});
-  auto in_flags =
+  const auto in = cuda::counting_iterator(offset_t{0});
+  const auto in_flags =
     cuda::transform_iterator(cuda::counting_iterator(offset_t{0}), less_than_t<type>{static_cast<type>(cut_off_index)});
 
   // Prepare expected data
-  auto expected_selected_it = cuda::counting_iterator(offset_t{0});
-  auto expected_rejected_it = cuda::std::make_reverse_iterator(cuda::counting_iterator<offset_t>(num_items));
-  auto expected_result_op =
+  const auto expected_selected_it = cuda::counting_iterator(offset_t{0});
+  const auto expected_rejected_it = cuda::std::make_reverse_iterator(cuda::counting_iterator<offset_t>(num_items));
+  const auto expected_result_op =
     make_index_to_expected_partition_op(expected_selected_it, expected_rejected_it, cut_off_index);
-  auto expected_result_it = cuda::transform_iterator(cuda::counting_iterator(offset_t{0}), expected_result_op);
+  const auto expected_result_it = cuda::transform_iterator(cuda::counting_iterator(offset_t{0}), expected_result_op);
 
   // Prepare helper to check results
-  auto check_result_helper = detail::large_problem_test_helper(num_items);
-  auto check_result_it     = check_result_helper.get_flagging_output_iterator(expected_result_it);
+  auto check_result_helper   = detail::large_problem_test_helper(num_items);
+  const auto check_result_it = check_result_helper.get_flagging_output_iterator(expected_result_it);
 
   // Needs to be device accessible
   c2h::device_vector<offset_t> num_selected_out(1, 0);

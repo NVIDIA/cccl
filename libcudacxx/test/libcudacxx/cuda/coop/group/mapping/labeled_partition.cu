@@ -108,12 +108,12 @@ struct ConstOnlyLabelFn
 enum class bool_label : bool
 {
   false_value = false,
-  true_value  = true
+  true_value  = true,
 };
 
 enum class signed_label : cuda::std::int8_t
 {
-  negative = -7
+  negative = -7,
 };
 
 enum class wide_label : cuda::std::uint64_t
@@ -292,7 +292,7 @@ __device__ void test_previous_partitions(Config config, const NonExhaustive&... 
 
   // Ranks and labels are relative to a sparse input group, not physical lanes.
   {
-    auto even_rank = [](const auto& previous) {
+    const auto even_rank = [](const auto& previous) {
       return previous.unit_rank() % 2 == 0;
     };
     const coop::binary_partition partition{even_rank};

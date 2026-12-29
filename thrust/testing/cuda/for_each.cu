@@ -36,7 +36,7 @@ TEST_CASE("TestForEachLargeRegisterFootprint", "[for_each]")
   int current_device = -1;
   REQUIRE(cudaSuccess == cudaGetDevice(&current_device));
   cudaDeviceProp prop{};
-  cudaGetDeviceProperties(&prop, current_device);
+  REQUIRE(cudaSuccess == cudaGetDeviceProperties(&prop, current_device));
 
   thrust::device_vector<int> data(NUM_REGISTERS, 12345);
 
@@ -50,7 +50,7 @@ TEST_CASE("TestForEachNLargeRegisterFootprint", "[for_each]")
   int current_device = -1;
   REQUIRE(cudaSuccess == cudaGetDevice(&current_device));
   cudaDeviceProp prop{};
-  cudaGetDeviceProperties(&prop, current_device);
+  REQUIRE(cudaSuccess == cudaGetDeviceProperties(&prop, current_device));
 
   thrust::device_vector<int> data(NUM_REGISTERS, 12345);
 

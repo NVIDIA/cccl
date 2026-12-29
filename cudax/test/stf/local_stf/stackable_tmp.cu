@@ -37,7 +37,7 @@ int main()
   };
 
   {
-    auto scope = ctx.graph_scope();
+    const auto scope = ctx.graph_scope();
 
     // Create temporary data in nested context
     auto temp = ctx.logical_data(shape_of<slice<int>>(1024));

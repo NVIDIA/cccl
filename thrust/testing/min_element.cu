@@ -118,6 +118,6 @@ TEST_CASE("TestMinElementWithBigIndexes", "[min_element]")
 
 TEST_CASE("TestMinElementCudaIterator", "[min_element]")
 {
-  auto pos = thrust::min_element(thrust::device, cuda::counting_iterator{0}, cuda::counting_iterator{0} + 100);
+  const auto pos = thrust::min_element(thrust::device, cuda::counting_iterator{0}, cuda::counting_iterator{0} + 100);
   REQUIRE(*pos == 0);
 }

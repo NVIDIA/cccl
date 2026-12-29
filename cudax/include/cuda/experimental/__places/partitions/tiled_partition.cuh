@@ -151,8 +151,8 @@ public:
 #ifdef UNITTESTED_FILE
 UNITTEST("Composite data place equality")
 {
-  auto all           = exec_place::all_devices();
-  auto repeated_dev0 = exec_place::repeat(exec_place::device(0), 3);
+  const auto all           = exec_place::all_devices();
+  const auto repeated_dev0 = exec_place::repeat(exec_place::device(0), 3);
 
   using P  = tiled_partition<128>;
   using P2 = tiled_partition<64>;

@@ -49,7 +49,7 @@ void build_histogram(
   bool is_evenly_segmented)
 {
   cudaDeviceProp deviceProp{};
-  cudaGetDeviceProperties(&deviceProp, 0);
+  REQUIRE(cudaSuccess == cudaGetDeviceProperties(&deviceProp, 0));
 
   const int cc_major = deviceProp.major;
   const int cc_minor = deviceProp.minor;
@@ -287,6 +287,7 @@ C2H_TEST("DeviceHistogram::HistogramEven basic use", "[histogram][device]", samp
   auto& upper_level = levels[1];
 
   // Compute reference result
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto fp_scales = ::cuda::std::array<level_t, active_channels>{}; // only used when LevelT is floating point
   for (size_t c = 0; c < active_channels; ++c)
   {
@@ -296,7 +297,7 @@ C2H_TEST("DeviceHistogram::HistogramEven basic use", "[histogram][device]", samp
     }
   }
 
-  auto sample_to_bin_index = [&](int channel, sample_t sample) {
+  const auto sample_to_bin_index = [&](int channel, sample_t sample) {
     using common_t             = ::cuda::std::common_type_t<level_t, sample_t>;
     const auto n               = num_levels[channel];
     const auto max             = static_cast<common_t>(upper_level[channel]);

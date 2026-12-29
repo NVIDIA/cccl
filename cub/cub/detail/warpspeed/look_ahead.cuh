@@ -69,7 +69,7 @@ enum class scan_state : ::cuda::std::uint32_t
 
 // One ring buffer slot, with its current batch, finished lookahead count, and the prefix of all earlier batches.
 template <typename AccumT>
-struct lookahead_buffer_state
+struct lookahead_buffer_state // NOLINT(cppcoreguidelines-pro-type-member-init)
 {
   ::cuda::std::uint64_t batch_idx;
   ::cuda::std::uint32_t lookaheads_completed;
@@ -80,14 +80,14 @@ struct lookahead_buffer_state
 // Tickets are handed out monotonically. Each buffer can be recycled after every lookahead reader has finished,
 // independently of output stores that only use CTA-local resources.
 template <typename AccumT, int NumBuffers>
-struct lookahead_batch_state
+struct lookahead_batch_state // NOLINT(cppcoreguidelines-pro-type-member-init)
 {
   ::cuda::std::uint64_t next_tile_idx;
   lookahead_buffer_state<AccumT> buffers[NumBuffers];
 };
 
 template <typename AccumT>
-struct tile_state_unaligned_t
+struct tile_state_unaligned_t // NOLINT(cppcoreguidelines-pro-type-member-init)
 {
   scan_state state;
   AccumT value;
@@ -167,13 +167,13 @@ storeTileAggregate(tile_state_t<AccumT>* ptrTileStates, scan_state scanState, Ac
                 && ::cuda::is_trivially_copyable_v<tile_state_t<AccumT>>)
   {
     static_assert(::cuda::is_power_of_two(sizeof(tile_state_t<AccumT>)));
-    tile_state_t<AccumT> tmp{scanState, aggr};
 
 #  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
+    tile_state_t<AccumT> tmp{scanState, aggr};
     __nv_atomic_store(ptrTileStates + index, &tmp, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
 #  else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
     ::cuda::atomic_ref<tile_state_t<AccumT>, ::cuda::std::thread_scope_device>{ptrTileStates[index]}.store(
-      tmp, ::cuda::std::memory_order_relaxed);
+      tile_state_t<AccumT>{scanState, aggr}, ::cuda::std::memory_order_relaxed);
 #  endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
   }
   else
@@ -318,7 +318,7 @@ template <int NumTileStatesPerThread, bool HasPrefix = false, typename AccumT, t
   using warp_reduce_t = WarpReduce<AccumT>;
   static_assert(::cuda::std::is_same_v<typename warp_reduce_t::TempStorage, Uninitialized<NullType>>,
                 "WarpReduce for a full warp must not require temporary storage");
-  [[maybe_unused]] typename warp_reduce_t::TempStorage temp_storage;
+  [[maybe_unused]] typename warp_reduce_t::TempStorage temp_storage; // NOLINT(misc-const-correctness)
 
   while (idxTileCur < idxTileNext)
   {
@@ -343,7 +343,7 @@ template <int NumTileStatesPerThread, bool HasPrefix = false, typename AccumT, t
       const ::cuda::std::uint32_t warp_right_aggregates_count = ::cuda::std::popcount(warp_right_aggregates_mask);
 
       // Accumulate the rightmost tile aggregates
-      AccumT local_aggr;
+      AccumT local_aggr; // NOLINT(cppcoreguidelines-pro-type-member-init) assigned below
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_80,
         ({ // NOTE: Inlined from warp_reduce_shfl
@@ -352,7 +352,7 @@ template <int NumTileStatesPerThread, bool HasPrefix = false, typename AccumT, t
           if constexpr (::cuda::has_identity_element_v<ScanOpT, AccumT> && sizeof(AccumT) <= 8)
           {
             const bool use_value = lanemaskEq & warp_right_aggregates_mask;
-            const AccumT value   = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
+            const AccumT value   = use_value ? regTmpStates[idx].value : ::cuda::identity_element<ScanOpT, AccumT>();
             if constexpr (is_warp_redux_op_supported<ScanOpT, AccumT>)
             {
               // warp_redux always returns a value on SM80+

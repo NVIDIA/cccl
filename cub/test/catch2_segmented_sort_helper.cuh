@@ -53,14 +53,14 @@
 enum class test_algorithm
 {
   existing,
-  lrb
+  lrb,
 };
 inline constexpr bool test_host_launch = TEST_LAUNCH == 0;
 
 #define MAKE_SEED_MOD_FUNCTION(name, xor_mask)                  \
   inline c2h::seed_t make_##name##_seed(const c2h::seed_t seed) \
   {                                                             \
-    auto seed_val = seed.get();                                 \
+    const auto seed_val = seed.get();                           \
     /* Verify assumptions: */                                   \
     static_assert(sizeof(seed_val) == 8);                       \
     /* NOLINTNEXTLINE(bugprone-sizeof-expression) */            \
@@ -135,12 +135,12 @@ struct short_key_verification_helper
   void verify_sorted(const c2h::device_vector<key_t>& out_keys) const
   {
     // Verify keys are sorted next to each other
-    auto count =
+    const auto count =
       thrust::unique_count(c2h::device_policy, out_keys.cbegin(), out_keys.cend(), cuda::std::equal_to<int>());
     REQUIRE(count <= max_histo_size);
 
     // Verify keys are sorted using prior histogram computation
-    auto index_it = cuda::counting_iterator(std::size_t{0});
+    const auto index_it = cuda::counting_iterator(std::size_t{0});
     c2h::device_vector<key_t> unique_keys_out(count);
     c2h::device_vector<std::size_t> unique_indexes_out(count);
     thrust::unique_by_key_copy(
@@ -205,7 +205,8 @@ public:
 
   void prepare_input_data(c2h::device_vector<key_t>& in_keys) const
   {
-    auto data_gen_it = cuda::transform_iterator(cuda::counting_iterator(std::size_t{0}), mod_n<key_t>{sequence_length});
+    const auto data_gen_it =
+      cuda::transform_iterator(cuda::counting_iterator(std::size_t{0}), mod_n<key_t>{sequence_length});
     thrust::copy_n(data_gen_it, in_keys.size(), in_keys.begin());
   }
 
@@ -221,7 +222,7 @@ public:
     REQUIRE(count <= sequence_length * num_segments);
 
     // // Verify keys are sorted using prior histogram computation
-    auto index_it = cuda::counting_iterator(std::size_t{0});
+    const auto index_it = cuda::counting_iterator(std::size_t{0});
     c2h::device_vector<key_t> unique_keys_out(count);
     c2h::device_vector<std::size_t> unique_indexes_out(count);
     thrust::unique_by_key_copy(
@@ -439,7 +440,7 @@ private:
       if (static_cast<bool>(unchecked_values_for_current_dup_key_begin)
           || static_cast<bool>(unchecked_values_for_current_dup_key_end))
       {
-        []() {}(); // no-op lambda
+        [] {}(); // no-op lambda
       }
 
       // Validate all output values for the current key by determining the input key indices and computing the matching
@@ -1417,8 +1418,8 @@ void test_segments_derived(const c2h::device_vector<int>& d_offsets_vec)
                       ::cuda::compute_capability{9, 0})
                     && cuda::std::is_same_v<ValueT, cub::NullType>) )
   {
-    auto& keys   = (keys_selector || !sort_buffers) ? keys_output : keys_input;
-    auto& values = (values_selector || !sort_buffers) ? values_output : values_input;
+    const auto& keys = (keys_selector || !sort_buffers) ? keys_output : keys_input;
+    auto& values     = (values_selector || !sort_buffers) ? values_output : values_input;
 
     if (stable_sort)
     {
@@ -1674,7 +1675,7 @@ struct generate_edge_case_offsets_dispatch
   {
     c2h::host_vector<int> h_offsets;
 
-    auto add_segments = [&h_offsets](int num_segments, int segment_size) {
+    const auto add_segments = [&h_offsets](int num_segments, int segment_size) {
       h_offsets.resize(h_offsets.size() + num_segments, segment_size);
     };
 
@@ -1749,8 +1750,8 @@ inline int generate_unspecified_segments_offsets(
   // calculation below.
   c2h::gen(make_offset_eraser_seed(seed), erase_indices, 1, num_segments - 2);
 
-  auto const_zero_begin = cuda::constant_iterator<int>(0);
-  auto const_zero_end   = const_zero_begin + static_cast<std::ptrdiff_t>(erase_indices.size());
+  const auto const_zero_begin = cuda::constant_iterator<int>(0);
+  const auto const_zero_end   = const_zero_begin + static_cast<std::ptrdiff_t>(erase_indices.size());
 
   thrust::scatter(
     c2h::nosync_device_policy, const_zero_begin, const_zero_end, erase_indices.cbegin(), d_begin_offsets.begin());

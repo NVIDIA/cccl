@@ -161,7 +161,7 @@ _CCCL_HOST_DEVICE_API inline complex<double> cexp(const complex<double>& z)
      * x is between 709.7 and 1454.3, so we must scale to avoid
      * overflow in exp(x).
      */
-    return (ldexp_cexp(z, 0));
+    return ldexp_cexp(z, 0);
   }
 
   /*

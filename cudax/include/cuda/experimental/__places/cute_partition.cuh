@@ -110,7 +110,7 @@ enum class dim_policy
   whole, //!< dimension is not distributed
   blocked, //!< contiguous chunks of ceil(extent / places)
   cyclic, //!< round-robin elements
-  block_cyclic //!< round-robin blocks of a given size
+  block_cyclic, //!< round-robin blocks of a given size
 };
 
 /**
@@ -361,8 +361,10 @@ public:
     // recovers every leaf coordinate.
     for (size_t k = 0; k < num_place_leaves_; k++)
     {
-      decode_[num_decode_++] = {place_leaves_[k], /* place leaf index */
-                                static_cast<::cuda::std::ptrdiff_t>(k)};
+      decode_[num_decode_++] = {
+        place_leaves_[k], /* place leaf index */
+        static_cast<::cuda::std::ptrdiff_t>(k),
+      };
     }
     for (size_t k = 0; k < num_local_leaves_; k++)
     {
@@ -433,7 +435,7 @@ public:
     size_t run_len   = 0;
     pos4 run_owner;
     bool keep_going = true;
-    auto push       = [&](size_t start, size_t len, pos4 o) {
+    const auto push = [&](size_t start, size_t len, pos4 o) {
       if (run_len > 0 && run_owner == o && run_start + run_len == start)
       {
         run_len += len;
@@ -578,7 +580,7 @@ public:
     ::std::vector<::std::pair<pos4, size_t>> hist; // bytes per owner, current block
     size_t cur_block = 0;
 
-    auto close_block = [&]() {
+    auto close_block = [&] {
       pos4 best;
       size_t best_bytes = 0;
       size_t sum        = 0;
@@ -1850,7 +1852,7 @@ template <typename Partition>
     }
   }();
 
-  auto provider =
+  const auto provider =
     ::cuda::experimental::places::make_partition_placement_provider(desc, data_dims, total_elems, elemsize, probes);
   const ::std::vector<block_run> runs = provider(block_size, stats.nblocks, stats);
 
@@ -2007,6 +2009,7 @@ UNITTEST("make_partition blocked leaves and owners")
   // 2-D tensor (6, 4), dimension 1 blocked over 2 places (axis 0)
   const dim4 true_dims(6, 4);
   const dim4 grid_dims(2);
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto part = ::cuda::experimental::places::make_partition(true_dims, partition_spec{whole, blocked<0>}, grid_dims);
 
   static_assert(decltype(part)::rank_v == 2);
@@ -2040,7 +2043,8 @@ UNITTEST("make_partition pads uneven blocked dimensions")
   // unclamped layout would leak coordinates of one place into another.
   const dim4 true_dims(4, 5);
   const dim4 grid_dims(2);
-  auto part = ::cuda::experimental::places::make_partition(true_dims, partition_spec{whole, blocked<0>}, grid_dims);
+  const auto part =
+    ::cuda::experimental::places::make_partition(true_dims, partition_spec{whole, blocked<0>}, grid_dims);
 
   EXPECT(part.padded_dims() == dim4(4, 6));
 
@@ -2063,12 +2067,13 @@ UNITTEST("make_partition cyclic and block_cyclic owners")
 {
   const dim4 grid_dims(2);
 
-  auto cyc = ::cuda::experimental::places::make_partition(dim4(7), partition_spec{cyclic<0>}, grid_dims);
+  const auto cyc = ::cuda::experimental::places::make_partition(dim4(7), partition_spec{cyclic<0>}, grid_dims);
   for (size_t x = 0; x < 7; x++)
   {
     EXPECT(cyc.owner(pos4(x)) == pos4(x % 2));
   }
 
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto bc = ::cuda::experimental::places::make_partition(
     dim4(8), partition_spec{::cuda::experimental::places::block_cyclic<0>(2)}, grid_dims);
   static_assert(decltype(bc)::local_leaf_count_v == 2);
@@ -2083,7 +2088,7 @@ UNITTEST("cute_partition owner matches blocked_partition get_executor")
   // Same policy expressed via make_partition and via the classic partitioner
   const dim4 true_dims(10);
   const dim4 grid_dims(3);
-  auto part = ::cuda::experimental::places::make_partition(true_dims, partition_spec{blocked<0>}, grid_dims);
+  const auto part = ::cuda::experimental::places::make_partition(true_dims, partition_spec{blocked<0>}, grid_dims);
 
   for (size_t x = 0; x < 10; x++)
   {
@@ -2395,7 +2400,7 @@ UNITTEST("make_partition rejects partitions that leave grid places unused")
   EXPECT(thrown);
 
   // Binding every grid axis uses all places.
-  auto part =
+  const auto part =
     ::cuda::experimental::places::make_partition(dim4(12, 8), partition_spec{blocked<0>, blocked<1>}, grid_dims);
   EXPECT(part.num_places() == grid_dims.size());
 };

@@ -109,7 +109,7 @@ inline cudaError_t check_free_device_memory(std::size_t bytes)
 // on some platforms, namely tegra.
 inline cudaError_t checked_cuda_malloc(void** ptr, std::size_t bytes)
 {
-  auto status = check_free_device_memory(bytes);
+  const auto status = check_free_device_memory(bytes);
   if (status != cudaSuccess)
   {
     return status;

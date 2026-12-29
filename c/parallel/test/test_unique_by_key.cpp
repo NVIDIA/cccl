@@ -729,7 +729,7 @@ extern "C" __device__ bool op(large_key_pair lhs, large_key_pair rhs) {
   pointer_t<int> output_num_selected_it(1);
 
   cudaDeviceProp deviceProp{};
-  cudaGetDeviceProperties(&deviceProp, 0);
+  REQUIRE(cudaSuccess == cudaGetDeviceProperties(&deviceProp, 0));
 
   const int cc_major = deviceProp.major;
   const int cc_minor = deviceProp.minor;
@@ -864,7 +864,7 @@ C2H_TEST("UniqueByKey works with C++ source operations", "[unique_by_key]")
   // Test key including flag that this uses C++ source
   const std::optional<std::string> test_key = std::format("cpp_source_test_{}_{}", num_items, typeid(key_t).name());
 
-  auto& cache =
+  const auto& cache =
     fixture<unique_by_key_build_cache_t, UniqueByKey_AllPointerInputs_Fixture_Tag>::get_or_create().get_value();
   std::optional<unique_by_key_build_cache_t> cache_opt = cache;
 

@@ -68,14 +68,14 @@ int main()
     EXPECT(simple_test_resource::get_alive_count() == 0);
 
     // Add a simple host launch with some work
-    ctx.host_launch()->*[]() {
+    ctx.host_launch()->*[] {
       // Trivial workload
     };
 
     // Add some resources to the context
     for (int i = 0; i < 5; ++i)
     {
-      auto resource = ::std::make_shared<simple_test_resource>();
+      const auto resource = ::std::make_shared<simple_test_resource>();
       ctx.add_resource(resource);
     }
 
@@ -95,7 +95,7 @@ int main()
 
     EXPECT(simple_test_resource::get_alive_count() == 0);
 
-    ctx.host_launch()->*[]() {
+    ctx.host_launch()->*[] {
       // Trivial workload
     };
 

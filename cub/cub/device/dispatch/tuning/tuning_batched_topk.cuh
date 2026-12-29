@@ -207,7 +207,8 @@ struct baseline_topk_policy
       worker_policy{256, 4, load_alg, store_alg, epilogue},
       worker_policy{128, 2, load_alg, store_alg, epilogue},
     },
-    multi_worker_policy{256, 64}};
+    multi_worker_policy{256, 64},
+  };
 }
 
 // Largest maximum segment size (in keys) the baseline (worker-per-segment) backend can cover: the largest worker tile
@@ -325,7 +326,8 @@ struct cluster_topk_policy
     /*tie_break_items_per_thread=*/8,
     /*copy_items_per_thread=*/8,
     /*max_blocks_per_cluster=*/0,
-    /*max_chunk_slots_per_block=*/0};
+    /*max_chunk_slots_per_block=*/0,
+  };
 }
 
 // Hard constraints a cluster sub-policy must satisfy, mirroring the agent's compile-time invariants so a bad policy
@@ -391,7 +393,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/8,
         /*copy_items_per_thread=*/9,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -413,7 +416,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/14,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -430,7 +434,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/4,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -452,7 +457,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/14,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -469,7 +475,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/24,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -486,7 +493,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/12,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -508,7 +516,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/14,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -525,7 +534,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/4,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -542,7 +552,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/13,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -564,7 +575,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/4,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -581,7 +593,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/20,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -598,7 +611,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/20,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -622,7 +636,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/17,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -639,7 +654,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/16,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -661,7 +677,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/5,
         /*copy_items_per_thread=*/8,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -678,7 +695,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/3,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -695,7 +713,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/8,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -717,7 +736,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/6,
         /*copy_items_per_thread=*/4,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -734,7 +754,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/5,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -751,7 +772,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/15,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -773,7 +795,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/8,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -790,7 +813,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/6,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -807,7 +831,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/3,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -833,7 +858,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/6,
         /*copy_items_per_thread=*/22,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -859,7 +885,8 @@ make_sm100_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/13,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -959,7 +986,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/4,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -976,7 +1004,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/20,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -993,7 +1022,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/20,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1016,7 +1046,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/17,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -1033,7 +1064,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/12,
         /*copy_items_per_thread=*/15,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1055,7 +1087,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/5,
         /*copy_items_per_thread=*/8,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1072,7 +1105,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/14,
         /*copy_items_per_thread=*/14,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -1089,7 +1123,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/19,
         /*copy_items_per_thread=*/23,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1111,7 +1146,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/2,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1128,7 +1164,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/13,
         /*copy_items_per_thread=*/6,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1150,7 +1187,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/20,
         /*copy_items_per_thread=*/11,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1167,7 +1205,8 @@ make_sm100_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/12,
         /*copy_items_per_thread=*/6,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1232,7 +1271,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/9,
         /*copy_items_per_thread=*/19,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1254,7 +1294,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/17,
         /*copy_items_per_thread=*/17,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1271,7 +1312,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/3,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1293,7 +1335,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/3,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1310,7 +1353,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/7,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -1327,7 +1371,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/17,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1349,7 +1394,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/13,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1366,7 +1412,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/7,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -1383,7 +1430,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/1,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1405,7 +1453,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/8,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1422,7 +1471,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/19,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -1439,7 +1489,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/5,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1461,7 +1512,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/8,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1478,7 +1530,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/6,
         /*copy_items_per_thread=*/22,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -1495,7 +1548,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/5,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1517,7 +1571,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/7,
         /*copy_items_per_thread=*/11,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1534,7 +1589,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/5,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -1551,7 +1607,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/9,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1573,7 +1630,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/11,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1590,7 +1648,8 @@ make_sm103_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::
         /*tie_break_items_per_thread=*/7,
         /*copy_items_per_thread=*/1,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1677,7 +1736,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/6,
         /*copy_items_per_thread=*/16,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024) // B300 keys
     {
@@ -1694,7 +1754,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/23,
         /*copy_items_per_thread=*/12,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048) // sm103 pairs
     {
@@ -1711,7 +1772,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/1,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1733,7 +1795,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/4,
         /*copy_items_per_thread=*/8,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1750,7 +1813,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/19,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048)
     {
@@ -1767,7 +1831,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/2,
         /*copy_items_per_thread=*/5,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1789,7 +1854,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/14,
         /*copy_items_per_thread=*/23,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024) // sm103 pairs
     {
@@ -1806,7 +1872,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/6,
         /*copy_items_per_thread=*/22,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048) // B200 keys
     {
@@ -1823,7 +1890,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/12,
         /*copy_items_per_thread=*/15,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1845,7 +1913,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/7,
         /*copy_items_per_thread=*/11,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024) // B200 keys
     {
@@ -1862,7 +1931,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/14,
         /*copy_items_per_thread=*/14,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 2048) // B200 keys
     {
@@ -1879,7 +1949,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/19,
         /*copy_items_per_thread=*/23,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1901,7 +1972,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/3,
         /*copy_items_per_thread=*/2,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1918,7 +1990,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/13,
         /*copy_items_per_thread=*/6,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -1940,7 +2013,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/20,
         /*copy_items_per_thread=*/11,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     if (max_k <= 1024)
     {
@@ -1957,7 +2031,8 @@ make_sm103_keys_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::c
         /*tie_break_items_per_thread=*/12,
         /*copy_items_per_thread=*/6,
         /*max_blocks_per_cluster=*/0,
-        /*max_chunk_slots_per_block=*/0};
+        /*max_chunk_slots_per_block=*/0,
+      };
     }
     return _CUB::detail::batched_topk::make_cluster_policy();
   }
@@ -2009,7 +2084,7 @@ enum class topk_algorithm
 {
   baseline, //!< worker-per-segment backend (single thread block per segment)
   cluster, //!< thread-block-cluster backend (SM 9.0+)
-  unsupported //!< no backend can serve the request on the target architecture; dispatch returns cudaErrorNotSupported
+  unsupported, //!< no backend can serve the request on the target architecture; dispatch returns cudaErrorNotSupported
 };
 
 #if _CCCL_HOSTED()

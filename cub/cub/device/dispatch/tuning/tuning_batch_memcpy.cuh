@@ -139,7 +139,7 @@ struct BatchedCopyLookbackPolicy
 //! The algorithm used by the batched-copy policy.
 enum class BatchedCopyAlgorithm
 {
-  lookback
+  lookback,
 };
 
 #if _CCCL_HOSTED()
@@ -147,7 +147,7 @@ namespace detail
 {
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr const char* to_string(BatchedCopyAlgorithm algo) noexcept
 {
-  switch (algo)
+  switch (algo) // NOLINT(readability-trivial-switch)
   {
     case BatchedCopyAlgorithm::lookback:
       return "BatchedCopyAlgorithm::lookback";
@@ -221,7 +221,8 @@ private:
         /* .block_level_threshold = */ 8 * 1024,
         // BufferOffsetT and BlockOffsetT are primitive/trivially copyable
         /* .buffer_lookback_delay = */ _CUB::detail::default_delay_constructor_policy(true),
-        /* .block_lookback_delay = */ _CUB::detail::default_delay_constructor_policy(true)},
+        /* .block_lookback_delay = */ _CUB::detail::default_delay_constructor_policy(true),
+      },
       large,
     };
   }

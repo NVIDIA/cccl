@@ -283,11 +283,12 @@ C2H_TEST("segmented_sort can sort keys-only", "[segmented_sort][keys_only]", tes
   pointer_t<SizeT> end_offsets_ptr(end_offsets);
 
   auto& build_cache             = get_cache<SegmentedSort_KeysOnly_Fixture_Tag>();
-  const std::string& key_string = KeyBuilder::join(
-    {KeyBuilder::bool_as_key(is_descending),
-     KeyBuilder::type_as_key<key_t>(),
-     KeyBuilder::bool_as_key(is_overwrite_okay)});
-  const auto& test_key = std::make_optional(key_string);
+  const std::string& key_string = KeyBuilder::join({
+    KeyBuilder::bool_as_key(is_descending),
+    KeyBuilder::type_as_key<key_t>(),
+    KeyBuilder::bool_as_key(is_overwrite_okay),
+  });
+  const auto& test_key          = std::make_optional(key_string);
 
   int selector = -1;
 
@@ -324,7 +325,7 @@ C2H_TEST("segmented_sort can sort keys-only", "[segmented_sort][keys_only]", tes
     }
   }
 
-  auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
+  const auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
   REQUIRE(expected_keys == std::vector<key_t>(output_keys));
 }
 
@@ -380,13 +381,14 @@ C2H_TEST("segmented_sort can sort key-value pairs", "[segmented_sort][key_value]
   pointer_t<SizeT> end_offsets_ptr(end_offsets);
 
   auto& build_cache             = get_cache<SegmentedSort_KeyValuePairs_Fixture_Tag>();
-  const std::string& key_string = KeyBuilder::join(
-    {KeyBuilder::bool_as_key(is_descending),
-     KeyBuilder::type_as_key<key_t>(),
-     KeyBuilder::type_as_key<item_t>(),
-     KeyBuilder::bool_as_key(is_overwrite_okay),
-     KeyBuilder::bool_as_key(n_elems == 0)}); // this results in the values pointer being null which results in a keys
-                                              // only build
+  const std::string& key_string = KeyBuilder::join({
+    KeyBuilder::bool_as_key(is_descending),
+    KeyBuilder::type_as_key<key_t>(),
+    KeyBuilder::type_as_key<item_t>(),
+    KeyBuilder::bool_as_key(is_overwrite_okay),
+    KeyBuilder::bool_as_key(n_elems == 0),
+  }); // this results in the values pointer being null which results in a keys
+      // only build
   const auto& test_key = std::make_optional(key_string);
 
   int selector = -1;
@@ -449,8 +451,8 @@ C2H_TEST("segmented_sort can sort key-value pairs", "[segmented_sort][key_value]
     }
   }
 
-  auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
-  auto& output_vals = (is_overwrite_okay && selector == 0) ? values_in_ptr : values_out_ptr;
+  const auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
+  const auto& output_vals = (is_overwrite_okay && selector == 0) ? values_in_ptr : values_out_ptr;
   REQUIRE(expected_keys == std::vector<key_t>(output_keys));
   REQUIRE(expected_values == std::vector<item_t>(output_vals));
 }
@@ -610,7 +612,8 @@ C2H_TEST("SegmentedSort works with variable segment sizes", "[segmented_sort][va
 
   // Create variable segment sizes
   const std::vector<std::size_t> base_pattern = {
-    1, 5, 10, 20, 30, 50, 100, 3, 25, 600, 7, 18, 300, 4, 35, 9, 14, 700, 28, 11};
+    1, 5, 10, 20, 30, 50, 100, 3, 25, 600, 7, 18, 300, 4, 35, 9, 14, 700, 28, 11,
+  };
   std::vector<std::size_t> segment_sizes;
   segment_sizes.reserve(n_segments);
   while (segment_sizes.size() < n_segments)
@@ -657,12 +660,13 @@ C2H_TEST("SegmentedSort works with variable segment sizes", "[segmented_sort][va
   pointer_t<SizeT> end_offsets_ptr(end_offsets);
 
   auto& build_cache             = get_cache<SegmentedSort_VariableSegments_Fixture_Tag>();
-  const std::string& key_string = KeyBuilder::join(
-    {KeyBuilder::bool_as_key(is_descending),
-     KeyBuilder::type_as_key<key_t>(),
-     KeyBuilder::type_as_key<item_t>(),
-     KeyBuilder::bool_as_key(is_overwrite_okay)});
-  const auto& test_key = std::make_optional(key_string);
+  const std::string& key_string = KeyBuilder::join({
+    KeyBuilder::bool_as_key(is_descending),
+    KeyBuilder::type_as_key<key_t>(),
+    KeyBuilder::type_as_key<item_t>(),
+    KeyBuilder::bool_as_key(is_overwrite_okay),
+  });
+  const auto& test_key          = std::make_optional(key_string);
 
   int selector = -1;
 
@@ -722,8 +726,8 @@ C2H_TEST("SegmentedSort works with variable segment sizes", "[segmented_sort][va
     }
   }
 
-  auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
-  auto& output_vals = (is_overwrite_okay && selector == 0) ? values_in_ptr : values_out_ptr;
+  const auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
+  const auto& output_vals = (is_overwrite_okay && selector == 0) ? values_in_ptr : values_out_ptr;
   REQUIRE(expected_keys == std::vector<key_t>(output_keys));
   REQUIRE(expected_values == std::vector<item_t>(output_vals));
 }
@@ -874,7 +878,7 @@ C2H_TEST("SegmentedSort compile/load round-trip", "[segmented_sort][serializatio
       &selector,
       null_stream));
 
-  auto& output_keys = (selector == 0) ? keys_in : keys_out;
+  const auto& output_keys = (selector == 0) ? keys_in : keys_out;
   std::vector<T> result(output_keys);
   // Each segment should be sorted ascending
   CHECK(std::is_sorted(result.begin(), result.begin() + n / 2));

@@ -68,7 +68,11 @@ C2H_TEST("fixed_capacity_set contains_if", "[container]", key_types, cg_sizes, b
   constexpr int num_queries = 2 * num_keys;
   test_context context;
   set_type set{
-    context.stream, context.mr, cuda::std::size_t{num_keys} * 2, cudax::cuco::empty_key{static_cast<key_type>(-1)}};
+    context.stream,
+    context.mr,
+    cuda::std::size_t{num_keys} * 2,
+    cudax::cuco::empty_key{static_cast<key_type>(-1)},
+  };
   const auto first = cuda::counting_iterator<key_type>{0};
   // Offset from the keys so that `pred(query_stencil[i])` and `pred(first[i])` disagree.
   const auto query_stencil = cuda::counting_iterator<int>{1};

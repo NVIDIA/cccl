@@ -49,7 +49,7 @@ CUB_TEST("cub::DevicePartition::If accepts env with stream", "[partition][env]",
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error =
+  const auto error =
     cub::DevicePartition::If(input.begin(), output.begin(), num_selected.begin(), input.size(), le, stream_ref);
   if (error != cudaSuccess)
   {
@@ -78,7 +78,7 @@ CUB_TEST("cub::DevicePartition::Flagged accepts env with stream", "[partition][e
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DevicePartition::Flagged(
+  const auto error = cub::DevicePartition::Flagged(
     input.begin(), flags.begin(), output.begin(), num_selected.begin(), input.size(), stream_ref);
   if (error != cudaSuccess)
   {
@@ -111,7 +111,7 @@ CUB_TEST("cub::DevicePartition::If three-way accepts env with stream", "[partiti
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DevicePartition::If(
+  const auto error = cub::DevicePartition::If(
     input.begin(),
     small_out.begin(),
     large_out.begin(),

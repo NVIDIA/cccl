@@ -25,9 +25,8 @@
 
 THRUST_NAMESPACE_BEGIN
 
-using device_memory_resource    = thrust::system::__THRUST_DEVICE_SYSTEM_NAMESPACE::memory_resource;
-using universal_memory_resource = thrust::system::__THRUST_DEVICE_SYSTEM_NAMESPACE::universal_memory_resource;
-using universal_host_pinned_memory_resource =
-  thrust::system::__THRUST_DEVICE_SYSTEM_NAMESPACE::universal_host_pinned_memory_resource;
+using device_memory_resource = thrust::system::__THRUST_DEVICE_SYSTEM_NAMESPACE::memory_resource;
+using thrust::system::__THRUST_DEVICE_SYSTEM_NAMESPACE::universal_host_pinned_memory_resource;
+using thrust::system::__THRUST_DEVICE_SYSTEM_NAMESPACE::universal_memory_resource;
 
 THRUST_NAMESPACE_END

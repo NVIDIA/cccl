@@ -167,11 +167,11 @@ int main()
       ctx = graph_ctx();
     }
 
-    auto grid = exec_place::repeat(exec_place::current_device(), nplaces);
-    auto rep  = data_place::replicated(grid);
-    auto lin  = ctx.logical_data(ref.data(), n);
-    auto lout = ctx.logical_data(shape_of<slice<double>>(n));
-    auto tok  = ctx.token(); // a void_interface dep: the instances tuple is
+    const auto grid = exec_place::repeat(exec_place::current_device(), nplaces);
+    const auto rep  = data_place::replicated(grid);
+    const auto lin  = ctx.logical_data(ref.data(), n);
+    auto lout       = ctx.logical_data(shape_of<slice<double>>(n));
+    auto tok        = ctx.token(); // a void_interface dep: the instances tuple is
                             // shorter than the deps tuple, which the
                             // replicated rebase must tolerate
 
@@ -254,8 +254,8 @@ int main()
       ::std::vector<exec_place> places;
       places.push_back(exec_place::green_ctx(gc.get_view(0), true));
       places.push_back(exec_place::green_ctx(gc.get_view(1), true));
-      auto ggrid = make_grid(mv(places));
-      auto grep  = data_place::replicated(ggrid);
+      const auto ggrid = make_grid(mv(places));
+      const auto grep  = data_place::replicated(ggrid);
       EXPECT(grep.instance_count() == 2);
       EXPECT(grep.member(0) != grep.member(1));
 
@@ -266,8 +266,8 @@ int main()
         {
           ctx = graph_ctx();
         }
-        auto lin  = ctx.logical_data(ref.data(), n);
-        auto lout = ctx.logical_data(shape_of<slice<double>>(n));
+        const auto lin = ctx.logical_data(ref.data(), n);
+        auto lout      = ctx.logical_data(shape_of<slice<double>>(n));
         ctx.parallel_for(blocked_partition(), ggrid, lin.shape(), lin.read(grep), lout.write())
             ->*[] __device__(size_t i, auto in, auto out) {
                   out(i) = 3.0 * in(i);
@@ -322,8 +322,8 @@ int main()
         ps22.push_back(exec_place::green_ctx(gc.get_view(1), true)); // (1,0)
         ps22.push_back(exec_place::green_ctx(gc.get_view(0), true)); // (0,1)
         ps22.push_back(exec_place::green_ctx(gc.get_view(1), true)); // (1,1)
-        auto grid22 = make_grid(mv(ps22), dim4(2, 2));
-        auto rep22  = data_place::replicated(grid22, replicate_over<0>);
+        auto grid22      = make_grid(mv(ps22), dim4(2, 2));
+        const auto rep22 = data_place::replicated(grid22, replicate_over<0>);
 
         // projection math: one instance per axis-0 coordinate
         EXPECT(rep22.instance_count() == 2);
@@ -342,8 +342,8 @@ int main()
           {
             gctx = graph_ctx();
           }
-          auto lgin  = gctx.logical_data(ref.data(), n);
-          auto lgout = gctx.logical_data(shape_of<slice<double>>(n));
+          const auto lgin = gctx.logical_data(ref.data(), n);
+          auto lgout      = gctx.logical_data(shape_of<slice<double>>(n));
           gctx.parallel_for(blocked_partition(), grid22, lgin.shape(), lgin.read(rep22), lgout.write())
               ->*[] __device__(size_t i, auto in, auto out) {
                     out(i) = 4.0 * in(i);
@@ -377,7 +377,7 @@ int main()
           };
           const size_t iters22 = 6;
           {
-            auto rg = sctx.repeat_graph_scope(iters22);
+            const auto rg = sctx.repeat_graph_scope(iters22);
             sctx.parallel_for(blocked_partition(), grid22, lsin.shape(), lsin.read(rep22), lsacc.rw())
                 ->*[] __device__(size_t i, auto in, auto acc) {
                       acc(i) += in(i);
@@ -399,11 +399,11 @@ int main()
         bad.push_back(exec_place::green_ctx(gc.get_view(1), true)); // (1,0)
         bad.push_back(exec_place::green_ctx(gc.get_view(1), true)); // (0,1) != (0,0)
         bad.push_back(exec_place::green_ctx(gc.get_view(0), true)); // (1,1) != (1,0)
-        auto bad_grid = make_grid(mv(bad), dim4(2, 2));
-        bool thrown22 = false;
+        const auto bad_grid = make_grid(mv(bad), dim4(2, 2));
+        bool thrown22       = false;
         try
         {
-          auto r = data_place::replicated(bad_grid, replicate_over<0>);
+          const auto r = data_place::replicated(bad_grid, replicate_over<0>);
         }
         catch (const ::std::invalid_argument&)
         {
@@ -426,8 +426,8 @@ int main()
   if (stackable_ok)
   {
     stackable_ctx ctx;
-    auto grid = exec_place::repeat(exec_place::current_device(), nplaces);
-    auto rep  = data_place::replicated(grid);
+    auto grid      = exec_place::repeat(exec_place::current_device(), nplaces);
+    const auto rep = data_place::replicated(grid);
 
     auto lin  = ctx.logical_data(shape_of<slice<double>>(n)).set_symbol("in");
     auto lacc = ctx.logical_data(shape_of<slice<double>>(n)).set_symbol("acc");
@@ -438,7 +438,7 @@ int main()
 
     const size_t iters = 10;
     {
-      auto rg = ctx.repeat_graph_scope(iters);
+      const auto rg = ctx.repeat_graph_scope(iters);
       ctx.parallel_for(blocked_partition(), grid, lin.shape(), lin.read(rep), lacc.rw())
           ->*[] __device__(size_t i, auto in, auto acc) {
                 acc(i) += in(i);
@@ -449,7 +449,7 @@ int main()
     // the data at the context's default place; the nested task's acquire
     // then materializes replicated() against its own execution place
     {
-      auto rg = ctx.repeat_graph_scope(iters);
+      const auto rg = ctx.repeat_graph_scope(iters);
       ctx.parallel_for(blocked_partition(), grid, lin.shape(), lin.read(data_place::replicated()), lacc.rw())
           ->*[] __device__(size_t i, auto in, auto acc) {
                 acc(i) += in(i);
@@ -498,7 +498,7 @@ int main()
 
       const size_t iters = 8;
       {
-        auto rg = ctx.repeat_graph_scope(iters);
+        const auto rg = ctx.repeat_graph_scope(iters);
         ctx.parallel_for(blocked_partition(), ggrid, lin.shape(), lin.read(data_place::replicated()), lacc.rw())
             ->*[] __device__(size_t i, auto in, auto acc) {
                   acc(i) += in(i);

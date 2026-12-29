@@ -106,7 +106,12 @@ struct policy_selector_from_hub
   {
     using p = typename PolicyHub::MaxPolicy::ActivePolicy::AdjacentDifferencePolicy;
     return AdjacentDifferencePolicy{
-      p::BLOCK_THREADS, p::ITEMS_PER_THREAD, p::LOAD_ALGORITHM, p::LOAD_MODIFIER, p::STORE_ALGORITHM};
+      p::BLOCK_THREADS,
+      p::ITEMS_PER_THREAD,
+      p::LOAD_ALGORITHM,
+      p::LOAD_MODIFIER,
+      p::STORE_ALGORITHM,
+    };
   }
 };
 } // namespace detail::adjacent_difference
@@ -114,7 +119,7 @@ struct policy_selector_from_hub
 enum class ReadOption
 {
   Left,
-  Right
+  Right,
 };
 
 // TODO(bgruber): remove in CCL 4.0

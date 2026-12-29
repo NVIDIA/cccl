@@ -351,13 +351,13 @@ struct AgentThreeWayPartition
     __syncthreads();
 
     // Gather items from shared memory and scatter to global
-    // NOLINTBEGIN(bugprone-misplaced-widening-cast)
+    // NOLINTBEGIN(bugprone-misplaced-widening-cast, misc-const-correctness)
     auto first_base =
       d_first_part_out + (streaming_context.num_previously_selected_first() + num_first_selections_prefix);
     auto second_base =
       d_second_part_out + (streaming_context.num_previously_selected_second() + num_second_selections_prefix);
     auto unselected_base = d_unselected_out + (streaming_context.num_previously_rejected() + num_rejected_prefix);
-    // NOLINTEND(bugprone-misplaced-widening-cast)
+    // NOLINTEND(bugprone-misplaced-widening-cast, misc-const-correctness)
     for (int ITEM = 0; ITEM < ITEMS_PER_THREAD; ++ITEM)
     {
       const int item_idx = (ITEM * BLOCK_THREADS) + threadIdx.x;
@@ -424,13 +424,10 @@ struct AgentThreeWayPartition
     BlockScanT(temp_storage.scan_storage.scan)
       .ExclusiveSum(items_selection_flags, items_selection_indices, num_items_selected);
 
-    if (threadIdx.x == 0)
+    // Update tile status if this is not the last tile
+    if (threadIdx.x == 0 && !IsLastTile)
     {
-      // Update tile status if this is not the last tile
-      if (!IsLastTile)
-      {
-        tile_state.SetInclusive(0, num_items_selected);
-      }
+      tile_state.SetInclusive(0, num_items_selected);
     }
 
     // Discount any out-of-bounds selections

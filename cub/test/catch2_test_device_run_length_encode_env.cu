@@ -57,7 +57,8 @@ struct rle_encode_tuning
     return {
       cub::RleAlgorithm::lookback,
       {ThreadsPerBlock, ItemsPerThread, cub::BLOCK_LOAD_DIRECT, cub::LOAD_DEFAULT, cub::BLOCK_SCAN_WARP_SCANS, {}},
-      {}};
+      {},
+    };
   }
 };
 
@@ -66,8 +67,10 @@ struct rle_non_trivial_runs_tuning
 {
   _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability) const -> cub::RleNonTrivialRunsPolicy
   {
-    return {cub::RleNonTrivialRunsAlgorithm::lookback,
-            {ThreadsPerBlock, 1, cub::BLOCK_LOAD_DIRECT, cub::LOAD_DEFAULT, false, cub::BLOCK_SCAN_WARP_SCANS, {}}};
+    return {
+      cub::RleNonTrivialRunsAlgorithm::lookback,
+      {ThreadsPerBlock, 1, cub::BLOCK_LOAD_DIRECT, cub::LOAD_DEFAULT, false, cub::BLOCK_SCAN_WARP_SCANS, {}},
+    };
   }
 };
 
@@ -168,7 +171,7 @@ CUB_TEST("DeviceRunLengthEncode::Encode uses environment", "[run_length_encode][
       d_num_runs_out.begin(),
       num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   run_length_encode_env(
     d_in.begin(), d_unique_out.begin(), d_counts_out.begin(), d_num_runs_out.begin(), num_items, env);
@@ -204,7 +207,7 @@ CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns uses environment", "[run_length_
       d_num_runs_out.begin(),
       num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   non_trivial_runs_env(
     d_in.begin(), d_offsets_out.begin(), d_lengths_out.begin(), d_num_runs_out.begin(), num_items, env);
@@ -243,8 +246,8 @@ CUB_TEST_CASE("DeviceRunLengthEncode::Encode uses custom stream", "[run_length_e
       num_items));
 
   const cuda::stream_ref stream_ref{custom_stream};
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, stream_ref};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, stream_ref};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   run_length_encode_env(
     d_in.begin(), d_unique_out.begin(), d_counts_out.begin(), d_num_runs_out.begin(), num_items, env);
@@ -285,8 +288,8 @@ CUB_TEST_CASE("DeviceRunLengthEncode::NonTrivialRuns uses custom stream", "[run_
       num_items));
 
   const cuda::stream_ref stream_ref{custom_stream};
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, stream_ref};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, stream_ref};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   non_trivial_runs_env(
     d_in.begin(), d_offsets_out.begin(), d_lengths_out.begin(), d_num_runs_out.begin(), num_items, env);
@@ -318,7 +321,7 @@ CUB_TEST("DeviceRunLengthEncode::Encode can be tuned", "[run_length_encode][devi
   auto d_counts_out   = c2h::device_vector<int>(1, thrust::no_init);
   auto d_num_runs_out = c2h::device_vector<int>(1, thrust::no_init);
 
-  auto env = cuda::execution::tune(rle_encode_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(rle_encode_tuning<target_block_size>{});
 
   run_length_encode_env(d_in, d_unique_out.begin(), d_counts_out.begin(), d_num_runs_out.begin(), num_items, env);
 
@@ -340,7 +343,7 @@ CUB_TEST_CASE("DeviceRunLengthEncode::Encode tuning can be modified", "[run_leng
   auto d_counts_out   = c2h::device_vector<int>(1, thrust::no_init);
   auto d_num_runs_out = c2h::device_vector<int>(1, thrust::no_init);
 
-  auto env = cuda::execution::tune(rle_encode_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(rle_encode_tuning_transform<target_block_size>{});
 
   {
     run_length_encode_env(
@@ -374,7 +377,7 @@ CUB_TEST_CASE("DeviceRunLengthEncode::Encode can be tuned with a small block siz
   auto d_counts_out   = c2h::device_vector<int>(num_runs, thrust::no_init);
   auto d_num_runs_out = c2h::device_vector<int>(1, thrust::no_init);
 
-  auto env = cuda::execution::tune(rle_encode_tuning<32, 256>{});
+  const auto env = cuda::execution::tune(rle_encode_tuning<32, 256>{});
 
   run_length_encode_env(
     thrust::raw_pointer_cast(d_in.data()),
@@ -405,7 +408,7 @@ CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns can be tuned", "[run_length_enco
   auto d_lengths_out  = c2h::device_vector<int>(1, thrust::no_init);
   auto d_num_runs_out = c2h::device_vector<int>(1, thrust::no_init);
 
-  auto env = cuda::execution::tune(rle_non_trivial_runs_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(rle_non_trivial_runs_tuning<target_block_size>{});
 
   non_trivial_runs_env(d_in, d_offsets_out.begin(), d_lengths_out.begin(), d_num_runs_out.begin(), num_items, env);
 
@@ -427,7 +430,7 @@ CUB_TEST_CASE("DeviceRunLengthEncode::NonTrivialRuns tuning can be modified", "[
   auto d_lengths_out  = c2h::device_vector<int>(1, thrust::no_init);
   auto d_num_runs_out = c2h::device_vector<int>(1, thrust::no_init);
 
-  auto env = cuda::execution::tune(rle_non_trivial_runs_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(rle_non_trivial_runs_tuning_transform<target_block_size>{});
 
   {
     non_trivial_runs_env(
@@ -475,7 +478,7 @@ CUB_TEST_CASE("DeviceRunLengthEncode::Encode works with user provided memory and
   auto temp          = c2h::device_vector<cuda::std::uint8_t>(expected_bytes, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(temp.data());
 
-  auto test_encode = [&](const auto& env) {
+  const auto test_encode = [&](const auto& env) {
     size_t num_bytes = 0;
     REQUIRE(
       cudaSuccess
@@ -542,7 +545,7 @@ CUB_TEST_CASE("DeviceRunLengthEncode::NonTrivialRuns works with user provided me
   auto temp          = c2h::device_vector<cuda::std::uint8_t>(expected_bytes, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(temp.data());
 
-  auto test_non_trivial_runs = [&](const auto& env) {
+  const auto test_non_trivial_runs = [&](const auto& env) {
     size_t num_bytes = 0;
     REQUIRE(
       cudaSuccess
@@ -597,7 +600,7 @@ CUB_TEST_CASE("DeviceRunLengthEncode two-phase overloads accept legacy null stre
   auto d_num_runs_out = c2h::device_vector<int>(1, thrust::no_init);
   const int num_items = static_cast<int>(d_in.size());
 
-  auto encode_on = [&](const auto& stream) {
+  const auto encode_on = [&](const auto& stream) {
     size_t temp_storage_bytes = 0;
     REQUIRE(
       cudaSuccess

@@ -43,7 +43,7 @@ enum class WarpReduceBatchedMode
 {
   SingleOut,
   ToStriped,
-  ToBlocked
+  ToBlocked,
 };
 
 #if TEST_TYPES == 1

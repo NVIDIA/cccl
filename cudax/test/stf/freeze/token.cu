@@ -23,14 +23,14 @@ int main()
 {
   context ctx;
 
-  auto ltoken = ctx.token();
+  const auto ltoken = ctx.token();
 
   auto ftoken = ctx.freeze(ltoken);
 
   cudaStream_t stream = ctx.pick_stream();
   // This makes any future operations in this CUDA stream depend on the
   // availability of the token
-  [[maybe_unused]] auto dtoken = ftoken.get(data_place::current_device(), stream);
+  [[maybe_unused]] const auto dtoken = ftoken.get(data_place::current_device(), stream);
   ftoken.unfreeze(stream);
 
   ctx.finalize();

@@ -33,7 +33,7 @@ _CCCL_HOST_API void basic(nvbench::state& state, nvbench::type_list<KeyT, ValueT
 
   caching_allocator_t alloc;
   // not a warm-up run, we need to run once to determine the size of the output
-  auto result_ends = op(
+  const auto result_ends = op(
     policy(alloc),
     in_keys.cbegin(),
     in_keys.cbegin() + elements_in_A,

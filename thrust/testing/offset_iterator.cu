@@ -118,7 +118,7 @@ DECLARE_VECTOR_UNITTEST(test_offset_iterator_copy_constructor_and_assignment);
 template <typename Vector>
 void test_offset_iterator_increment()
 {
-  auto test = [](auto iter) {
+  const auto test = [](auto iter) {
     REQUIRE(*iter == 0);
     iter++;
     REQUIRE(*iter == 1);
@@ -168,7 +168,7 @@ DECLARE_VECTOR_UNITTEST(test_offset_iterator_mutation);
 template <typename Vector>
 void test_offset_iterator_comparison_and_distance()
 {
-  auto test = [](auto iter1, auto iter2) {
+  const auto test = [](auto iter1, auto iter2) {
     REQUIRE(iter1 == iter2);
     REQUIRE(iter1 - iter2 == 0);
     REQUIRE(::cuda::std::distance(iter1, iter2) == 0);
@@ -220,7 +220,7 @@ void test_offset_iterator_indirect_value_fancy_iterator()
 
   Vector v{0, 1, 2, 3, 4, 5, 6, 7, 8};
   thrust::device_vector<typename Vector::difference_type> offsets{2};
-  auto it = thrust::make_transform_iterator(offsets.begin(), _1 * 3);
+  const auto it = thrust::make_transform_iterator(offsets.begin(), _1 * 3);
   const thrust::offset_iterator iter(v.begin(), it);
   REQUIRE(*iter == 6);
 }

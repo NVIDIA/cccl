@@ -33,7 +33,7 @@ enum thread_scope // NOLINT(cppcoreguidelines-use-enum-class)
   thread_scope_device  = 1,
   thread_scope_cluster = 3,
   thread_scope_block   = 2,
-  thread_scope_thread  = 10
+  thread_scope_thread  = 10,
 };
 
 struct __thread_scope_tag

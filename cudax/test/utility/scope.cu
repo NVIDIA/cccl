@@ -66,7 +66,7 @@ TEST_CASE("scope_exit move releases the source", "[utility][scope]")
     cudax::scope_exit first{[&]() noexcept {
       ++count;
     }};
-    auto second = std::move(first);
+    const auto second = std::move(first);
     CHECK(count == 0);
   }
   CHECK(count == 1);
@@ -127,7 +127,7 @@ TEST_CASE("scope_fail move releases the source", "[utility][scope]")
     cudax::scope_fail first{[&]() noexcept {
       ++count;
     }};
-    auto second = std::move(first);
+    const auto second = std::move(first);
     throw 42;
   }
   catch (...)
@@ -184,7 +184,7 @@ TEST_CASE("scope_success move releases the source", "[utility][scope]")
     cudax::scope_success first{[&] {
       ++count;
     }};
-    auto second = std::move(first);
+    const auto second = std::move(first);
     CHECK(count == 0);
   }
   CHECK(count == 1);

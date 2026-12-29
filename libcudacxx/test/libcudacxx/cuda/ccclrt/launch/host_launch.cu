@@ -21,7 +21,7 @@
 
 void block_stream(cuda::stream_ref stream, cuda::atomic<int>& atomic)
 {
-  auto block_lambda = [&]() {
+  const auto block_lambda = [&] {
     while (atomic != 1)
     {
     }
@@ -54,7 +54,7 @@ Ret ordinary_function(Args...)
 
 void launch_local_lambda(cuda::stream_ref stream, int& set, int set_to)
 {
-  auto lambda = [&set, set_to]() {
+  const auto lambda = [&set, set_to] {
     set = set_to;
   };
   cuda::host_launch(stream, lambda);
@@ -177,7 +177,7 @@ C2H_CCCLRT_TEST("Host launch", "")
   cuda::atomic<int> atomic = 0;
   int i                    = 0;
 
-  auto set_lambda = [&](int set) {
+  const auto set_lambda = [&](int set) {
     i = set;
   };
 
@@ -194,7 +194,7 @@ C2H_CCCLRT_TEST("Host launch", "")
   SECTION("Can launch multiple functions")
   {
     block_stream(stream, atomic);
-    auto check_lambda = [&]() {
+    const auto check_lambda = [&] {
       REQUIRE(i == 4);
     };
 
@@ -221,7 +221,7 @@ C2H_CCCLRT_TEST("Host launch", "")
 
   SECTION("Confirm no const added to the callable")
   {
-    lambda_wrapper wrapped_lambda([&]() { // NOLINT(misc-const-correctness)
+    lambda_wrapper wrapped_lambda([&] { // NOLINT(misc-const-correctness)
       i = 21;
     });
 
@@ -242,7 +242,7 @@ C2H_CCCLRT_TEST("Host launch", "")
   {
     // Grab the pointer to confirm callable was not moved
     void* wrapper_ptr = nullptr;
-    lambda_wrapper another_lambda_setter([&]() {
+    lambda_wrapper another_lambda_setter([&] {
       i = 84;
       return wrapper_ptr;
     });
@@ -318,7 +318,7 @@ C2H_CCCLRT_TEST("Host launch uses the stream device when current device differs"
 
   {
     const cuda::__ensure_current_context guard(current_device);
-    cuda::host_launch(stream, [&value]() {
+    cuda::host_launch(stream, [&value] {
       value = 42;
     });
   }

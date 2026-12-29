@@ -96,7 +96,7 @@ int main()
   };
 
   // We want to repeat this a fixed number of times
-  sub_ctx.cuda_kernel()->*[handle]() {
+  sub_ctx.cuda_kernel()->*[handle] {
     return cuda_kernel_desc{setHandle, 1, 1, 0, handle};
   };
 
@@ -108,7 +108,7 @@ int main()
   cudaGraphExec_t graph_exec = NULL;
   cuda_safe_call(cudaGraphInstantiate(&graph_exec, graph, NULL, NULL, 0));
 
-  auto support_dstream = ctx.pick_dstream();
+  const auto support_dstream = ctx.pick_dstream();
   /* auto before_launch = */ reserved::join_with_stream(ctx, support_dstream, fX_get_events, "graph_launch", false);
 
   cuda_safe_call(cudaGraphLaunch(graph_exec, support_dstream.stream));

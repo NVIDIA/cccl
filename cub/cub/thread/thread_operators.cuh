@@ -257,7 +257,7 @@ struct ScanBySegmentOp
     //   The second partial reduction does not span a reset, so accumulate both
     //   into the running aggregate
     // }
-    retval.value = (second.key) ? second.value : op(first.value, second.value);
+    retval.value = second.key ? second.value : op(first.value, second.value);
 #endif
     return retval;
   }
@@ -373,7 +373,7 @@ struct ReduceBySegmentOp
     //   The second partial reduction does not span a reset, so accumulate both
     //   into the running aggregate
     // }
-    retval.value = (second.key) ? second.value : op(first.value, second.value);
+    retval.value = second.key ? second.value : op(first.value, second.value);
 #endif
     return retval;
   }

@@ -36,22 +36,23 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxKeys temp-storage API example", "[batched_t
   auto keys_out = thrust::device_vector<int>(num_segments * k, thrust::no_init);
 
   // Per-segment iterators: d_keys_in[s] yields an iterator to the start of segment s.
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
   // Argument annotations: a small, compile-time segment size and k, plus the runtime segment count and item-count
   // bound.
   constexpr auto segment_sizes = cuda::args::constant<segment_size>{};
   constexpr auto k_arg         = cuda::args::constant<k>{};
-  auto num_segs                = cuda::args::immediate{cuda::std::int64_t{num_segments}};
+  const auto num_segs          = cuda::args::immediate{cuda::std::int64_t{num_segments}};
 
   // Top-k output is unordered and may be non-deterministic; this must be acknowledged via the environment.
-  auto env = cuda::std::execution::env{cuda::execution::require(
-    cuda::execution::determinism::not_guaranteed,
-    cuda::execution::tie_break::unspecified,
-    cuda::execution::output_ordering::unsorted)};
+  const auto env = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed,
+                             cuda::execution::tie_break::unspecified,
+                             cuda::execution::output_ordering::unsorted),
+  };
 
   // Query temporary storage requirements
   size_t temp_storage_bytes = 0;
@@ -71,7 +72,7 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxKeys temp-storage API example", "[batched_t
     env);
   // Each segment's k largest keys are written to keys_out in unspecified order. The result set is fixed,
   // shown here sorted per segment:
-  auto expected_result_set = thrust::device_vector<int>{8, 7, 6, /* segment 0 */ 9, 8, 7 /* segment 1 */};
+  const auto expected_result_set = thrust::device_vector<int>{8, 7, 6, /* segment 0 */ 9, 8, 7 /* segment 1 */};
   // example-end batched-topk-max-keys
 
   REQUIRE(error == cudaSuccess);
@@ -91,18 +92,19 @@ CUB_TEST("cub::DeviceBatchedTopK::MinKeys temp-storage API example", "[batched_t
   auto keys_in  = thrust::device_vector<int>{5, -3, 1, 7, 8, 2, 4, 6, /**/ 0, 9, 3, 2, 1, 8, 7, 4};
   auto keys_out = thrust::device_vector<int>(num_segments * k, thrust::no_init);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
   constexpr auto segment_sizes = cuda::args::constant<segment_size>{};
   constexpr auto k_arg         = cuda::args::constant<k>{};
-  auto num_segs                = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env                     = cuda::std::execution::env{cuda::execution::require(
-    cuda::execution::determinism::not_guaranteed,
-    cuda::execution::tie_break::unspecified,
-    cuda::execution::output_ordering::unsorted)};
+  const auto num_segs          = cuda::args::immediate{cuda::std::int64_t{num_segments}};
+  const auto env               = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed,
+                             cuda::execution::tie_break::unspecified,
+                             cuda::execution::output_ordering::unsorted),
+  };
 
   size_t temp_storage_bytes = 0;
   auto error                = cub::DeviceBatchedTopK::MinKeys(
@@ -119,7 +121,7 @@ CUB_TEST("cub::DeviceBatchedTopK::MinKeys temp-storage API example", "[batched_t
     env);
   // Each segment's k smallest keys are written to keys_out in unspecified order. The result set is fixed,
   // shown here sorted per segment:
-  auto expected_result_set = thrust::device_vector<int>{-3, 1, 2, /* segment 0 */ 0, 1, 2 /* segment 1 */};
+  const auto expected_result_set = thrust::device_vector<int>{-3, 1, 2, /* segment 0 */ 0, 1, 2 /* segment 1 */};
   // example-end batched-topk-min-keys
 
   REQUIRE(error == cudaSuccess);
@@ -140,22 +142,23 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxPairs temp-storage API example", "[batched_
   auto keys_out   = thrust::device_vector<int>(num_segments * k, thrust::no_init);
   auto values_out = thrust::device_vector<int>(num_segments * k, thrust::no_init);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
   // Input values are the per-segment item indices [0, segment_size).
-  auto d_values_in = cuda::make_constant_iterator(cuda::make_counting_iterator(0));
-  auto d_values_out =
+  const auto d_values_in = cuda::make_constant_iterator(cuda::make_counting_iterator(0));
+  const auto d_values_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(values_out.data())), k);
 
   constexpr auto segment_sizes = cuda::args::constant<segment_size>{};
   constexpr auto k_arg         = cuda::args::constant<k>{};
-  auto num_segs                = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env                     = cuda::std::execution::env{cuda::execution::require(
-    cuda::execution::determinism::not_guaranteed,
-    cuda::execution::tie_break::unspecified,
-    cuda::execution::output_ordering::unsorted)};
+  const auto num_segs          = cuda::args::immediate{cuda::std::int64_t{num_segments}};
+  const auto env               = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed,
+                             cuda::execution::tie_break::unspecified,
+                             cuda::execution::output_ordering::unsorted),
+  };
 
   size_t temp_storage_bytes = 0;
   auto error                = cub::DeviceBatchedTopK::MaxPairs(
@@ -174,7 +177,7 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxPairs temp-storage API example", "[batched_
     env);
   // keys_out holds each segment's k largest keys. The key set is fixed (shown here sorted per segment). For
   // keys that tie, which equal element's value is returned is unspecified.
-  auto expected_result_set = thrust::device_vector<int>{8, 7, 6, /* segment 0 */ 9, 8, 7 /* segment 1 */};
+  const auto expected_result_set = thrust::device_vector<int>{8, 7, 6, /* segment 0 */ 9, 8, 7 /* segment 1 */};
   // example-end batched-topk-max-pairs
 
   REQUIRE(error == cudaSuccess);
@@ -213,21 +216,22 @@ CUB_TEST("cub::DeviceBatchedTopK::MinPairs temp-storage API example", "[batched_
   auto keys_out   = thrust::device_vector<int>(num_segments * k, thrust::no_init);
   auto values_out = thrust::device_vector<int>(num_segments * k, thrust::no_init);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
-  auto d_values_in = cuda::make_constant_iterator(cuda::make_counting_iterator(0));
-  auto d_values_out =
+  const auto d_values_in = cuda::make_constant_iterator(cuda::make_counting_iterator(0));
+  const auto d_values_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(values_out.data())), k);
 
   constexpr auto segment_sizes = cuda::args::constant<segment_size>{};
   constexpr auto k_arg         = cuda::args::constant<k>{};
-  auto num_segs                = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env                     = cuda::std::execution::env{cuda::execution::require(
-    cuda::execution::determinism::not_guaranteed,
-    cuda::execution::tie_break::unspecified,
-    cuda::execution::output_ordering::unsorted)};
+  const auto num_segs          = cuda::args::immediate{cuda::std::int64_t{num_segments}};
+  const auto env               = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed,
+                             cuda::execution::tie_break::unspecified,
+                             cuda::execution::output_ordering::unsorted),
+  };
 
   size_t temp_storage_bytes = 0;
   auto error                = cub::DeviceBatchedTopK::MinPairs(
@@ -246,7 +250,7 @@ CUB_TEST("cub::DeviceBatchedTopK::MinPairs temp-storage API example", "[batched_
     env);
   // keys_out holds each segment's k smallest keys. The key set is fixed (shown here sorted per segment). For
   // keys that tie, which equal element's value is returned is unspecified.
-  auto expected_result_set = thrust::device_vector<int>{-3, 1, 2, /* segment 0 */ 0, 1, 2 /* segment 1 */};
+  const auto expected_result_set = thrust::device_vector<int>{-3, 1, 2, /* segment 0 */ 0, 1, 2 /* segment 1 */};
   // example-end batched-topk-min-pairs
 
   REQUIRE(error == cudaSuccess);
@@ -287,18 +291,19 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxKeys handles a misaligned temporary storage
   auto keys_in  = thrust::device_vector<int>{5, -3, 1, 7, 8, 2, 4, 6, /**/ 0, 9, 3, 2, 1, 8, 7, 4};
   auto keys_out = thrust::device_vector<int>(num_segments * k, thrust::no_init);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
   constexpr auto segment_sizes = cuda::args::constant<segment_size>{};
   constexpr auto k_arg         = cuda::args::constant<k>{};
-  auto num_segs                = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env                     = cuda::std::execution::env{cuda::execution::require(
-    cuda::execution::determinism::not_guaranteed,
-    cuda::execution::tie_break::unspecified,
-    cuda::execution::output_ordering::unsorted)};
+  const auto num_segs          = cuda::args::immediate{cuda::std::int64_t{num_segments}};
+  const auto env               = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed,
+                             cuda::execution::tie_break::unspecified,
+                             cuda::execution::output_ordering::unsorted),
+  };
 
   size_t temp_storage_bytes = 0;
   auto error                = cub::DeviceBatchedTopK::MaxKeys(

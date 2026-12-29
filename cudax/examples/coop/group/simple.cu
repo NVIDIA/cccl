@@ -63,7 +63,7 @@ __device__ T sum_reduction(const Group& g, T* scratch, T val)
   }
 
   // Root thread in group returns result, and others return T(-1).
-  return (cuda::gpu_thread.is_root_rank(g)) ? val : static_cast<T>(-1);
+  return cuda::gpu_thread.is_root_rank(g) ? val : static_cast<T>(-1);
 }
 
 // Kernel functor that demonstrates how the CCCL Cooperative Groups can be used.
@@ -111,7 +111,8 @@ struct GroupsKernel
       cuda::gpu_thread,
       cudax::coop::this_warp{config},
       cudax::coop::group_by{cuda::std::cw<16>},
-      cudax::coop::lane_synchronizer{}};
+      cudax::coop::lane_synchronizer{},
+    };
 
     // This offset allows each group to have its own unique area in the scratch
     // array

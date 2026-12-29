@@ -142,7 +142,7 @@ MULTI_GPU_TEST("transform single-comm, one element per rank", value_types, trans
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   std::vector<std::vector<T>> inputs_by_rank;
 
@@ -162,7 +162,7 @@ MULTI_GPU_TEST("transform single-comm, multiple elements per rank", value_types,
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   constexpr auto values_per_rank = 10;
   std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
@@ -182,7 +182,7 @@ MULTI_GPU_TEST("transform single-comm, uneven rank sizes", value_types, transfor
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
   for (int r = 0; r < comms.front().size(); ++r)
@@ -200,7 +200,7 @@ MULTI_GPU_TEST("transform single-comm, some ranks empty", value_types, transform
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   constexpr auto values_per_rank = 10;
   std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
@@ -220,7 +220,7 @@ MULTI_GPU_TEST("transform single-comm, all ranks empty", value_types, transform_
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   const std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
 

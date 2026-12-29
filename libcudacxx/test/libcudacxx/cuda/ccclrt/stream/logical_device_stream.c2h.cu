@@ -138,7 +138,7 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
 
   SECTION("The stream is valid and runs work")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::stream str{static_cast<const cuda::__logical_device_ref&>(ldev)};
 
     REQUIRE(str.get() != nullptr);
@@ -151,7 +151,7 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
 
   SECTION("An owning logical_device selects the same overload")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::stream str{ldev};
 
     ::test::pinned<int> value(0);
@@ -162,7 +162,7 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
 
   SECTION("The stream reports the device that owns the green context")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::stream str{ldev};
     REQUIRE(str.device() == device);
     REQUIRE(str.device() == ldev.underlying_device());
@@ -172,7 +172,7 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
   {
     // A green context stream rejects cuStreamGetCtx(), so a query that reaches for the legacy
     // context of the stream throws instead of reporting the green context.
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::stream str{ldev};
 
     REQUIRE(str.__logical_device().kind() == cuda::__logical_device_ref::kinds::green_context);
@@ -182,7 +182,7 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
 
   SECTION("The reported logical device carries the context of the green context")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::stream str{ldev};
 
     REQUIRE(str.__logical_device().context() == cuda::__driver::__ctxFromGreenCtx(ldev.green_context()));
@@ -191,7 +191,7 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
 
   SECTION("The reported logical device compares equal to the one the stream was built from")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::stream str{ldev};
 
     REQUIRE(str.__logical_device() == static_cast<const cuda::__logical_device_ref&>(ldev));
@@ -199,8 +199,8 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
 
   SECTION("Streams from different green contexts report different logical devices")
   {
-    auto ldev0 = ::make_logical_device(device);
-    auto ldev1 = ::make_logical_device(device);
+    const auto ldev0 = ::make_logical_device(device);
+    const auto ldev1 = ::make_logical_device(device);
 
     const cuda::stream str0{ldev0};
     const cuda::stream str1{ldev1};
@@ -210,7 +210,7 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
 
   SECTION("A stream_ref reports the same logical device as the owning stream")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::stream str{ldev};
     const cuda::stream_ref ref{str.get()};
 
@@ -219,7 +219,7 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
 
   SECTION("The stream belongs to the context of the green context")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::stream str{ldev};
 
     const auto green_ctx  = cuda::__driver::__ctxFromGreenCtx(ldev.green_context());
@@ -253,14 +253,14 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
 
   SECTION("The default priority is used when none is given")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::stream str{ldev};
     REQUIRE(str.priority() == cuda::stream::default_priority);
   }
 
   SECTION("An explicit priority reaches the stream")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
 
     // The driver clamps a priority to the supported range, so the requested value is only checked
     // on a device that supports more than one priority.
@@ -285,8 +285,8 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
 
   SECTION("Streams from different green contexts are distinct")
   {
-    auto ldev0 = ::make_logical_device(device);
-    auto ldev1 = ::make_logical_device(device);
+    const auto ldev0 = ::make_logical_device(device);
+    const auto ldev1 = ::make_logical_device(device);
 
     const cuda::stream str0{ldev0};
     const cuda::stream str1{ldev1};
@@ -299,7 +299,7 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
   {
     // The stream keeps working after the handle moves, which proves the constructor produced an
     // owned handle and not a borrowed one.
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     cuda::stream source{ldev};
     const auto handle = source.get();
 
@@ -317,7 +317,7 @@ C2H_CCCLRT_TEST("Stream from a logical device", "[stream][logical_device]")
     if (cuda::devices.size() > 1)
     {
       const auto second = cuda::devices[1];
-      auto ldev         = ::make_logical_device(second);
+      const auto ldev   = ::make_logical_device(second);
       const cuda::stream str{ldev};
 
       REQUIRE(str.device() == second);
@@ -338,7 +338,7 @@ C2H_CCCLRT_TEST("Stream from a logical device supports dependencies", "[stream][
     return;
   }
 
-  auto ldev = ::make_logical_device(cuda::devices[0]);
+  const auto ldev = ::make_logical_device(cuda::devices[0]);
   const cuda::stream waiter{ldev};
   const cuda::stream waitee{ldev};
 

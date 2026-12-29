@@ -84,7 +84,8 @@ struct policy_selector
         (key_size == 2 || key_size == 4) ? 256 : 512,
         ::cuda::std::clamp(::cuda::ceil_div(nominal_items_per_thread * 4, key_size), 1, nominal_items_per_thread),
         LOAD_DEFAULT,
-        BLOCK_SCAN_WARP_SCANS};
+        BLOCK_SCAN_WARP_SCANS,
+      };
     }
     if (cc >= ::cuda::compute_capability{6, 0})
     {
@@ -93,7 +94,8 @@ struct policy_selector
         512,
         ::cuda::std::clamp(::cuda::ceil_div(nominal_items_per_thread * 4, key_size), 1, nominal_items_per_thread),
         LOAD_DEFAULT,
-        BLOCK_SCAN_WARP_SCANS};
+        BLOCK_SCAN_WARP_SCANS,
+      };
     }
 
     // default is SM52
@@ -102,7 +104,8 @@ struct policy_selector
       256,
       ::cuda::std::clamp(::cuda::ceil_div(nominal_items_per_thread * 4, key_size), 1, nominal_items_per_thread),
       LOAD_DEFAULT,
-      BLOCK_SCAN_WARP_SCANS};
+      BLOCK_SCAN_WARP_SCANS,
+    };
   }
 };
 

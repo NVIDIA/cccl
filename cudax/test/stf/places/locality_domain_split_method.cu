@@ -63,7 +63,10 @@ int main()
   EXPECT(ndomains >= 1);
 
   const locality_domain_sm_split methods[] = {
-    locality_domain_sm_split::backfill, locality_domain_sm_split::aligned, locality_domain_sm_split::fine};
+    locality_domain_sm_split::backfill,
+    locality_domain_sm_split::aligned,
+    locality_domain_sm_split::fine,
+  };
 
   // ==== Construction, affine data place and identity, for every method ====
 
@@ -207,8 +210,8 @@ int main()
     Y[ind] = (2.0 * ind) - 3.0;
   }
 
-  auto handle_X = ctx.logical_data(make_slice(&X[0], n));
-  auto handle_Y = ctx.logical_data(make_slice(&Y[0], n));
+  const auto handle_X = ctx.logical_data(make_slice(&X[0], n));
+  auto handle_Y       = ctx.logical_data(make_slice(&Y[0], n));
 
   int niter = 0;
   for (auto m : methods)

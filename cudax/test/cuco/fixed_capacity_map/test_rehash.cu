@@ -203,7 +203,8 @@ C2H_TEST("fixed_capacity_map rehash", "[container]", key_types, mapped_types, cg
     requested,
     cudax::cuco::empty_key{empty_key_sentinel},
     cudax::cuco::empty_value{empty_value},
-    cudax::cuco::erased_key{erased_key_sentinel}};
+    cudax::cuco::erased_key{erased_key_sentinel},
+  };
 
   REQUIRE(map.insert(stream, pairs, pairs + num_keys) == num_keys);
   mark_erased_slots(map, stream);
@@ -247,7 +248,8 @@ C2H_TEST("fixed_capacity_map rehash", "[container]", key_types, mapped_types, cg
     mr,
     cudax::cuco::empty_key{empty_key_sentinel},
     cudax::cuco::empty_value{empty_value},
-    cudax::cuco::erased_key{erased_key_sentinel}};
+    cudax::cuco::erased_key{erased_key_sentinel},
+  };
 
   REQUIRE(static_map.insert(stream, pairs, pairs + num_keys) == num_keys);
   mark_erased_slots(static_map, stream);

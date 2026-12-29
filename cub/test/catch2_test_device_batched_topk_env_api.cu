@@ -35,20 +35,21 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxKeys env-alloc example", "[batched_topk][de
   auto keys_in  = thrust::device_vector<int>{5, -3, 1, 7, 8, 2, 4, 6, /**/ 0, 9, 3, 2, 1, 8, 7, 4};
   auto keys_out = thrust::device_vector<int>(num_segments * k, thrust::no_init);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
   const cuda::stream stream{cuda::devices[0]};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
-    cuda::stream_ref{stream}};
+    cuda::stream_ref{stream},
+  };
 
   // The env-based overload allocates and frees the temporary storage internally.
-  auto error = cub::DeviceBatchedTopK::MaxKeys(
+  const auto error = cub::DeviceBatchedTopK::MaxKeys(
     d_keys_in,
     d_keys_out,
     cuda::args::constant<segment_size>{},
@@ -57,7 +58,7 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxKeys env-alloc example", "[batched_topk][de
     env);
   // Each segment's k largest keys are written to keys_out in unspecified order. The result set is fixed,
   // shown here sorted per segment:
-  auto expected_result_set = thrust::device_vector<int>{8, 7, 6, /* segment 0 */ 9, 8, 7 /* segment 1 */};
+  const auto expected_result_set = thrust::device_vector<int>{8, 7, 6, /* segment 0 */ 9, 8, 7 /* segment 1 */};
   // example-end batched-topk-max-keys-env
 
   stream.sync();
@@ -78,19 +79,20 @@ CUB_TEST("cub::DeviceBatchedTopK::MinKeys env-alloc example", "[batched_topk][de
   auto keys_in  = thrust::device_vector<int>{5, -3, 1, 7, 8, 2, 4, 6, /**/ 0, 9, 3, 2, 1, 8, 7, 4};
   auto keys_out = thrust::device_vector<int>(num_segments * k, thrust::no_init);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
   const cuda::stream stream{cuda::devices[0]};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
-    cuda::stream_ref{stream}};
+    cuda::stream_ref{stream},
+  };
 
-  auto error = cub::DeviceBatchedTopK::MinKeys(
+  const auto error = cub::DeviceBatchedTopK::MinKeys(
     d_keys_in,
     d_keys_out,
     cuda::args::constant<segment_size>{},
@@ -99,7 +101,7 @@ CUB_TEST("cub::DeviceBatchedTopK::MinKeys env-alloc example", "[batched_topk][de
     env);
   // Each segment's k smallest keys are written to keys_out in unspecified order. The result set is fixed,
   // shown here sorted per segment:
-  auto expected_result_set = thrust::device_vector<int>{-3, 1, 2, /* segment 0 */ 0, 1, 2 /* segment 1 */};
+  const auto expected_result_set = thrust::device_vector<int>{-3, 1, 2, /* segment 0 */ 0, 1, 2 /* segment 1 */};
   // example-end batched-topk-min-keys-env
 
   stream.sync();
@@ -121,22 +123,23 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxPairs env-alloc example", "[batched_topk][d
   auto keys_out   = thrust::device_vector<int>(num_segments * k, thrust::no_init);
   auto values_out = thrust::device_vector<int>(num_segments * k, thrust::no_init);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
-  auto d_values_in = cuda::make_constant_iterator(cuda::make_counting_iterator(0));
-  auto d_values_out =
+  const auto d_values_in = cuda::make_constant_iterator(cuda::make_counting_iterator(0));
+  const auto d_values_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(values_out.data())), k);
 
   const cuda::stream stream{cuda::devices[0]};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
-    cuda::stream_ref{stream}};
+    cuda::stream_ref{stream},
+  };
 
-  auto error = cub::DeviceBatchedTopK::MaxPairs(
+  const auto error = cub::DeviceBatchedTopK::MaxPairs(
     d_keys_in,
     d_keys_out,
     d_values_in,
@@ -147,7 +150,7 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxPairs env-alloc example", "[batched_topk][d
     env);
   // keys_out holds each segment's k largest keys. The key set is fixed (shown here sorted per segment). For
   // keys that tie, which equal element's value is returned is unspecified.
-  auto expected_result_set = thrust::device_vector<int>{8, 7, 6, /* segment 0 */ 9, 8, 7 /* segment 1 */};
+  const auto expected_result_set = thrust::device_vector<int>{8, 7, 6, /* segment 0 */ 9, 8, 7 /* segment 1 */};
   // example-end batched-topk-max-pairs-env
 
   stream.sync();
@@ -187,22 +190,23 @@ CUB_TEST("cub::DeviceBatchedTopK::MinPairs env-alloc example", "[batched_topk][d
   auto keys_out   = thrust::device_vector<int>(num_segments * k, thrust::no_init);
   auto values_out = thrust::device_vector<int>(num_segments * k, thrust::no_init);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
-  auto d_values_in = cuda::make_constant_iterator(cuda::make_counting_iterator(0));
-  auto d_values_out =
+  const auto d_values_in = cuda::make_constant_iterator(cuda::make_counting_iterator(0));
+  const auto d_values_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(values_out.data())), k);
 
   const cuda::stream stream{cuda::devices[0]};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
-    cuda::stream_ref{stream}};
+    cuda::stream_ref{stream},
+  };
 
-  auto error = cub::DeviceBatchedTopK::MinPairs(
+  const auto error = cub::DeviceBatchedTopK::MinPairs(
     d_keys_in,
     d_keys_out,
     d_values_in,
@@ -213,7 +217,7 @@ CUB_TEST("cub::DeviceBatchedTopK::MinPairs env-alloc example", "[batched_topk][d
     env);
   // keys_out holds each segment's k smallest keys. The key set is fixed (shown here sorted per segment). For
   // keys that tie, which equal element's value is returned is unspecified.
-  auto expected_result_set = thrust::device_vector<int>{-3, 1, 2, /* segment 0 */ 0, 1, 2 /* segment 1 */};
+  const auto expected_result_set = thrust::device_vector<int>{-3, 1, 2, /* segment 0 */ 0, 1, 2 /* segment 1 */};
   // example-end batched-topk-min-pairs-env
 
   stream.sync();

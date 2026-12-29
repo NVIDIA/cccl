@@ -116,12 +116,15 @@ struct DevicePartition
       const auto policy = PolicySelector{}(cc);
       return SelectPolicy{
         SelectAlgorithm::lookback,
-        {policy.lookback.threads_per_block,
-         policy.lookback.items_per_thread,
-         policy.lookback.load_algorithm,
-         policy.lookback.load_modifier,
-         policy.lookback.scan_algorithm,
-         policy.lookback.lookback_delay}};
+        {
+          policy.lookback.threads_per_block,
+          policy.lookback.items_per_thread,
+          policy.lookback.load_algorithm,
+          policy.lookback.load_modifier,
+          policy.lookback.scan_algorithm,
+          policy.lookback.lookback_delay,
+        },
+      };
     }
   };
 
@@ -136,12 +139,15 @@ struct DevicePartition
       const SelectPolicy policy = DefaultPolicySelector{}(cc);
       return PartitionPolicy{
         PartitionAlgorithm::lookback,
-        {policy.lookback.threads_per_block,
-         policy.lookback.items_per_thread,
-         policy.lookback.load_algorithm,
-         policy.lookback.load_modifier,
-         policy.lookback.scan_algorithm,
-         policy.lookback.lookback_delay}};
+        {
+          policy.lookback.threads_per_block,
+          policy.lookback.items_per_thread,
+          policy.lookback.load_algorithm,
+          policy.lookback.load_modifier,
+          policy.lookback.scan_algorithm,
+          policy.lookback.lookback_delay,
+        },
+      };
     }
   };
 #endif // _CCCL_DOXYGEN_INVOKED

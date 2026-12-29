@@ -130,7 +130,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming(
   const auto tile_size =
     static_cast<global_offset_t>(threads_per_block) * static_cast<global_offset_t>(items_per_thread);
 
-  auto capped_num_items_per_invocation = num_items;
+  auto capped_num_items_per_invocation = num_items; // NOLINT(misc-const-correctness)
   if constexpr (use_streaming_invocation)
   {
     capped_num_items_per_invocation =
@@ -231,7 +231,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming(
         &tmp_prefix[buffer_selector],
         &tmp_prefix[buffer_selector ^ 0x01],
         &tmp_num_uniques[buffer_selector],
-        &tmp_num_uniques[buffer_selector ^ 0x01]};
+        &tmp_num_uniques[buffer_selector ^ 0x01],
+      };
       if (const auto error = CubDebug(
             detail::TripleChevronFactory{}(num_current_tiles, threads_per_block, 0, stream)
               .doit(reduce_by_key_kernel,

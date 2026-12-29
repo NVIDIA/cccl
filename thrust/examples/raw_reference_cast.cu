@@ -33,7 +33,7 @@
 // meta-data so it should only be used when the code is guaranteed to be
 // executed within an appropriate context.
 
-__host__ __device__ void assign_reference_to_reference(int& x, int& y)
+__host__ __device__ void assign_reference_to_reference(int& x, int& y) // NOLINT(misc-const-correctness)
 {
   y = x;
 }

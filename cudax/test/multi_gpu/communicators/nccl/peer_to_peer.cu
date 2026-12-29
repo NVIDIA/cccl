@@ -51,7 +51,7 @@ MULTI_GPU_TEST("nccl_communicator_ref send/recv ring", )
   {
     auto pool = cuda::device_default_memory_pool(cuda::devices[i]);
 
-    auto& s = send.emplace_back(cuda::make_buffer(streams[i], pool, 3, i));
+    const auto& s = send.emplace_back(cuda::make_buffer(streams[i], pool, 3, i));
     recv.emplace_back(cuda::make_buffer<cuda::std::int32_t>(streams[i], pool, s.size(), -1));
   }
 
@@ -68,7 +68,7 @@ MULTI_GPU_TEST("nccl_communicator_ref send/recv ring", )
     }
   }
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
@@ -78,7 +78,7 @@ MULTI_GPU_TEST("nccl_communicator_ref send/recv ring", )
   {
     const cuda::std::int32_t prev = (r + n - 1) % n;
 
-    auto pool = cuda::mr::legacy_pinned_memory_resource{};
+    const auto pool = cuda::mr::legacy_pinned_memory_resource{};
     const cuda::host_buffer<cuda::std::int32_t> expected =
       cuda::make_buffer(recv[r].stream(), pool, recv[r].size(), prev);
     const cuda::host_buffer<cuda::std::int32_t> actual = cuda::make_buffer(recv[r].stream(), pool, recv[r]);
@@ -114,7 +114,7 @@ MULTI_GPU_TEST("nccl_communicator_ref send/recv transports trivially copyable pa
       h[k] = payload{static_cast<cuda::std::int32_t>(i), static_cast<cuda::std::int32_t>(k)};
     }
 
-    auto& s = send.emplace_back(streams[i], pool, h);
+    const auto& s = send.emplace_back(streams[i], pool, h);
     recv.emplace_back(cuda::make_buffer<payload>(streams[i], pool, s.size(), cuda::no_init));
   }
 
@@ -131,7 +131,7 @@ MULTI_GPU_TEST("nccl_communicator_ref send/recv transports trivially copyable pa
     }
   }
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
@@ -140,7 +140,7 @@ MULTI_GPU_TEST("nccl_communicator_ref send/recv transports trivially copyable pa
   {
     const int prev = (r + n - 1) % n;
 
-    auto pool                               = cuda::mr::legacy_pinned_memory_resource{};
+    const auto pool                         = cuda::mr::legacy_pinned_memory_resource{};
     const cuda::host_buffer<payload> actual = cuda::make_buffer(recv[r].stream(), pool, recv[r]);
 
     actual.stream().sync();

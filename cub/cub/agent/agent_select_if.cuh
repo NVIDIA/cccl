@@ -238,7 +238,7 @@ struct AgentSelectIf
     USE_SELECT_OP,
     USE_SELECT_FLAGS,
     USE_DISCONTINUITY,
-    USE_STENCIL_WITH_OP
+    USE_STENCIL_WITH_OP,
   };
 
   static constexpr ::cuda::std::int32_t BLOCK_THREADS    = AgentSelectIfPolicyT::BLOCK_THREADS;
@@ -816,7 +816,7 @@ struct AgentSelectIf
       const int local_selection_idx = selection_indices[ITEM] - num_selections_prefix;
       const int local_rejection_idx = item_idx - local_selection_idx;
       const int local_scatter_offset =
-        (selection_flags[ITEM]) ? tile_num_rejections + local_selection_idx : local_rejection_idx;
+        selection_flags[ITEM] ? tile_num_rejections + local_selection_idx : local_rejection_idx;
 
       temp_storage.raw_exchange.Alias()[local_scatter_offset] = items[ITEM];
     }
@@ -841,8 +841,10 @@ struct AgentSelectIf
     OffsetT num_rejected_prefix,
     partition_distinct_output_t<SelectedItT, RejectedItT> partitioned_out_wrapper)
   {
+    // NOLINTBEGIN(misc-const-correctness)
     auto selected_out_it = partitioned_out_wrapper.selected_it + streaming_context.num_previously_selected();
     auto rejected_out_it = partitioned_out_wrapper.rejected_it + streaming_context.num_previously_rejected();
+    // NOLINTEND(misc-const-correctness)
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int ITEM = 0; ITEM < ITEMS_PER_THREAD; ++ITEM)
@@ -944,13 +946,10 @@ struct AgentSelectIf
     OffsetT num_tile_selections;
     BlockScanT(temp_storage.scan_storage.scan).ExclusiveSum(selection_flags, selection_indices, num_tile_selections);
 
-    if (threadIdx.x == 0)
+    // Update tile status if this is not the last tile
+    if (threadIdx.x == 0 && !IsLastTile)
     {
-      // Update tile status if this is not the last tile
-      if (!IsLastTile)
-      {
-        tile_state_wrapper.SetInclusive(0, num_tile_selections);
-      }
+      tile_state_wrapper.SetInclusive(0, num_tile_selections);
     }
 
     // Discount any out-of-bounds selections

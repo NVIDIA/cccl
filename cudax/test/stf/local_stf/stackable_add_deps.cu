@@ -34,8 +34,8 @@ int main()
   int var1 = 42;
   int var2 = 64;
 
-  auto lvar1 = ctx.logical_data(make_slice(&var1, 1));
-  auto lvar2 = ctx.logical_data(make_slice(&var2, 1));
+  auto lvar1       = ctx.logical_data(make_slice(&var1, 1));
+  const auto lvar2 = ctx.logical_data(make_slice(&var2, 1));
 
   ctx.push();
 
@@ -43,8 +43,8 @@ int main()
   t.add_deps(lvar1.rw());
   t.add_deps(lvar2.read());
   t->*[&t](cudaStream_t stream) {
-    auto d1 = t.template get<slice<int>>(0);
-    auto d2 = t.template get<slice<int>>(1);
+    const auto d1 = t.template get<slice<int>>(0);
+    const auto d2 = t.template get<slice<int>>(1);
     add<<<1, 1, 0, stream>>>(d1, d2);
   };
 

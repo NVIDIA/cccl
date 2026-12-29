@@ -17,10 +17,10 @@ using namespace cuda::experimental::places;
 
 int main()
 {
-  auto host_place = data_place::host();
-  auto dev0_place = data_place::device(0);
-  auto exec_host  = exec_place::host();
-  auto exec_dev0  = exec_place::device(0);
+  const auto host_place = data_place::host();
+  const auto dev0_place = data_place::device(0);
+  const auto exec_host  = exec_place::host();
+  const auto exec_dev0  = exec_place::device(0);
 
   (void) host_place;
   (void) dev0_place;

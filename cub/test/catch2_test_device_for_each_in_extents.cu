@@ -129,13 +129,13 @@ CUB_TEST("DeviceFor::ForEachInExtents static", "[ForEachInExtents][static][devic
 {
   using index_type    = c2h::get<0, TestType>;
   using dims          = c2h::get<1, TestType>;
-  auto ext            = build_static_extents(index_type{}, dims{});
+  const auto ext      = build_static_extents(index_type{}, dims{});
   constexpr auto rank = ext.rank();
   using data_t        = cuda::std::array<index_type, rank>;
   using store_op_t    = LinearStore<index_type, rank>;
   c2h::device_vector<data_t> d_output(cub::detail::size(ext), data_t{});
   c2h::host_vector<data_t> h_output(cub::detail::size(ext), data_t{});
-  auto d_output_raw = cuda::std::span<data_t>{thrust::raw_pointer_cast(d_output.data()), cub::detail::size(ext)};
+  const auto d_output_raw = cuda::std::span<data_t>{thrust::raw_pointer_cast(d_output.data()), cub::detail::size(ext)};
   CAPTURE(c2h::type_name<index_type>());
 
   device_for_each_in_extents(ext, store_op_t{d_output_raw});
@@ -150,13 +150,13 @@ CUB_TEST("DeviceFor::ForEachInExtents 3D dynamic", "[ForEachInExtents][dynamic][
   using index_type                    = c2h::get<0, TestType>;
   using data_t                        = cuda::std::array<index_type, rank>;
   using store_op_t                    = LinearStore<index_type, rank>;
-  auto X                              = GENERATE_COPY(take(3, random(2, 10)));
-  auto Y                              = GENERATE_COPY(take(3, random(2, 10)));
-  auto Z                              = GENERATE_COPY(take(3, random(2, 10)));
+  const auto X                        = GENERATE_COPY(take(3, random(2, 10)));
+  const auto Y                        = GENERATE_COPY(take(3, random(2, 10)));
+  const auto Z                        = GENERATE_COPY(take(3, random(2, 10)));
   const cuda::std::dextents<index_type, 3> ext{X, Y, Z};
   c2h::device_vector<data_t> d_output(cub::detail::size(ext), data_t{});
   c2h::host_vector<data_t> h_output(cub::detail::size(ext), data_t{});
-  auto d_output_raw = cuda::std::span<data_t>{thrust::raw_pointer_cast(d_output.data()), cub::detail::size(ext)};
+  const auto d_output_raw = cuda::std::span<data_t>{thrust::raw_pointer_cast(d_output.data()), cub::detail::size(ext)};
   CAPTURE(c2h::type_name<index_type>(), X, Y, Z);
 
   device_for_each_in_extents(ext, store_op_t{d_output_raw});

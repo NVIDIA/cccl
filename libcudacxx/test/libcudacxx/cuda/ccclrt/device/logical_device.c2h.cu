@@ -252,7 +252,7 @@ C2H_CCCLRT_TEST("logical_device_ref locality domain", "[device][logical_device]"
   {
     // `__greenCtxCreate` with a null descriptor covers the full device, so the driver reports no
     // locality domain id for it.
-    auto ldev         = ::make_logical_device(cuda::devices[0]);
+    const auto ldev   = ::make_logical_device(cuda::devices[0]);
     const auto result = ldev.locality_domain();
 
     REQUIRE_FALSE(result.localized);
@@ -384,7 +384,7 @@ C2H_CCCLRT_TEST("logical_device owns a green context", "[device][logical_device]
   SECTION("from_native_handle stores the device and the handle")
   {
     const auto device = cuda::devices[0];
-    auto ldev         = ::make_logical_device(device);
+    const auto ldev   = ::make_logical_device(device);
     REQUIRE(ldev.underlying_device() == device);
     REQUIRE(ldev.kind() == cuda::__logical_device_ref::kinds::green_context);
     REQUIRE(ldev.green_context() != nullptr);
@@ -414,8 +414,8 @@ C2H_CCCLRT_TEST("logical_device owns a green context", "[device][logical_device]
 
   SECTION("Two green contexts on the same device compare unequal")
   {
-    auto ldev0 = ::make_logical_device(cuda::devices[0]);
-    auto ldev1 = ::make_logical_device(cuda::devices[0]);
+    const auto ldev0 = ::make_logical_device(cuda::devices[0]);
+    const auto ldev1 = ::make_logical_device(cuda::devices[0]);
     REQUIRE(ldev0.green_context() != ldev1.green_context());
     REQUIRE(
       static_cast<const cuda::__logical_device_ref&>(ldev0) != static_cast<const cuda::__logical_device_ref&>(ldev1));
@@ -423,10 +423,10 @@ C2H_CCCLRT_TEST("logical_device owns a green context", "[device][logical_device]
 
   SECTION("Move construction transfers the handle and clears the source")
   {
-    auto source       = ::make_logical_device(cuda::devices[0]);
-    const auto gctx   = source.green_context();
-    const auto device = source.underlying_device();
-    auto destination  = cuda::std::move(source);
+    auto source            = ::make_logical_device(cuda::devices[0]);
+    const auto gctx        = source.green_context();
+    const auto device      = source.underlying_device();
+    const auto destination = cuda::std::move(source);
 
     REQUIRE(destination.green_context() == gctx);
     REQUIRE(destination.underlying_device() == device);
@@ -467,7 +467,7 @@ C2H_CCCLRT_TEST("logical_device owns a green context", "[device][logical_device]
     // driver-stack check catches a stray context push, and compute-sanitizer catches a double free.
     auto source = ::make_logical_device(cuda::devices[0]);
     {
-      [[maybe_unused]] auto destination = cuda::std::move(source);
+      [[maybe_unused]] const auto destination = cuda::std::move(source);
     }
     REQUIRE(source.kind() == cuda::__logical_device_ref::kinds::device);
     REQUIRE(source.context() == nullptr);
@@ -475,8 +475,8 @@ C2H_CCCLRT_TEST("logical_device owns a green context", "[device][logical_device]
 
   SECTION("The green context converts to a usable CUcontext")
   {
-    auto ldev      = ::make_logical_device(cuda::devices[0]);
-    const auto ctx = cuda::__driver::__ctxFromGreenCtx(ldev.green_context());
+    const auto ldev = ::make_logical_device(cuda::devices[0]);
+    const auto ctx  = cuda::__driver::__ctxFromGreenCtx(ldev.green_context());
     REQUIRE(ctx != nullptr);
     // `context()` is the same conversion, done by the class.
     REQUIRE(ldev.context() == ctx);
@@ -486,7 +486,7 @@ C2H_CCCLRT_TEST("logical_device owns a green context", "[device][logical_device]
   {
     if (cuda::devices.size() > 1)
     {
-      auto ldev = ::make_logical_device(cuda::devices[1]);
+      const auto ldev = ::make_logical_device(cuda::devices[1]);
       REQUIRE(ldev.underlying_device() == cuda::devices[1]);
       REQUIRE(ldev.green_context() != nullptr);
     }

@@ -362,7 +362,9 @@ normalize_param(const ::cuda::args::__immediate_sequence<Arg, StaticBounds>& __a
 {
   using __bounds_t = __retype_static_bounds_t<::cuda::args::__element_type_of_t<Arg>, StaticBounds>;
   return ::cuda::args::__immediate_sequence<Arg, __bounds_t>{
-    ::cuda::args::__access::__arg(__arg), ::cuda::args::__access::__runtime_bounds(__arg)};
+    ::cuda::args::__access::__arg(__arg),
+    ::cuda::args::__access::__runtime_bounds(__arg),
+  };
 }
 
 template <class Arg, class Bounds>
@@ -377,7 +379,9 @@ normalize_param(const ::cuda::args::deferred<Arg, Bounds>& __arg) noexcept
   {
     using __bounds_t = __retype_static_bounds_t<::cuda::args::__element_type_of_t<Arg>, Bounds>;
     return ::cuda::args::deferred<Arg, __bounds_t>{
-      ::cuda::args::__access::__arg(__arg), ::cuda::args::__access::__runtime_bounds(__arg)};
+      ::cuda::args::__access::__arg(__arg),
+      ::cuda::args::__access::__runtime_bounds(__arg),
+    };
   }
 }
 
@@ -393,7 +397,9 @@ normalize_param(const ::cuda::args::deferred_sequence<Arg, Bounds>& __arg) noexc
   {
     using __bounds_t = __retype_static_bounds_t<::cuda::args::__element_type_of_t<Arg>, Bounds>;
     return ::cuda::args::deferred_sequence<Arg, __bounds_t>{
-      ::cuda::args::__access::__arg(__arg), ::cuda::args::__access::__runtime_bounds(__arg)};
+      ::cuda::args::__access::__arg(__arg),
+      ::cuda::args::__access::__runtime_bounds(__arg),
+    };
   }
 }
 
@@ -460,8 +466,8 @@ dispatch_impl(T val, [[maybe_unused]] supported_options<T, Opts...> __supported_
 template <typename ParamT, typename SegmentIndexT, typename Functor>
 [[nodiscard]] _CCCL_HOST_DEVICE_API bool dispatch_discrete(ParamT param, SegmentIndexT segment_id, Functor&& f)
 {
-  using supported_list = typename ParamT::supported_options_t;
-  auto param_value     = param.get_param(segment_id);
+  using supported_list   = typename ParamT::supported_options_t;
+  const auto param_value = param.get_param(segment_id);
   return _CUB::detail::params::dispatch_impl(param_value, supported_list{}, ::cuda::std::forward<Functor>(f));
 }
 } // namespace detail::params

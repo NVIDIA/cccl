@@ -126,12 +126,12 @@ int main(int argc, char** argv)
   thrust::copy(h_in.begin(), h_in.end(), d_in.begin());
   auto d_out = thrust::device_vector<int>(1);
 
-  auto device = cuda::devices[0];
-  auto stream = cuda::stream{device};
+  const auto device = cuda::devices[0];
+  const auto stream = cuda::stream{device};
 
   // example-begin env-mr-fallback-run
-  auto mr  = make_device_resource(device);
-  auto env = cuda::std::execution::env{cuda::stream_ref{stream}, mr};
+  const auto mr  = make_device_resource(device);
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}, mr};
 
   const cudaError_t error = cub::DeviceReduce::Sum(d_in.data(), d_out.data(), num_items, env);
   // example-end env-mr-fallback-run

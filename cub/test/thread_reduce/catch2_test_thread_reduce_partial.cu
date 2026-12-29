@@ -148,7 +148,7 @@ CUB_TEST("ThreadReduce Integral Type Tests",
   c2h::gen(C2H_SEED(num_seeds), d_in, dist_param::min(), dist_param::max());
   const c2h::host_vector<value_t> h_in = d_in;
   const int bounded_valid_items        = cuda::std::min(valid_items, num_items);
-  auto reference_result =
+  const auto reference_result =
     compute_single_problem_reference(h_in.cbegin(), h_in.cbegin() + bounded_valid_items, reduce_op, operator_identity);
   thread_reduce_partial_kernel<num_items>
     <<<1, 1>>>(thrust::raw_pointer_cast(d_in.data()), thrust::raw_pointer_cast(d_out.data()), reduce_op, valid_items);
@@ -181,7 +181,7 @@ CUB_TEST("ThreadReduce Floating-Point Type Tests",
   c2h::gen(C2H_SEED(num_seeds), d_in, dist_param::min(), dist_param::max());
   const c2h::host_vector<value_t> h_in = d_in;
   const int bounded_valid_items        = cuda::std::min(valid_items, num_items);
-  auto reference_result =
+  const auto reference_result =
     compute_single_problem_reference(h_in.cbegin(), h_in.cbegin() + bounded_valid_items, reduce_op, operator_identity);
   thread_reduce_partial_kernel<num_items>
     <<<1, 1>>>(thrust::raw_pointer_cast(d_in.data()), thrust::raw_pointer_cast(d_out.data()), reduce_op, valid_items);
@@ -245,7 +245,7 @@ CUB_TEST("ThreadReduce Container Tests", "[reduce][thread]", CUB_SMALL)
     take(1, random(max_size + 2, cuda::std::numeric_limits<int>::max())),
     values({1, max_size - 1, max_size, max_size + 1}));
   const int bounded_valid_items = cuda::std::clamp(valid_items, 0, max_size);
-  auto reference_result =
+  const auto reference_result =
     compute_single_problem_reference(h_in.cbegin(), h_in.cbegin() + bounded_valid_items, op_t{}, 0);
 
   thread_reduce_partial_kernel_array<max_size>
@@ -283,7 +283,7 @@ CUB_TEST("ThreadReducePartial does not invoke the reduction operator on invalid 
   c2h::host_vector<segment> h_in(max_size);
   thrust::copy(in_it, in_it + bounded_valid_items, h_in.begin());
   c2h::device_vector<segment> d_in = h_in;
-  auto reference_result            = compute_single_problem_reference(
+  const auto reference_result      = compute_single_problem_reference(
     h_in.cbegin(), h_in.cbegin() + bounded_valid_items, merge_segments_op{nullptr}, segment{1, 1});
 
   c2h::device_vector<segment> d_out(max_size);

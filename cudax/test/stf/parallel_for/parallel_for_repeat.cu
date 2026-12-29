@@ -49,10 +49,10 @@ int main()
     Y[ind] = Y0(ind);
   }
 
-  auto handle_X = ctx.logical_data(X, N);
-  auto handle_Y = ctx.logical_data(Y, N);
+  const auto handle_X = ctx.logical_data(X, N);
+  auto handle_Y       = ctx.logical_data(Y, N);
 
-  auto where = exec_place::repeat(exec_place::current_device(), 8);
+  const auto where = exec_place::repeat(exec_place::current_device(), 8);
 
   const double alpha = 3.14;
   const size_t NITER = 5;

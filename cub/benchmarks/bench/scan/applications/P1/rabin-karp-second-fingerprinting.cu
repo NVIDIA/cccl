@@ -304,7 +304,7 @@ static void inclusive_scan(nvbench::state& state, nvbench::type_list<BitsetT, Of
   using output_ptr_t = impl::MatT*;
   using output_it_t  = impl::write_at_specific_index_or_discard<OffsetT, output_ptr_t>;
 
-  using ZpT = impl::ZpT;
+  using impl::ZpT;
 
   const auto elements = static_cast<std::size_t>(state.get_int64("Elements{io}"));
 
@@ -326,7 +326,7 @@ static void inclusive_scan(nvbench::state& state, nvbench::type_list<BitsetT, Of
 
   caching_allocator_t alloc;
   state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
-    auto env = cub_bench_env(
+    const auto env = cub_bench_env(
       alloc,
       launch
 #if !TUNE_BASE

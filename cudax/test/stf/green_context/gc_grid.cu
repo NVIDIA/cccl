@@ -81,8 +81,8 @@ int main()
     Y[ind] = (2.0 * ind) - 3.0;
   }
 
-  auto handle_X = ctx.logical_data(make_slice(X.data(), n));
-  auto handle_Y = ctx.logical_data(make_slice(Y.data(), n));
+  auto handle_X       = ctx.logical_data(make_slice(X.data(), n));
+  const auto handle_Y = ctx.logical_data(make_slice(Y.data(), n));
 
   std::vector<exec_place> exec_places;
 
@@ -92,15 +92,15 @@ int main()
   {
     gc[devid] = green_context_helper(num_sms, devid);
 
-    auto& g_ctx = gc[devid];
-    auto cnt    = g_ctx.get_count();
+    auto& g_ctx    = gc[devid];
+    const auto cnt = g_ctx.get_count();
     for (size_t i = 0; i < cnt; i++)
     {
       exec_places.push_back(exec_place::green_ctx(g_ctx.get_view(i)));
     }
   }
 
-  auto where = make_grid(exec_places);
+  const auto where = make_grid(exec_places);
 
   for (int iter = 0; iter < NITER; iter++)
   {

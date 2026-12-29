@@ -103,7 +103,10 @@ __is_host_accessible(const void* __p, ::cuda::std::bool_constant<_IsNothrow>) no
     return false;
   }
   ::CUpointer_attribute __attrs[3] = {
-    ::CU_POINTER_ATTRIBUTE_MEMORY_TYPE, ::CU_POINTER_ATTRIBUTE_IS_MANAGED, ::CU_POINTER_ATTRIBUTE_MEMPOOL_HANDLE};
+    ::CU_POINTER_ATTRIBUTE_MEMORY_TYPE,
+    ::CU_POINTER_ATTRIBUTE_IS_MANAGED,
+    ::CU_POINTER_ATTRIBUTE_MEMPOOL_HANDLE,
+  };
   auto __memory_type       = static_cast<::CUmemorytype>(0);
   int __is_managed         = 0;
   ::CUmemoryPool __mempool = nullptr;
@@ -169,7 +172,8 @@ _CCCL_HOST_API inline bool __is_device_or_managed_memory(const void* __p) noexce
     ::CU_POINTER_ATTRIBUTE_MEMORY_TYPE,
     ::CU_POINTER_ATTRIBUTE_IS_MANAGED,
     ::CU_POINTER_ATTRIBUTE_DEVICE_ORDINAL,
-    ::CU_POINTER_ATTRIBUTE_MEMPOOL_HANDLE};
+    ::CU_POINTER_ATTRIBUTE_MEMPOOL_HANDLE,
+  };
   auto __memory_type       = static_cast<::CUmemorytype>(0);
   int __is_managed         = 0;
   int __ptr_dev_id         = 0;

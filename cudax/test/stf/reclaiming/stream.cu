@@ -96,7 +96,7 @@ private:
   bool busy  = false;
 };
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   int nblocks       = 4;
   size_t block_size = 1024 * 1024;
@@ -113,7 +113,7 @@ int main(int argc, char** argv)
 
   stream_ctx ctx;
 
-  auto dummy_alloc = block_allocator<one_block_allocator>(ctx);
+  const auto dummy_alloc = block_allocator<one_block_allocator>(ctx);
   ctx.set_allocator(dummy_alloc);
 
   ::std::vector<logical_data<slice<char>>> handles(nblocks);

@@ -53,7 +53,8 @@ struct custom_policy_selector
       ItemsPerThread,
       4,
       cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS,
-      cub::CacheLoadModifier::LOAD_DEFAULT};
+      cub::CacheLoadModifier::LOAD_DEFAULT,
+    };
     return {rp, rp};
   }
 };
@@ -84,7 +85,7 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu",
   // TODO: Use std::reduce once we drop support for GCC 7 and 8
   h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>());
 
-  auto plus_abs = [](type a, type b) {
+  const auto plus_abs = [](type a, type b) {
     const type aa = cuda::std::fabs(a);
     const type ab = cuda::std::fabs(b);
     return cuda::std::plus<type>{}(aa, ab);
@@ -136,8 +137,8 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
     {
       const type nan_val = i == 0 ? limits_t::signaling_NaN() : limits_t::quiet_NaN();
 
-      auto begin = cuda::constant_iterator(nan_val);
-      auto end   = begin + num_indices;
+      const auto begin = cuda::constant_iterator(nan_val);
+      const auto end   = begin + num_indices;
 
       // sprinkle some NaNs randomly throughout the input
       thrust::scatter(c2h::device_policy, begin, end, indices.cbegin(), d_input.begin());
@@ -151,11 +152,15 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
   c2h::device_vector<type> d_output_p1(1);
   c2h::device_vector<type> d_output_p2(1);
 
-  auto env1 = cuda::std::execution::env{cuda::execution::require(cuda::execution::determinism::not_guaranteed),
-                                        cuda::execution::tune(custom_policy_selector<1, 128>{})};
+  const auto env1 = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed),
+    cuda::execution::tune(custom_policy_selector<1, 128>{}),
+  };
 
-  auto env2 = cuda::std::execution::env{cuda::execution::require(cuda::execution::determinism::not_guaranteed),
-                                        cuda::execution::tune(custom_policy_selector<2, 256>{})};
+  const auto env2 = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed),
+    cuda::execution::tune(custom_policy_selector<2, 256>{}),
+  };
 
   REQUIRE(
     cudaSuccess == cub::DeviceReduce::Reduce(d_input.begin(), d_output_p1.begin(), num_items, min_op, init, env1));
@@ -229,7 +234,7 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
   const int num_items = GENERATE_COPY(values({0, 1, 20, 100, 2000, 1 << 10}));
 
   using input_it_t = cuda::counting_iterator<int>;
-  auto input       = input_it_t(1);
+  const auto input = input_it_t(1);
   c2h::device_vector<type> d_output(1);
 
   auto* raw_ptr = thrust::raw_pointer_cast(d_output.data());
@@ -267,7 +272,7 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
     transform_t{});
   REQUIRE(error == cudaSuccess);
 
-  auto h_input = cuda::transform_iterator(input, transform_t{});
+  const auto h_input = cuda::transform_iterator(input, transform_t{});
 
   c2h::host_vector<type> h_expected(1);
   // TODO: Use std::reduce once we drop support for GCC 7 and 8

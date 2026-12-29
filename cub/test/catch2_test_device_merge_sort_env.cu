@@ -181,7 +181,7 @@ CUB_TEST("DeviceMergeSort::SortPairs uses environment", "[merge_sort][device]", 
       static_cast<int>(d_keys.size()),
       cuda::std::less<int>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_merge_sort_pairs(
     d_keys.data().get(), d_values.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{}, env);
@@ -202,7 +202,7 @@ CUB_TEST("DeviceMergeSort::SortKeys uses environment", "[merge_sort][device]", C
     == cub::DeviceMergeSort::SortKeys(
       nullptr, expected_bytes_allocated, d_keys.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_merge_sort_keys(d_keys.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{}, env);
 
@@ -226,7 +226,7 @@ CUB_TEST("DeviceMergeSort::StableSortPairs uses environment", "[merge_sort][devi
       static_cast<int>(d_keys.size()),
       cuda::std::less<int>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_merge_stable_sort_pairs(
     d_keys.data().get(), d_values.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{}, env);
@@ -247,7 +247,7 @@ CUB_TEST("DeviceMergeSort::StableSortKeys uses environment", "[merge_sort][devic
     == cub::DeviceMergeSort::StableSortKeys(
       nullptr, expected_bytes_allocated, d_keys.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_merge_stable_sort_keys(d_keys.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{}, env);
 
@@ -264,7 +264,7 @@ CUB_TEST_CASE("DeviceMergeSort::SortPairs uses custom stream", "[merge_sort][dev
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   device_merge_sort_pairs(
     d_keys.data().get(), d_values.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{}, env);
@@ -283,7 +283,7 @@ CUB_TEST_CASE("DeviceMergeSort::SortKeys uses custom stream", "[merge_sort][devi
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   device_merge_sort_keys(d_keys.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{}, env);
 
@@ -300,7 +300,7 @@ CUB_TEST_CASE("DeviceMergeSort::StableSortPairs uses custom stream", "[merge_sor
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   device_merge_stable_sort_pairs(
     d_keys.data().get(), d_values.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{}, env);
@@ -319,7 +319,7 @@ CUB_TEST_CASE("DeviceMergeSort::StableSortKeys uses custom stream", "[merge_sort
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   device_merge_stable_sort_keys(d_keys.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{}, env);
 
@@ -351,7 +351,7 @@ CUB_TEST("DeviceMergeSort::SortPairsCopy uses environment", "[merge_sort][device
       static_cast<int>(d_keys_in.size()),
       cuda::std::less<int>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_merge_sort_pairs_copy(
     d_keys_in.data().get(),
@@ -384,7 +384,7 @@ CUB_TEST("DeviceMergeSort::SortKeysCopy uses environment", "[merge_sort][device]
       static_cast<int>(d_keys_in.size()),
       cuda::std::less<int>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_merge_sort_keys_copy(
     d_keys_in.data().get(), d_keys_out.data().get(), static_cast<int>(d_keys_in.size()), cuda::std::less<int>{}, env);
@@ -409,7 +409,7 @@ CUB_TEST("DeviceMergeSort::StableSortKeysCopy uses environment", "[merge_sort][d
       static_cast<int>(d_keys_in.size()),
       cuda::std::less<int>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_merge_stable_sort_keys_copy(
     d_keys_in.data().get(), d_keys_out.data().get(), static_cast<int>(d_keys_in.size()), cuda::std::less<int>{}, env);
@@ -429,7 +429,7 @@ CUB_TEST_CASE("DeviceMergeSort::SortPairsCopy uses custom stream", "[merge_sort]
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   device_merge_sort_pairs_copy(
     d_keys_in.data().get(),
@@ -455,7 +455,7 @@ CUB_TEST_CASE("DeviceMergeSort::SortKeysCopy uses custom stream", "[merge_sort][
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   device_merge_sort_keys_copy(
     d_keys_in.data().get(), d_keys_out.data().get(), static_cast<int>(d_keys_in.size()), cuda::std::less<int>{}, env);
@@ -473,7 +473,7 @@ CUB_TEST_CASE("DeviceMergeSort::StableSortKeysCopy uses custom stream", "[merge_
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   device_merge_stable_sort_keys_copy(
     d_keys_in.data().get(), d_keys_out.data().get(), static_cast<int>(d_keys_in.size()), cuda::std::less<int>{}, env);
@@ -499,8 +499,8 @@ CUB_TEST("DeviceMergeSort::SortPairs can be tuned", "[merge_sort][device]", CUB_
   c2h::device_vector<int> d_keys{4, 1, 3, 2};
   c2h::device_vector<int> d_values{0, 1, 2, 3};
   c2h::device_vector<unsigned int> d_block_size(1);
-  auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
+  const auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
 
   device_merge_sort_pairs(d_keys.data().get(), d_values.data().get(), static_cast<int>(d_keys.size()), compare_op, env);
   REQUIRE(d_block_size[0] == target_block_size);
@@ -523,8 +523,8 @@ CUB_TEST_CASE("DeviceMergeSort::SortPairs tuning can be modified", "[merge_sort]
   c2h::device_vector<int> d_keys{4, 1, 3, 2};
   c2h::device_vector<int> d_values{0, 1, 2, 3};
   c2h::device_vector<unsigned int> d_block_size(1);
-  auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env        = cuda::execution::tune(merge_sort_tuning_transform<target_block_size>{});
+  const auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env        = cuda::execution::tune(merge_sort_tuning_transform<target_block_size>{});
 
   {
     auto d_keys_default   = d_keys;
@@ -552,8 +552,8 @@ CUB_TEST("DeviceMergeSort::SortPairsCopy can be tuned", "[merge_sort][device]", 
   c2h::device_vector<int> d_keys_out(4, thrust::no_init);
   c2h::device_vector<int> d_values_out(4, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1);
-  auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
+  const auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
 
   device_merge_sort_pairs_copy(
     d_keys_in.data().get(),
@@ -571,8 +571,8 @@ CUB_TEST("DeviceMergeSort::SortKeys can be tuned", "[merge_sort][device]", CUB_S
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
   c2h::device_vector<int> d_keys{4, 1, 3, 2};
   c2h::device_vector<unsigned int> d_block_size(1);
-  auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
+  const auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
 
   device_merge_sort_keys(d_keys.data().get(), static_cast<int>(d_keys.size()), compare_op, env);
   REQUIRE(d_block_size[0] == target_block_size);
@@ -584,8 +584,8 @@ CUB_TEST("DeviceMergeSort::SortKeysCopy can be tuned", "[merge_sort][device]", C
   c2h::device_vector<int> d_keys_in{4, 1, 3, 2};
   c2h::device_vector<int> d_keys_out(4, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1);
-  auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
+  const auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
 
   device_merge_sort_keys_copy(
     d_keys_in.data().get(), d_keys_out.data().get(), static_cast<int>(d_keys_in.size()), compare_op, env);
@@ -598,8 +598,8 @@ CUB_TEST("DeviceMergeSort::StableSortPairs can be tuned", "[merge_sort][device]"
   c2h::device_vector<int> d_keys{4, 1, 3, 2};
   c2h::device_vector<int> d_values{0, 1, 2, 3};
   c2h::device_vector<unsigned int> d_block_size(1);
-  auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
+  const auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
 
   device_merge_stable_sort_pairs(
     d_keys.data().get(), d_values.data().get(), static_cast<int>(d_keys.size()), compare_op, env);
@@ -611,8 +611,8 @@ CUB_TEST("DeviceMergeSort::StableSortKeys can be tuned", "[merge_sort][device]",
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
   c2h::device_vector<int> d_keys{4, 1, 3, 2};
   c2h::device_vector<unsigned int> d_block_size(1);
-  auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
+  const auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
 
   device_merge_stable_sort_keys(d_keys.data().get(), static_cast<int>(d_keys.size()), compare_op, env);
   REQUIRE(d_block_size[0] == target_block_size);
@@ -624,8 +624,8 @@ CUB_TEST("DeviceMergeSort::StableSortKeysCopy can be tuned", "[merge_sort][devic
   c2h::device_vector<int> d_keys_in{4, 1, 3, 2};
   c2h::device_vector<int> d_keys_out(4, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1);
-  auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
+  const auto compare_op = block_size_compare_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env        = cuda::execution::tune(merge_sort_tuning<target_block_size>{});
 
   device_merge_stable_sort_keys_copy(
     d_keys_in.data().get(), d_keys_out.data().get(), static_cast<int>(d_keys_in.size()), compare_op, env);
@@ -642,8 +642,8 @@ struct no_unroll_tuning
 
 CUB_TEST_CASE("DeviceMergeSort::SortKeys works with unroll disabled", "[merge_sort][device]", CUB_SMALL)
 {
-  auto d_keys = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
-  auto env    = cuda::execution::tune(no_unroll_tuning{});
+  auto d_keys    = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
+  const auto env = cuda::execution::tune(no_unroll_tuning{});
 
   device_merge_sort_keys(d_keys.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{}, env);
 
@@ -664,7 +664,7 @@ void test_two_phase_env_kinds(size_t expected_temp_storage_bytes, TwoPhaseFn two
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref default_stream{cudaStream_t{}};
 
-  auto run = [&](const auto& env, cuda::stream_ref expected_stream) {
+  const auto run = [&](const auto& env, cuda::stream_ref expected_stream) {
     size_t temp_storage_bytes = 0;
     REQUIRE(cudaSuccess == two_phase(nullptr, temp_storage_bytes, env));
     REQUIRE(temp_storage_bytes == expected_temp_storage_bytes);
@@ -925,7 +925,7 @@ CUB_TEST_CASE("DeviceMergeSort::SortKeys two-phase overload accepts null stream 
   auto d_keys          = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   const auto num_items = static_cast<int>(d_keys.size());
 
-  auto sort_keys_on = [&](const auto& stream) {
+  const auto sort_keys_on = [&](const auto& stream) {
     size_t temp_storage_bytes = 0;
     REQUIRE(cudaSuccess
             == cub::DeviceMergeSort::SortKeys(

@@ -114,11 +114,13 @@ C2H_TEST(
   const ::cuda::stream stream{::cuda::device_ref{0}};
   const auto mr = ::cuda::device_default_memory_pool(::cuda::device_ref{0});
 
-  map_type map{stream,
-               mr,
-               static_cast<::cuda::std::size_t>(num_inputs * 2),
-               cudax::cuco::empty_key{key_sentinel},
-               cudax::cuco::empty_value{value_sentinel}};
+  map_type map{
+    stream,
+    mr,
+    static_cast<::cuda::std::size_t>(num_inputs * 2),
+    cudax::cuco::empty_key{key_sentinel},
+    cudax::cuco::empty_value{value_sentinel},
+  };
 
   auto keys   = ::cuda::make_buffer<key_type>(stream, mr, num_unique_keys, key_type{0});
   auto values = ::cuda::make_buffer<mapped_type>(stream, mr, num_unique_keys, mapped_type{0});

@@ -158,7 +158,12 @@ struct policy_selector_from_types
   {
     constexpr int value_size = ::cuda::std::is_same_v<ValueT, NullType> ? 0 : int{sizeof(ValueT)};
     constexpr auto policies  = policy_selector{
-      int{sizeof(KeyT)}, value_size, int{sizeof(OffsetT)}, int{sizeof(OutOffsetT)}, classify_type<KeyT>};
+      int{sizeof(KeyT)},
+      value_size,
+      int{sizeof(OffsetT)},
+      int{sizeof(OutOffsetT)},
+      classify_type<KeyT>,
+    };
     return policies(cc);
   }
 };

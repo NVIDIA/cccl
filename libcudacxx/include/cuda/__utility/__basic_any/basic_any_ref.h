@@ -222,7 +222,7 @@ private:
     {
       _CCCL_THROW(::std::bad_any_cast);
     }
-    auto __to_vptr = ::cuda::__vptr_cast<__src_interface_t, interface_type>(__from.__get_vptr());
+    const auto __to_vptr = ::cuda::__vptr_cast<__src_interface_t, interface_type>(__from.__get_vptr());
     __set_ref(__to_vptr, __from.__get_optr());
   }
 

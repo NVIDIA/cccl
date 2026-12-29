@@ -95,7 +95,9 @@ struct __pstl_dispatch<__pstl_algorithm::__rotate_copy, __execution_backend::__c
     using __output_wrapper_t =
       CUB_NS_QUALIFIER::detail::select::partition_distinct_output_t<_OutputIterator, _OutputIterator>;
     __output_wrapper_t __output_wrapper{
-      __result, __result + static_cast<iter_difference_t<_OutputIterator>>(__count - __count1)};
+      __result,
+      __result + static_cast<iter_difference_t<_OutputIterator>>(__count - __count1),
+    };
 
     // Determine temporary device storage requirements for cub::DevicePartition::Flagged
     size_t __num_bytes = 0;

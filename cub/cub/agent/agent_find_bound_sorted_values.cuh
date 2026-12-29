@@ -140,7 +140,7 @@ struct agent_t
     }
 
     {
-      auto d_values_cm = _CUB::detail::try_make_cache_modified_iterator<LoadModifier>(d_values + values_beg);
+      const auto d_values_cm = _CUB::detail::try_make_cache_modified_iterator<LoadModifier>(d_values + values_beg);
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int item = 0; item < ItemsPerThread; ++item)
       {

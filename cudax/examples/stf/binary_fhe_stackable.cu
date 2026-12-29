@@ -193,7 +193,7 @@ ciphertext plaintext::encrypt() const
   ctx.parallel_for(ld.shape(), ld.read(), c.ld.write()).set_symbol("encrypt")->*
     [] __device__(size_t i, auto dptxt, auto dctxt) {
       // A super safe encryption !
-      dctxt(i) = ((uint64_t) (dptxt(i)) << 32 | 0x4);
+      dctxt(i) = ((uint64_t) dptxt(i) << 32 | 0x4);
     };
 
   return c;
@@ -218,14 +218,14 @@ int main()
   pB.set_symbol("B");
 
   auto s_encrypt = ctx.dot_section("encrypt");
-  auto eA        = pA.encrypt().set_symbol("A");
-  auto eB        = pB.encrypt().set_symbol("B");
+  const auto eA  = pA.encrypt().set_symbol("A");
+  const auto eB  = pB.encrypt().set_symbol("B");
   s_encrypt.end();
 
   ctx.push();
 
   auto s_circuit = ctx.dot_section("circuit");
-  auto out       = circuit(eA, eB);
+  const auto out = circuit(eA, eB);
   s_circuit.end();
 
   ctx.pop();

@@ -167,7 +167,8 @@ public:
   template <class _Up>
   _CCCL_API complex(const ::std::complex<_Up>& __other) noexcept
       : complex{
-          complex<_Up>{_LIBCUDACXX_ACCESS_STD_COMPLEX_REAL(__other), _LIBCUDACXX_ACCESS_STD_COMPLEX_IMAG(__other)}}
+          complex<_Up>{_LIBCUDACXX_ACCESS_STD_COMPLEX_REAL(__other), _LIBCUDACXX_ACCESS_STD_COMPLEX_IMAG(__other)},
+        }
   {}
 
   template <class _Up>

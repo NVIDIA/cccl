@@ -52,7 +52,7 @@ enum class type_t
   uint128,
   float32,
   float64,
-  other
+  other,
 };
 
 template <typename T>
@@ -107,7 +107,7 @@ enum class op_kind_t
   max,
   arg_extremum, // both argmin and argmax
   argminmax,
-  other
+  other,
 };
 
 template <typename Op>
@@ -148,10 +148,12 @@ template <typename It>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto make_iterator_info() -> iterator_info
 {
   using vt = it_value_t<It>;
-  iterator_info info{int{size_of<vt>},
-                     int{align_of<vt>},
-                     ::cuda::is_trivially_copyable_v<vt>,
-                     THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It>};
+  iterator_info info{
+    int{size_of<vt>},
+    int{align_of<vt>},
+    ::cuda::is_trivially_copyable_v<vt>,
+    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It>,
+  };
   if constexpr (::cuda::__iter_can_unwrap<It>)
   {
     using mt                                      = ::cuda::__unwrapped_iter_value_t<It>;
@@ -166,12 +168,12 @@ template <typename It>
 enum class primitive_key
 {
   no,
-  yes
+  yes,
 };
 enum class primitive_length
 {
   no,
-  yes
+  yes,
 };
 enum class key_size
 {
@@ -180,12 +182,12 @@ enum class key_size
   _4,
   _8,
   _16,
-  unknown
+  unknown,
 };
 enum class length_size
 {
   _4,
-  unknown
+  unknown,
 };
 
 template <class T>
@@ -231,7 +233,7 @@ enum class LookbackDelayAlgorithm
   exponential_backon_jitter,
   exponential_backon,
   __reduce_by_key, //!< Internal
-  __fixed_delay_no_grid_threshold //!< Internal
+  __fixed_delay_no_grid_threshold, //!< Internal
 };
 
 namespace detail

@@ -40,7 +40,7 @@ CUB_TEST("cub::DeviceHistogram::HistogramEven accepts env with stream", "[histog
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceHistogram::HistogramEven(
+  const auto error = cub::DeviceHistogram::HistogramEven(
     thrust::raw_pointer_cast(d_samples.data()),
     thrust::raw_pointer_cast(d_histogram.data()),
     num_levels,
@@ -79,7 +79,7 @@ CUB_TEST("cub::DeviceHistogram::HistogramEven accepts env with stream (2D)", "[h
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceHistogram::HistogramEven(
+  const auto error = cub::DeviceHistogram::HistogramEven(
     thrust::raw_pointer_cast(d_samples.data()),
     thrust::raw_pointer_cast(d_histogram.data()),
     num_levels,
@@ -115,7 +115,7 @@ CUB_TEST("cub::DeviceHistogram::HistogramRange accepts env with stream", "[histo
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceHistogram::HistogramRange(
+  const auto error = cub::DeviceHistogram::HistogramRange(
     thrust::raw_pointer_cast(d_samples.data()),
     thrust::raw_pointer_cast(d_histogram.data()),
     num_levels,
@@ -152,7 +152,7 @@ CUB_TEST("cub::DeviceHistogram::HistogramRange accepts env with stream (2D)", "[
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceHistogram::HistogramRange(
+  const auto error = cub::DeviceHistogram::HistogramRange(
     thrust::raw_pointer_cast(d_samples.data()),
     thrust::raw_pointer_cast(d_histogram.data()),
     num_levels,
@@ -200,12 +200,13 @@ CUB_TEST("cub::DeviceHistogram::MultiHistogramEven accepts env with stream (1D)"
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceHistogram::MultiHistogramEven<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+  const auto error = cub::DeviceHistogram::MultiHistogramEven<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()),
     d_histogram,
     num_levels,
@@ -244,7 +245,8 @@ CUB_TEST("cub::DeviceHistogram::MultiHistogramEven accepts env with stream (2D)"
   // Row 0: (R=0, G=2, B=1, A=255), (R=3, G=4, B=2, A=128), (PAD, PAD, PAD, PAD)
   // Row 1: (R=1, G=1, B=3, A=200), (R=2, G=3, B=0, A=100), (PAD, PAD, PAD, PAD)
   auto d_samples = thrust::device_vector<unsigned char>{
-    0, 2, 1, 255, 3, 4, 2, 128, 0, 0, 0, 0, 1, 1, 3, 200, 2, 3, 0, 100, 0, 0, 0, 0};
+    0, 2, 1, 255, 3, 4, 2, 128, 0, 0, 0, 0, 1, 1, 3, 200, 2, 3, 0, 100, 0, 0, 0, 0,
+  };
 
   const int num_row_items       = 2;
   const int num_rows            = 2;
@@ -261,12 +263,13 @@ CUB_TEST("cub::DeviceHistogram::MultiHistogramEven accepts env with stream (2D)"
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceHistogram::MultiHistogramEven<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+  const auto error = cub::DeviceHistogram::MultiHistogramEven<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()),
     d_histogram,
     num_levels,
@@ -317,7 +320,8 @@ CUB_TEST("cub::DeviceHistogram::MultiHistogramRange accepts env with stream (1D)
   const cuda::std::array<const unsigned char*, NUM_ACTIVE_CHANNELS> d_levels = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = thrust::device_vector<int>(2, 0);
   auto d_histogram_g = thrust::device_vector<int>(2, 0);
@@ -326,12 +330,13 @@ CUB_TEST("cub::DeviceHistogram::MultiHistogramRange accepts env with stream (1D)
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceHistogram::MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+  const auto error = cub::DeviceHistogram::MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_items, stream_ref);
   if (error != cudaSuccess)
   {
@@ -364,7 +369,8 @@ CUB_TEST("cub::DeviceHistogram::MultiHistogramRange accepts env with stream (2D)
   // Row 0: (R=0, G=2, B=1, A=255), (R=3, G=4, B=2, A=128), (PAD, PAD, PAD, PAD)
   // Row 1: (R=1, G=1, B=3, A=200), (R=2, G=3, B=0, A=100), (PAD, PAD, PAD, PAD)
   auto d_samples = thrust::device_vector<unsigned char>{
-    0, 2, 1, 255, 3, 4, 2, 128, 0, 0, 0, 0, 1, 1, 3, 200, 2, 3, 0, 100, 0, 0, 0, 0};
+    0, 2, 1, 255, 3, 4, 2, 128, 0, 0, 0, 0, 1, 1, 3, 200, 2, 3, 0, 100, 0, 0, 0, 0,
+  };
 
   const int num_row_items       = 2;
   const int num_rows            = 2;
@@ -379,7 +385,8 @@ CUB_TEST("cub::DeviceHistogram::MultiHistogramRange accepts env with stream (2D)
   const cuda::std::array<const unsigned char*, NUM_ACTIVE_CHANNELS> d_levels = {
     thrust::raw_pointer_cast(d_levels_r.data()),
     thrust::raw_pointer_cast(d_levels_g.data()),
-    thrust::raw_pointer_cast(d_levels_b.data())};
+    thrust::raw_pointer_cast(d_levels_b.data()),
+  };
 
   auto d_histogram_r = thrust::device_vector<int>(2, 0);
   auto d_histogram_g = thrust::device_vector<int>(2, 0);
@@ -388,12 +395,13 @@ CUB_TEST("cub::DeviceHistogram::MultiHistogramRange accepts env with stream (2D)
   const cuda::std::array<int*, NUM_ACTIVE_CHANNELS> d_histogram = {
     thrust::raw_pointer_cast(d_histogram_r.data()),
     thrust::raw_pointer_cast(d_histogram_g.data()),
-    thrust::raw_pointer_cast(d_histogram_b.data())};
+    thrust::raw_pointer_cast(d_histogram_b.data()),
+  };
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceHistogram::MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+  const auto error = cub::DeviceHistogram::MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
     thrust::raw_pointer_cast(d_samples.data()),
     d_histogram,
     num_levels,

@@ -40,7 +40,7 @@ int main()
 
   // An environment we use to pass all necessary information to CUB
   const cudax::env_t<cuda::mr::device_accessible> env{mr, stream};
-  auto error = cub::DeviceReduce::Reduce(d_in.begin(), d_out.begin(), num_items, cuda::std::plus{}, 0, env);
+  const auto error = cub::DeviceReduce::Reduce(d_in.begin(), d_out.begin(), num_items, cuda::std::plus{}, 0, env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceReduce::Reduce failed: " << cudaGetErrorString(error) << "\n";

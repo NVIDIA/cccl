@@ -106,7 +106,7 @@ TEST_CASE("TestCountDispatchImplicit", "[count]")
 {
   thrust::device_vector<int> vec(1);
 
-  auto result = thrust::count(thrust::retag<my_tag>(vec.begin()), thrust::retag<my_tag>(vec.end()), 13);
+  const auto result = thrust::count(thrust::retag<my_tag>(vec.begin()), thrust::retag<my_tag>(vec.end()), 13);
 
   REQUIRE(13 == result);
 }

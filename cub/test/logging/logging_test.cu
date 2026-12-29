@@ -46,7 +46,7 @@ static_assert(!can_log<void*>);
 static_assert(!can_log<const int*>);
 #endif // !CCCL_DISABLE_LOGGING
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   if (argc != 2)
   {

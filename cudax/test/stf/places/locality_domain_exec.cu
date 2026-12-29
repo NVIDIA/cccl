@@ -121,7 +121,7 @@ int main()
   {
     exec_place p = exec_place::locality_domain(dev, static_cast<int>(i));
     {
-      auto scope = p.activate();
+      const auto scope = p.activate();
 
       // While active, we execute on the place's device
       int cur_dev = -1;

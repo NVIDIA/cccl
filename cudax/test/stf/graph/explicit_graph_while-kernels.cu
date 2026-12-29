@@ -51,7 +51,7 @@ int main()
   cParams.conditional.type    = cudaGraphCondTypeWhile;
   cParams.conditional.size    = 1;
 #  if _CCCL_CTK_AT_LEAST(13, 0)
-  cudaGraphAddNode(&conditionalNode, graph, nullptr, nullptr, 0, &cParams);
+  cuda_safe_call(cudaGraphAddNode(&conditionalNode, graph, nullptr, nullptr, 0, &cParams));
 #  else
   cuda_safe_call(cudaGraphAddNode(&conditionalNode, graph, nullptr, 0, &cParams));
 #  endif
@@ -64,23 +64,23 @@ int main()
   auto lY = ctx.token();
   auto lZ = ctx.token();
 
-  ctx.cuda_kernel(lX.write())->*[]() {
+  ctx.cuda_kernel(lX.write())->*[] {
     return cuda_kernel_desc{dummy, 1, 1, 0};
   };
 
-  ctx.cuda_kernel(lX.read(), lY.write())->*[]() {
+  ctx.cuda_kernel(lX.read(), lY.write())->*[] {
     return cuda_kernel_desc{dummy, 1, 1, 0};
   };
 
-  ctx.cuda_kernel(lX.read(), lZ.write())->*[]() {
+  ctx.cuda_kernel(lX.read(), lZ.write())->*[] {
     return cuda_kernel_desc{dummy, 1, 1, 0};
   };
 
-  ctx.cuda_kernel(lY.rw(), lZ.rw())->*[]() {
+  ctx.cuda_kernel(lY.rw(), lZ.rw())->*[] {
     return cuda_kernel_desc{dummy, 1, 1, 0};
   };
 
-  ctx.cuda_kernel()->*[handle]() {
+  ctx.cuda_kernel()->*[handle] {
     return cuda_kernel_desc{setHandle, 1, 1, 0, handle};
   };
 

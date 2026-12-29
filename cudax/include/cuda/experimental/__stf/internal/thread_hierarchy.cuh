@@ -452,7 +452,7 @@ UNITTEST("thread hierarchy indexing")
   p.add_level({::std::make_pair(hw_scope::block, 8UL), ::std::make_pair(hw_scope::thread, 4UL)});
 
   const int dev_id = 1;
-  auto h           = thread_hierarchy<false, size_t(0), false, size_t(0)>(dev_id, p);
+  const auto h     = thread_hierarchy<false, size_t(0), false, size_t(0)>(dev_id, p);
 
   static_assert(h.static_width(0) == 0);
   static_assert(h.static_width(1) == 0);
@@ -508,7 +508,7 @@ template <auto... spec>
 __global__ static void unit_test_thread_hierarchy_inner_sync(thread_hierarchy<spec...> h) // NOLINT(cccl-hide-from-abi)
 {
   h.inner().sync();
-  auto h_inner = h.inner();
+  const auto h_inner = h.inner();
   assert(h_inner.size() == 4);
 }
 } // end namespace reserved
@@ -524,7 +524,7 @@ UNITTEST("thread hierarchy inner sync")
   p.set_level_sync(1, true);
 
   const int dev_id = 1;
-  auto h           = thread_hierarchy<false, size_t(0), true, size_t(0)>(dev_id, p);
+  const auto h     = thread_hierarchy<false, size_t(0), true, size_t(0)>(dev_id, p);
 
   auto config = p.get_config();
   ::cuda::experimental::stf::reserved::unit_test_thread_hierarchy_inner_sync<false, size_t(0), true, size_t(0)>

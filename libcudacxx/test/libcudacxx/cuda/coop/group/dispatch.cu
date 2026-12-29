@@ -236,7 +236,7 @@ __device__ void test_nonuniform(const Group& group, const Parent& parent, unsign
   unsigned calls      = 0;
 
   // Capture the address to avoid older NVCC's false dangling-reference diagnostic.
-  auto callback = [&, calls_ptr = &calls](auto view) -> unsigned& {
+  const auto callback = [&, calls_ptr = &calls](auto view) -> unsigned& {
     ++*calls_ptr;
 
     constexpr auto unit  = Unit{};
@@ -565,7 +565,10 @@ struct ManyDistinctCountsKernel
   {
     const coop::this_block parent{config};
     const coop::virtual_group group{
-      cuda::gpu_thread, parent, coop::group_as{cuda::std::integer_sequence<int, 8, 7, 6, 5, 4, 3, 2, 1>{}}};
+      cuda::gpu_thread,
+      parent,
+      coop::group_as{cuda::std::integer_sequence<int, 8, 7, 6, 5, 4, 3, 2, 1>{}},
+    };
     const auto rank = group.rank(parent);
 
     unsigned calls = 0;

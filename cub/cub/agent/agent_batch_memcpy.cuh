@@ -282,7 +282,7 @@ vectorized_copy(int32_t thread_rank, void* dest, ByteOffsetT num_bytes, const vo
   const char* in_ptr = static_cast<const char*>(src);
 
   // Gets the byte range that can safely be copied using vectorized stores of type VectorT
-  auto aligned_range = _CUB::detail::batch_memcpy::GetAlignedPtrs<VectorT>(src, dest, num_bytes);
+  const auto aligned_range = _CUB::detail::batch_memcpy::GetAlignedPtrs<VectorT>(src, dest, num_bytes);
 
   // If byte range for which we can use vectorized copies is empty -> use byte-wise copies
   if (aligned_range.out_end <= aligned_range.out_begin)
@@ -382,7 +382,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void write_item(OutputIt buffer_dst, OffsetT 
 enum class prefer_power_of_two_bits_option
 {
   no,
-  yes
+  yes,
 };
 
 /**

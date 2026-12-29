@@ -182,7 +182,7 @@ CUB_TEST("block_topk::select_* selects the right top-k on a full tile",
 
   const int overhang = GENERATE_COPY(overhang_generator(tile_size - k <= 1, {0, 1, tile_size - k}));
 
-  auto run_check = [&](rng_t& local_rng, key_t boundary_key) {
+  const auto run_check = [&](rng_t& local_rng, key_t boundary_key) {
     CAPTURE(c2h::type_name<key_t>(), select_max, k, overhang, boundary_key);
     const c2h::host_vector<key_t> h_in =
       gen_keys_from_boundary_key<select_max>(tile_size, k, overhang, boundary_key, local_rng);

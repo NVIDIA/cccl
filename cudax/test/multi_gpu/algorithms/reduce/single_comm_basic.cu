@@ -315,8 +315,8 @@ MULTI_GPU_TEST("reduce single-comm, all ranks empty", value_types, operators)
   const auto init  = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
 
   // No rank contributes any element. Reducing nothing seeded by `init` is just `init`, so every
   // output must equal `init` regardless of the operator.
