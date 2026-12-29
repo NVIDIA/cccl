@@ -23,6 +23,7 @@
 #include <cuda/std/iterator>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 
 #include <stdexcept>
 
@@ -277,6 +278,16 @@ _CCCL_HOST_API Distribution dist_from_state(nvbench::state const& state)
     throw ::std::invalid_argument{"Unexpected distribution type"};
   }
 }
+
+//! Makes a pair of a key and a value-initialized mapped value.
+template <typename Key, typename Value>
+struct key_to_pair
+{
+  [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::pair<Key, Value> operator()(Key key) const noexcept
+  {
+    return {key, Value{}};
+  }
+};
 } // namespace cuda::experimental::cuco::benchmark
 
 NVBENCH_DECLARE_TYPE_STRINGS(

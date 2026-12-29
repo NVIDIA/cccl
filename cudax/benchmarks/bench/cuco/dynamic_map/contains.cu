@@ -20,15 +20,6 @@
 namespace cudax = cuda::experimental;
 namespace bench = cudax::cuco::benchmark;
 
-template <typename Key, typename Value>
-struct key_to_pair
-{
-  [[nodiscard]] _CCCL_DEVICE_API cuda::std::pair<Key, Value> operator()(Key key) const noexcept
-  {
-    return {key, Value{}};
-  }
-};
-
 template <typename Key, typename Value, typename Dist>
 void dynamic_map_contains(nvbench::state& state, nvbench::type_list<Key, Value, Dist>)
 {
@@ -56,7 +47,7 @@ void dynamic_map_contains(nvbench::state& state, nvbench::type_list<Key, Value, 
     map_type map{stream, mr, 0, cudax::cuco::empty_key<Key>{-1}, cudax::cuco::empty_value<Value>{-1}};
     {
       auto pairs = cuda::make_buffer<pair_type>(stream, mr, num_keys, cuda::no_init);
-      thrust::transform(exec_policy, keys.begin(), keys.end(), pairs.begin(), key_to_pair<Key, Value>{});
+      thrust::transform(exec_policy, keys.begin(), keys.end(), pairs.begin(), bench::key_to_pair<Key, Value>{});
       map.insert(stream, pairs.begin(), pairs.end());
     }
 
