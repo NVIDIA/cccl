@@ -5,10 +5,9 @@
 
 #include <cub/device/device_adjacent_difference.cuh>
 
-#include <thrust/device_vector.h>
 #include <thrust/iterator/zip_iterator.h>
-#include <thrust/memory.h>
 
+#include <cuda/buffer>
 #include <cuda/iterator>
 #include <cuda/std/cstddef>
 #include <cuda/std/execution>
@@ -24,14 +23,29 @@
 #include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
 #include <c2h/custom_type.h>
-#include <c2h/vector_generators.h>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceAdjacentDifference::SubtractRight, adjacent_difference_subtract_right);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceAdjacentDifference::SubtractRightCopy, adjacent_difference_subtract_right_copy);
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
+
+#include <device_atomic_functions.h>
+#include <vector_types.h>
+
+#if TEST_LAUNCH == 0
+#  include <cuda/__functional/call_or.h>
+#  include <cuda/stream>
+
+#  include <cuda_device_runtime_api.h>
+#  include <cuda_runtime_api.h>
+#  include <driver_types.h>
+#endif // TEST_LAUNCH == 0
 
 using all_types =
   c2h::type_list<std::uint8_t,
@@ -46,12 +60,14 @@ using types = c2h::type_list<std::uint8_t, std::int32_t>;
 CUB_TEST(
   "DeviceAdjacentDifference::SubtractRight can run with empty input", "[device][adjacent_difference]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   constexpr int num_items = 0;
-  c2h::device_vector<type> in(num_items);
+  auto in_out             = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  adjacent_difference_subtract_right(in.begin(), num_items, cuda::std::minus<>{});
+  adjacent_difference_subtract_right(in_out.data(), num_items, cuda::std::minus<>{}, stream);
 }
 
 CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy can run with empty input",
@@ -59,13 +75,15 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy can run with empty input",
          CUB_SMALL,
          types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   constexpr int num_items = 0;
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
+  const auto in           = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  auto out                = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  adjacent_difference_subtract_right_copy(in.begin(), out.begin(), num_items, cuda::std::minus<>{});
+  adjacent_difference_subtract_right_copy(in.data(), out.data(), num_items, cuda::std::minus<>{}, stream);
 }
 
 CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy does not change the input",
@@ -73,16 +91,19 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy does not change the input"
          CUB_SMALL,
          types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  auto& in_out        = input.d_items;
 
-  const c2h::device_vector<type> reference = in;
-  adjacent_difference_subtract_right_copy(in.begin(), cuda::discard_iterator(), num_items, cuda::std::minus<>{});
+  const auto& reference = input.h_items;
+  adjacent_difference_subtract_right_copy(
+    in_out.data(), cuda::discard_iterator(), num_items, cuda::std::minus<>{}, stream);
 
-  REQUIRE(reference == in);
+  REQUIRE_THAT_QUIET(in_out, c2h::Equals(stream, reference));
 }
 
 _CCCL_SUPPRESS_DEPRECATED_PUSH
@@ -118,48 +139,48 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRight works with user provided memor
          CUB_SMALL,
          types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items, thrust::default_init);
-  const c2h::device_vector<type> out(num_items, thrust::default_init);
-  c2h::gen(C2H_SEED(2), in);
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  auto& in_out        = input.d_items;
 
-  c2h::host_vector<type> h_in = in;
-  c2h::host_vector<type> reference(num_items, thrust::default_init);
+  const auto& h_in = input.h_items;
+  auto reference   = c2h::make_host_buffer<type>(stream, num_items, cuda::no_init);
   std::adjacent_difference(h_in.begin(), h_in.end(), reference.begin(), ref_diff<type>{});
   std::rotate(reference.begin(), reference.begin() + 1, reference.end());
   reference.back() = h_in.back();
 
   size_t expected_allocation_size = 0;
   auto error                      = cub::DeviceAdjacentDifference::SubtractRight(
-    static_cast<void*>(nullptr), expected_allocation_size, in.begin(), num_items, cuda::std::minus<>{});
+    static_cast<void*>(nullptr), expected_allocation_size, in_out.data(), num_items, cuda::std::minus<>{});
   REQUIRE(error == cudaSuccess);
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
-  void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
+  auto d_temp = c2h::make_device_buffer<std::uint8_t>(stream, expected_allocation_size, cuda::no_init);
 
   auto test_subtract_right = [&](const auto& env) {
-    size_t num_bytes = 0;
-    error            = cub::DeviceAdjacentDifference::SubtractRight(
-      static_cast<void*>(nullptr), num_bytes, in.begin(), num_items, cuda::std::minus<>{}, env);
+    const auto launch_stream = cuda::__call_or(cuda::get_stream, c2h::default_stream_ref(), env);
+    size_t num_bytes         = 0;
+    error                    = cub::DeviceAdjacentDifference::SubtractRight(
+      static_cast<void*>(nullptr), num_bytes, in_out.data(), num_items, cuda::std::minus<>{}, env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
     REQUIRE(expected_allocation_size == num_bytes);
 
     error = cub::DeviceAdjacentDifference::SubtractRight(
-      temp_storage, num_bytes, in.begin(), num_items, cuda::std::minus<>{}, env);
+      d_temp.data(), num_bytes, in_out.data(), num_items, cuda::std::minus<>{}, env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
     // Verify result
-    REQUIRE(reference == in);
+    REQUIRE_THAT_QUIET(in_out, c2h::Equals(launch_stream, reference));
   };
 
+  // The helper may create an independent stream, so complete setup first.
+  stream.sync();
   test_with_custom_streams(test_subtract_right);
 }
 #endif // TEST_LAUNCH == 0
@@ -167,22 +188,23 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRight works with user provided memor
 CUB_TEST(
   "DeviceAdjacentDifference::SubtractRight works with iterators", "[device][adjacent_difference]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  const c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  auto& in_out        = input.d_items;
 
-  c2h::host_vector<type> h_in = in;
-  c2h::host_vector<type> reference(num_items);
+  const auto& h_in = input.h_items;
+  auto reference   = c2h::make_host_buffer<type>(stream, num_items, cuda::no_init);
   std::adjacent_difference(h_in.begin(), h_in.end(), reference.begin(), ref_diff<type>{});
   std::rotate(reference.begin(), reference.begin() + 1, reference.end());
   reference.back() = h_in.back();
 
-  adjacent_difference_subtract_right(in.begin(), num_items, cuda::std::minus<>{});
+  adjacent_difference_subtract_right(in_out.data(), num_items, cuda::std::minus<>{}, stream);
 
-  REQUIRE(reference == in);
+  REQUIRE_THAT_QUIET(in_out, c2h::Equals(stream, reference));
 }
 
 #if TEST_LAUNCH == 0
@@ -191,48 +213,49 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy works with user provided m
          CUB_SMALL,
          types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  c2h::host_vector<type> h_in = in;
-  c2h::host_vector<type> reference(num_items);
+  const auto& h_in = input.h_items;
+  auto reference   = c2h::make_host_buffer<type>(stream, num_items, cuda::no_init);
   std::adjacent_difference(h_in.begin(), h_in.end(), reference.begin(), ref_diff<type>{});
   std::rotate(reference.begin(), reference.begin() + 1, reference.end());
   reference.back() = h_in.back();
 
   size_t expected_allocation_size = 0;
   auto error                      = cub::DeviceAdjacentDifference::SubtractRightCopy(
-    static_cast<void*>(nullptr), expected_allocation_size, in.begin(), out.begin(), num_items, cuda::std::minus<>{});
+    static_cast<void*>(nullptr), expected_allocation_size, in.data(), out.data(), num_items, cuda::std::minus<>{});
   REQUIRE(error == cudaSuccess);
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
-  void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
+  auto d_temp = c2h::make_device_buffer<std::uint8_t>(stream, expected_allocation_size, cuda::no_init);
 
   auto test_subtract_right_copy = [&](const auto& env) {
-    size_t num_bytes = 0;
-    error            = cub::DeviceAdjacentDifference::SubtractRightCopy(
-      static_cast<void*>(nullptr), num_bytes, in.begin(), out.begin(), num_items, cuda::std::minus<>{}, env);
+    const auto launch_stream = cuda::__call_or(cuda::get_stream, c2h::default_stream_ref(), env);
+    size_t num_bytes         = 0;
+    error                    = cub::DeviceAdjacentDifference::SubtractRightCopy(
+      static_cast<void*>(nullptr), num_bytes, in.data(), out.data(), num_items, cuda::std::minus<>{}, env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
     REQUIRE(expected_allocation_size == num_bytes);
 
     error = cub::DeviceAdjacentDifference::SubtractRightCopy(
-      temp_storage, num_bytes, in.begin(), out.begin(), num_items, cuda::std::minus<>{}, env);
+      d_temp.data(), num_bytes, in.data(), out.data(), num_items, cuda::std::minus<>{}, env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
     // Verify result
-    REQUIRE(reference == out);
+    REQUIRE_THAT_QUIET(out, c2h::Equals(launch_stream, reference));
   };
 
+  // The helper may create an independent stream, so complete setup first.
+  stream.sync();
   test_with_custom_streams(test_subtract_right_copy);
 }
 #endif // TEST_LAUNCH == 0
@@ -240,64 +263,69 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy works with user provided m
 CUB_TEST(
   "DeviceAdjacentDifference::SubtractRightCopy works with iterators", "[device][adjacent_difference]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  c2h::host_vector<type> h_in = in;
-  c2h::host_vector<type> reference(num_items);
+  const auto& h_in = input.h_items;
+  auto reference   = c2h::make_host_buffer<type>(stream, num_items, cuda::no_init);
   std::adjacent_difference(h_in.begin(), h_in.end(), reference.begin(), ref_diff<type>{});
   std::rotate(reference.begin(), reference.begin() + 1, reference.end());
   reference.back() = h_in.back();
 
-  adjacent_difference_subtract_right_copy(in.begin(), out.begin(), num_items, cuda::std::minus<>{});
+  adjacent_difference_subtract_right_copy(in.data(), out.data(), num_items, cuda::std::minus<>{}, stream);
 
-  REQUIRE(reference == out);
+  REQUIRE_THAT_QUIET(out, c2h::Equals(stream, reference));
 }
 
 CUB_TEST(
   "DeviceAdjacentDifference::SubtractRight works with pointers", "[device][adjacent_difference]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  auto& in_out        = input.d_items;
 
-  c2h::host_vector<type> h_in = in;
-  c2h::host_vector<type> reference(num_items);
+  const auto& h_in = input.h_items;
+  auto reference   = c2h::make_host_buffer<type>(stream, num_items, cuda::no_init);
   std::adjacent_difference(h_in.begin(), h_in.end(), reference.begin(), ref_diff<type>{});
   std::rotate(reference.begin(), reference.begin() + 1, reference.end());
   reference.back() = h_in.back();
 
-  adjacent_difference_subtract_right(thrust::raw_pointer_cast(in.data()), num_items, cuda::std::minus<>{});
+  adjacent_difference_subtract_right(in_out.data(), num_items, cuda::std::minus<>{}, stream);
 
-  REQUIRE(reference == in);
+  REQUIRE_THAT_QUIET(in_out, c2h::Equals(stream, reference));
 }
 
 CUB_TEST(
   "DeviceAdjacentDifference::SubtractRightCopy works with pointers", "[device][adjacent_difference]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  c2h::host_vector<type> h_in = in;
-  c2h::host_vector<type> reference(num_items);
+  const auto& h_in = input.h_items;
+  auto reference   = c2h::make_host_buffer<type>(stream, num_items, cuda::no_init);
   std::adjacent_difference(h_in.begin(), h_in.end(), reference.begin(), ref_diff<type>{});
   std::rotate(reference.begin(), reference.begin() + 1, reference.end());
   reference.back() = h_in.back();
 
-  adjacent_difference_subtract_right_copy(
-    thrust::raw_pointer_cast(in.data()), thrust::raw_pointer_cast(out.data()), num_items, cuda::std::minus<>{});
+  adjacent_difference_subtract_right_copy(in.data(), out.data(), num_items, cuda::std::minus<>{}, stream);
 
-  REQUIRE(reference == out);
+  REQUIRE_THAT_QUIET(out, c2h::Equals(stream, reference));
 }
 
 struct tuple_diff
@@ -318,25 +346,26 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRight works with zip iterators",
          CUB_SMALL,
          zip_iterators)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using zip_iterator = typename c2h::get<0, TestType>;
   using type         = std::int32_t;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in_a(num_items);
-  c2h::device_vector<type> in_b(num_items);
-  c2h::gen(C2H_SEED(1), in_a, type{-1000}, type{1000});
-  c2h::gen(C2H_SEED(1), in_b, type{-1000}, type{1000});
+  auto input_a        = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items, type{-1000}, type{1000});
+  auto& in_a          = input_a.d_items;
+  auto input_b        = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items, type{-1000}, type{1000});
+  auto& in_b          = input_b.d_items;
 
-  c2h::host_vector<type> reference_a = in_a;
-  c2h::host_vector<type> reference_b = in_b;
+  auto& reference_a = input_a.h_items;
+  auto& reference_b = input_b.h_items;
   std::adjacent_difference(reference_a.rbegin(), reference_a.rend(), reference_a.rbegin());
   std::adjacent_difference(reference_b.rbegin(), reference_b.rend(), reference_b.rbegin());
 
-  adjacent_difference_subtract_right(
-    zip_iterator{thrust::raw_pointer_cast(in_a.data()), thrust::raw_pointer_cast(in_b.data())}, num_items, tuple_diff{});
+  adjacent_difference_subtract_right(zip_iterator{in_a.data(), in_b.data()}, num_items, tuple_diff{}, stream);
 
-  REQUIRE(reference_a == in_a);
-  REQUIRE(reference_b == in_b);
+  REQUIRE_THAT_QUIET(in_a, c2h::Equals(stream, reference_a));
+  REQUIRE_THAT_QUIET(in_b, c2h::Equals(stream, reference_b));
 }
 
 CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy works with zip iterators",
@@ -344,30 +373,29 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy works with zip iterators",
          CUB_SMALL,
          zip_iterators)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using zip_iterator = typename c2h::get<0, TestType>;
   using type         = std::int32_t;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in_a(num_items);
-  c2h::device_vector<type> in_b(num_items);
-  c2h::device_vector<type> out_a(num_items);
-  c2h::device_vector<type> out_b(num_items);
-  c2h::gen(C2H_SEED(1), in_a, type{-1000}, type{1000});
-  c2h::gen(C2H_SEED(1), in_b, type{-1000}, type{1000});
+  auto input_a        = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items, type{-1000}, type{1000});
+  auto& in_a          = input_a.d_items;
+  auto input_b        = c2h::gen_buffers<type>(stream, C2H_SEED(1), num_items, type{-1000}, type{1000});
+  auto& in_b          = input_b.d_items;
+  auto out_a          = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  auto out_b          = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  c2h::host_vector<type> reference_a = in_a;
-  c2h::host_vector<type> reference_b = in_b;
+  auto& reference_a = input_a.h_items;
+  auto& reference_b = input_b.h_items;
   std::adjacent_difference(reference_a.rbegin(), reference_a.rend(), reference_a.rbegin());
   std::adjacent_difference(reference_b.rbegin(), reference_b.rend(), reference_b.rbegin());
 
   adjacent_difference_subtract_right_copy(
-    zip_iterator{thrust::raw_pointer_cast(in_a.data()), thrust::raw_pointer_cast(in_b.data())},
-    zip_iterator{thrust::raw_pointer_cast(out_a.data()), thrust::raw_pointer_cast(out_b.data())},
-    num_items,
-    tuple_diff{});
+    zip_iterator{in_a.data(), in_b.data()}, zip_iterator{out_a.data(), out_b.data()}, num_items, tuple_diff{}, stream);
 
-  REQUIRE(reference_a == out_a);
-  REQUIRE(reference_b == out_b);
+  REQUIRE_THAT_QUIET(out_a, c2h::Equals(stream, reference_a));
+  REQUIRE_THAT_QUIET(out_b, c2h::Equals(stream, reference_b));
 }
 
 _CCCL_SUPPRESS_DEPRECATED_PUSH
@@ -402,21 +430,23 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRight works with custom difference",
          CUB_SMALL,
          all_types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   constexpr int num_items = 5; // GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto input              = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  auto& in_out            = input.d_items;
 
-  c2h::host_vector<type> h_in = in;
-  c2h::host_vector<type> reference(num_items);
+  const auto& h_in = input.h_items;
+  auto reference   = c2h::make_host_buffer<type>(stream, num_items, cuda::no_init);
   std::adjacent_difference(h_in.begin(), h_in.end(), reference.begin(), ref_diff<type>{});
   std::rotate(reference.begin(), reference.begin() + 1, reference.end());
   reference.back() = h_in.back();
 
-  adjacent_difference_subtract_right(in.begin(), num_items, cust_diff{});
+  adjacent_difference_subtract_right(in_out.data(), num_items, cust_diff{}, stream);
 
-  REQUIRE(reference == in);
+  REQUIRE_THAT_QUIET(in_out, c2h::Equals(stream, reference));
 }
 
 CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy works with custom difference",
@@ -424,22 +454,24 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy works with custom differen
          CUB_SMALL,
          types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  c2h::host_vector<type> h_in = in;
-  c2h::host_vector<type> reference(num_items);
+  const auto& h_in = input.h_items;
+  auto reference   = c2h::make_host_buffer<type>(stream, num_items, cuda::no_init);
   std::adjacent_difference(h_in.begin(), h_in.end(), reference.begin(), ref_diff<type>{});
   std::rotate(reference.begin(), reference.begin() + 1, reference.end());
   reference.back() = h_in.back();
 
-  adjacent_difference_subtract_right_copy(in.begin(), out.begin(), num_items, cust_diff{});
+  adjacent_difference_subtract_right_copy(in.data(), out.data(), num_items, cust_diff{}, stream);
 
-  REQUIRE(reference == out);
+  REQUIRE_THAT_QUIET(out, c2h::Equals(stream, reference));
 }
 
 template <class T>
@@ -454,6 +486,7 @@ struct convertible_from_T
   __host__ __device__ convertible_from_T& operator=(const T& val) noexcept
   {
     val_ = val;
+    return *this;
   }
   // Converting back to T helps satisfy all the machinery that T supports
   __host__ __device__ operator T() const noexcept
@@ -467,22 +500,24 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy works with a different out
          CUB_SMALL,
          types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<convertible_from_T<type>> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<convertible_from_T<type>>(stream, num_items, cuda::no_init);
 
-  c2h::host_vector<type> h_in = in;
-  c2h::host_vector<type> reference(num_items);
+  const auto& h_in = input.h_items;
+  auto reference   = c2h::make_host_buffer<convertible_from_T<type>>(stream, num_items, cuda::no_init);
   std::adjacent_difference(h_in.begin(), h_in.end(), reference.begin(), ref_diff<type>{});
   std::rotate(reference.begin(), reference.begin() + 1, reference.end());
   reference.back() = h_in.back();
 
-  adjacent_difference_subtract_right_copy(in.begin(), out.begin(), num_items, cust_diff{});
+  adjacent_difference_subtract_right_copy(in.data(), out.data(), num_items, cust_diff{}, stream);
 
-  REQUIRE(reference == out);
+  REQUIRE_THAT_QUIET(out, c2h::Equals(stream, reference));
 }
 
 struct check_difference
@@ -505,13 +540,17 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy works with large indexes",
          "[device][adjacent_difference][skip-cs-racecheck][skip-cs-initcheck][skip-cs-synccheck]",
          CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr cuda::std::size_t num_items = 1ll << 33;
-  c2h::device_vector<int> error(1);
-  int* d_error = thrust::raw_pointer_cast(error.data());
+  auto error                            = c2h::make_device_buffer<int>(stream, 1, 0);
   adjacent_difference_subtract_right_copy(
-    cuda::counting_iterator<cuda::std::size_t>{0}, cuda::discard_iterator{}, num_items, check_difference{d_error});
-  const int h_error = error[0];
-  REQUIRE(h_error == 0);
+    cuda::counting_iterator<cuda::std::size_t>{0},
+    cuda::discard_iterator{},
+    num_items,
+    check_difference{error.data()},
+    stream);
+  REQUIRE(c2h::read_single(stream, error) == 0);
 }
 
 struct invocation_counter
@@ -536,13 +575,16 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRightCopy uses right number of invoc
          "[device][adjacent_difference]",
          CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<unsigned long long> counts(1, 0);
+  auto counts         = c2h::make_device_buffer<unsigned long long>(stream, 1, 0ull);
   adjacent_difference_subtract_right_copy(
     cuda::counting_iterator<cuda::std::size_t>{0},
     cuda::discard_iterator(),
     num_items,
-    invocation_counter{thrust::raw_pointer_cast(counts.data())});
+    invocation_counter{counts.data()},
+    stream);
 
-  REQUIRE(counts.front() == static_cast<unsigned long long>(num_items - 1));
+  REQUIRE(c2h::read_single(stream, counts) == static_cast<unsigned long long>(num_items - 1));
 }
