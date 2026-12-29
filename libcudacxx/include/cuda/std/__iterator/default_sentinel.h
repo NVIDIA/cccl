@@ -27,7 +27,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 struct default_sentinel_t
 {};
-inline constexpr default_sentinel_t default_sentinel{};
+_CCCL_GLOBAL_CONSTANT default_sentinel_t default_sentinel{};
 
 _CCCL_END_NAMESPACE_CUDA_STD
 
