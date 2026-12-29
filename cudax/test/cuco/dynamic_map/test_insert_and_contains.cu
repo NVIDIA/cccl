@@ -23,13 +23,16 @@
 
 #include "test_common.cuh"
 
-using pair_types =
+// %PARAM% TEST_PAIR_TYPE pair 0:1:2:3:4
+
+using all_pair_types =
   c2h::type_list<cuda::std::pair<cuda::std::int32_t, cuda::std::int32_t>,
                  cuda::std::pair<cuda::std::int32_t, float>,
                  cuda::std::pair<cuda::std::int32_t, cuda::std::int64_t>,
                  cuda::std::pair<cuda::std::int64_t, cuda::std::int32_t>,
                  cuda::std::pair<cuda::std::int64_t, cuda::std::int64_t>>;
-using cg_sizes = c2h::type_list<int_c<1>, int_c<4>>;
+using pair_types = c2h::type_list<c2h::get<TEST_PAIR_TYPE, all_pair_types>>;
+using cg_sizes   = c2h::type_list<int_c<1>, int_c<4>>;
 
 // Row `i` repeats one of 17 keys from `first_key` on.
 template <class Pair>
@@ -99,8 +102,10 @@ C2H_TEST("dynamic_map insert and contains", "[container]", pair_types, cg_sizes)
   REQUIRE(context.matches(found.data(), num_queries + 17, num_keys + 17));
 }
 
-using small_pair_types = c2h::type_list<cuda::std::pair<cuda::std::int8_t, cuda::std::int8_t>,
-                                        cuda::std::pair<cuda::std::int16_t, cuda::std::int16_t>>;
+#if TEST_PAIR_TYPE == 1 || TEST_PAIR_TYPE == 2
+using all_small_pair_types = c2h::type_list<cuda::std::pair<cuda::std::int8_t, cuda::std::int8_t>,
+                                            cuda::std::pair<cuda::std::int16_t, cuda::std::int16_t>>;
+using small_pair_types     = c2h::type_list<c2h::get<TEST_PAIR_TYPE - 1, all_small_pair_types>>;
 
 C2H_TEST("dynamic_map with slots of two and four bytes", "[container]", small_pair_types, cg_sizes)
 {
@@ -123,8 +128,10 @@ C2H_TEST("dynamic_map with slots of two and four bytes", "[container]", small_pa
   map.contains(context.stream, keys, keys + num_queries, found.begin());
   REQUIRE(context.matches(found.data(), num_queries, num_keys));
 }
+#endif // TEST_PAIR_TYPE == 1 || TEST_PAIR_TYPE == 2
 
-#if _CCCL_HAS_EXCEPTIONS()
+#if TEST_PAIR_TYPE == 0
+#  if _CCCL_HAS_EXCEPTIONS()
 C2H_TEST("dynamic_map contains reports launch failures", "[container]")
 {
   using pair_type       = cuda::std::pair<cuda::std::int32_t, cuda::std::int32_t>;
@@ -156,24 +163,7 @@ C2H_TEST("dynamic_map contains reports launch failures", "[container]")
   map.contains(context.stream, keys, keys + 2 * num_keys, found.begin());
   REQUIRE(context.matches(found.data(), 2 * num_keys, num_keys));
 }
-#endif // _CCCL_HAS_EXCEPTIONS()
-
-C2H_TEST("dynamic_map one insert call much larger than the map", "[container]")
-{
-  using pair_type = cuda::std::pair<cuda::std::int64_t, cuda::std::int64_t>;
-  // The map makes room for a part of the call, counts the pairs that it added, and grows again for the rest.
-  constexpr int num_keys = 300'000;
-  test_context context;
-  auto map        = context.make_map<map_of<pair_type>>(0);
-  const auto rows = rows_from<pair_type>(0);
-  const auto keys = cuda::counting_iterator<cuda::std::int64_t>{0};
-  auto found      = cuda::make_buffer<int>(context.stream, context.mr, 2 * num_keys, 7);
-
-  REQUIRE(map.insert(context.stream, rows, rows + num_keys) == num_keys);
-  REQUIRE(map.size() == num_keys);
-  map.contains(context.stream, keys, keys + 2 * num_keys, found.begin());
-  REQUIRE(context.matches(found.data(), 2 * num_keys, num_keys));
-}
+#  endif // _CCCL_HAS_EXCEPTIONS()
 
 C2H_TEST("dynamic_map operations on another stream", "[container][stream]")
 {
@@ -196,6 +186,25 @@ C2H_TEST("dynamic_map operations on another stream", "[container][stream]")
   REQUIRE(map.insert(context.stream, rows + num_keys, rows + 2 * num_keys) == num_keys);
   map.contains(other, keys, keys + 4 * num_keys, found.begin());
   REQUIRE(context.matches(found.data(), 4 * num_keys, 2 * num_keys));
+}
+#endif // TEST_PAIR_TYPE == 0
+
+#if TEST_PAIR_TYPE == 4
+C2H_TEST("dynamic_map one insert call much larger than the map", "[container]")
+{
+  using pair_type = cuda::std::pair<cuda::std::int64_t, cuda::std::int64_t>;
+  // The map makes room for a part of the call, counts the pairs that it added, and grows again for the rest.
+  constexpr int num_keys = 300'000;
+  test_context context;
+  auto map        = context.make_map<map_of<pair_type>>(0);
+  const auto rows = rows_from<pair_type>(0);
+  const auto keys = cuda::counting_iterator<cuda::std::int64_t>{0};
+  auto found      = cuda::make_buffer<int>(context.stream, context.mr, 2 * num_keys, 7);
+
+  REQUIRE(map.insert(context.stream, rows, rows + num_keys) == num_keys);
+  REQUIRE(map.size() == num_keys);
+  map.contains(context.stream, keys, keys + 2 * num_keys, found.begin());
+  REQUIRE(context.matches(found.data(), 2 * num_keys, num_keys));
 }
 
 // A hash whose low `Shift` bits are zero: it selects one stripe in `2^Shift`.
@@ -237,7 +246,7 @@ C2H_TEST("dynamic_map with a hash that does not spread the keys", "[container][h
     REQUIRE(context.matches(found.data(), 2 * num_keys, num_keys));
   }
 
-#if _CCCL_HAS_EXCEPTIONS()
+#  if _CCCL_HAS_EXCEPTIONS()
   SECTION("growth does not spread the keys")
   {
     // Every key belongs to the same stripe, whatever the number of stripes. The first call fills it.
@@ -251,5 +260,6 @@ C2H_TEST("dynamic_map with a hash that does not spread the keys", "[container][h
     map.contains(context.stream, keys, keys + 2 * num_keys, found.begin());
     REQUIRE(context.matches(found.data(), 2 * num_keys, num_fitting));
   }
-#endif // _CCCL_HAS_EXCEPTIONS()
+#  endif // _CCCL_HAS_EXCEPTIONS()
 }
+#endif // TEST_PAIR_TYPE == 4
