@@ -915,6 +915,38 @@ UNITTEST("set_symbol on graph_task and graph_task<>")
 #  if !defined(CUDASTF_DISABLE_CODE_GENERATION) && _CCCL_CUDA_COMPILATION()
 namespace reserved
 {
+_CCCL_HOST_API inline void unit_test_retained_executable()
+{
+  const async_resources_handle handle;
+  int* values = nullptr;
+  cuda_safe_call(cudaMalloc(&values, 2 * sizeof(int)));
+  cuda_safe_call(cudaMemset(values, 0, 2 * sizeof(int)));
+
+  auto instantiate = [&](int* ptr) {
+    graph_ctx ctx(handle);
+    auto x = ctx.logical_data(make_slice(ptr, 1), data_place::current_device());
+    ctx.parallel_for(x.shape(), x.rw())->*[] _CCCL_DEVICE(size_t i, slice<int> a) {
+      a(i) += 1;
+    };
+    return ctx.instantiate();
+  };
+
+  const auto first  = instantiate(values);
+  const auto second = instantiate(values + 1);
+  cuda_safe_call(cudaGraphLaunch(*first, nullptr));
+  cuda_safe_call(cudaGraphLaunch(*second, nullptr));
+  int result[2] = {};
+  cuda_safe_call(cudaMemcpy(result, values, sizeof(result), cudaMemcpyDeviceToHost));
+  cuda_safe_call(cudaFree(values));
+  EXPECT(result[0] == 1);
+  EXPECT(result[1] == 1);
+}
+
+UNITTEST("a retained graph executable keeps its original arguments")
+{
+  ::cuda::experimental::stf::reserved::unit_test_retained_executable();
+};
+
 _CCCL_HOST_API inline void unit_test_graph_stage()
 {
   graph_ctx ctx;
