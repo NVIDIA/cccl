@@ -8,9 +8,13 @@
 
 #include <thrust/device_vector.h>
 #include <thrust/equal.h>
+#include <thrust/iterator/iterator_adaptor.h>
 
 #include <cuda/std/cstdint>
+#include <cuda/std/functional>
 #include <cuda/std/utility>
+
+#include <nv/target>
 
 #include <climits>
 #include <cstddef>
@@ -624,4 +628,51 @@ CUB_TEST("DeviceSegmentedReduce::ArgMax legacy size-query is unambiguous", "[seg
   REQUIRE(
     cudaSuccess
     == cub::DeviceSegmentedReduce::ArgMax(d_temp_storage, temp_storage_bytes, d_in, d_out, n, d_offsets, d_offsets));
+}
+
+struct batch_iterator
+    : thrust::iterator_adaptor<batch_iterator,
+                               int*,
+                               int,
+                               thrust::device_system_tag,
+                               thrust::random_access_traversal_tag,
+                               int&,
+                               std::ptrdiff_t>
+{
+  int* advances;
+  int length;
+
+  batch_iterator() = default;
+
+  __host__ __device__ batch_iterator(int* data, int* count, int size)
+      : iterator_adaptor(data)
+      , advances(count)
+      , length(size)
+  {}
+
+  __host__ __device__ batch_iterator& operator+=(std::ptrdiff_t n)
+  {
+    // Record invalid host advances without forming a pointer past the end of the allocation.
+    NV_IF_TARGET(NV_IS_HOST, (++*advances; if (n > length) { return *this; }))
+    iterator_adaptor::operator+=(n);
+    return *this;
+  }
+};
+
+CUB_TEST("Fixed-size reduction advances iterators only between batches", "[segmented_reduce][device]", CUB_SMALL)
+{
+  const int size = GENERATE(3, 33, 513, 4609);
+  c2h::device_vector<int> input(2 * size, 3);
+  c2h::device_vector<int> output(2);
+  int input_advances  = 0;
+  int output_advances = 0;
+  batch_iterator first{thrust::raw_pointer_cast(input.data()), &input_advances, 2 * size};
+  batch_iterator result{thrust::raw_pointer_cast(output.data()), &output_advances, 2};
+
+  const auto status = cub::DeviceSegmentedReduce::Reduce(first, result, 2, size, cuda::std::plus<int>{}, 5);
+  REQUIRE(status == cudaSuccess);
+  REQUIRE(output[0] == 3 * size + 5);
+  REQUIRE(output[1] == 3 * size + 5);
+  CHECK(input_advances == 0);
+  CHECK(output_advances == 0);
 }

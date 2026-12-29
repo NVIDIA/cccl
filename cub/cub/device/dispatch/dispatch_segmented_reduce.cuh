@@ -824,8 +824,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
         return error;
       }
 
-      d_in += num_segments_per_invocation * segment_size; // NOLINT(bugprone-misplaced-widening-cast)
-      d_out += num_segments_per_invocation;
+      if (invocation_index + 1 < num_invocations)
+      {
+        d_in += num_current_segments * segment_size; // NOLINT(bugprone-misplaced-widening-cast)
+        d_out += num_current_segments;
+      }
 
       if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
       {
@@ -929,8 +932,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
       return error;
     }
 
-    d_in += num_segments_per_invocation * segment_size; // NOLINT(bugprone-misplaced-widening-cast)
-    d_out += num_segments_per_invocation;
+    if (invocation_index + 1 < num_invocations)
+    {
+      d_in += num_current_segments * segment_size; // NOLINT(bugprone-misplaced-widening-cast)
+      d_out += num_current_segments;
+    }
 
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
