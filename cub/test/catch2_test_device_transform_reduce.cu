@@ -5,16 +5,20 @@
 
 #include <cub/device/device_reduce.cuh>
 
-#include <thrust/memory.h>
-
+#include <cuda/buffer>
 #include <cuda/std/functional>
 
+#include <algorithm>
 #include <cstdint>
+#include <numeric>
 
-#include "catch2_test_device_reduce.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::TransformReduce, device_transform_reduce);
 
@@ -33,9 +37,9 @@ struct square_t
 
 CUB_TEST("Device transform reduce works with pointers", "[reduce][device]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using item_t         = c2h::get<0, TestType>;
-  using init_value_t   = item_t;
-  using offset_t       = std::int32_t;
   using reduction_op_t = cuda::std::plus<>;
   using transform_op_t = square_t<item_t>;
 
@@ -45,44 +49,41 @@ CUB_TEST("Device transform reduce works with pointers", "[reduce][device]", CUB_
   const int num_items = GENERATE_COPY(take(3, random(min_items, max_items)));
 
   const item_t init{42};
-  c2h::device_vector<item_t> out(1);
-  c2h::device_vector<item_t> in(num_items + 1);
-  c2h::gen(C2H_SEED(2), in);
-
-  item_t* d_in  = thrust::raw_pointer_cast(in.data());
-  item_t* d_out = thrust::raw_pointer_cast(out.data());
-
-  const c2h::host_vector<item_t> h_in = in;
-  c2h::host_vector<item_t> h_transformed_in(h_in.size() - 1);
+  auto input            = c2h::gen_buffers<item_t>(stream, C2H_SEED(2), num_items + 1);
+  const auto& in        = input.d_items;
+  const auto& h_in      = input.h_items;
+  auto out              = c2h::make_device_buffer<item_t>(stream, 1, cuda::no_init);
+  auto h_transformed_in = c2h::make_host_buffer<item_t>(stream, num_items, cuda::no_init);
 
   SECTION("when aligned")
   {
-    device_transform_reduce(d_in, d_out, num_items, reduction_op_t{}, transform_op_t{}, init);
+    device_transform_reduce(in.data(), out.data(), num_items, reduction_op_t{}, transform_op_t{}, init, stream);
 
     std::transform(h_in.begin(), h_in.end() - 1, h_transformed_in.begin(), transform_op_t{});
     const item_t expected = std::accumulate(h_transformed_in.begin(), h_transformed_in.end(), init);
 
     INFO("num_items: " << num_items);
-    REQUIRE(expected == out[0]);
+    REQUIRE(expected == c2h::read_single(stream, out));
   }
 
   SECTION("when unaligned")
   {
-    device_transform_reduce(d_in + 1, d_out, num_items, reduction_op_t{}, transform_op_t{}, init);
+    device_transform_reduce(in.data() + 1, out.data(), num_items, reduction_op_t{}, transform_op_t{}, init, stream);
 
     std::transform(h_in.begin() + 1, h_in.end(), h_transformed_in.begin(), transform_op_t{});
     const item_t expected = std::accumulate(h_transformed_in.begin(), h_transformed_in.end(), init);
 
     INFO("num_items: " << num_items);
-    REQUIRE(expected == out[0]);
+    REQUIRE(expected == c2h::read_single(stream, out));
   }
 }
 
 CUB_TEST("Device transform reduce works with iterators", "[reduce][device]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using item_t         = c2h::get<0, TestType>;
   using init_value_t   = item_t;
-  using offset_t       = std::int32_t;
   using reduction_op_t = cuda::std::plus<>;
   using transform_op_t = square_t<item_t>;
 
@@ -92,13 +93,14 @@ CUB_TEST("Device transform reduce works with iterators", "[reduce][device]", CUB
   const int num_items = GENERATE_COPY(take(3, random(min_items, max_items)));
 
   const item_t magic_val{2};
-  c2h::device_vector<item_t> in(num_items, magic_val);
-  c2h::device_vector<item_t> out(1);
+  const auto in = c2h::make_device_buffer<item_t>(stream, num_items, magic_val);
+  auto out      = c2h::make_device_buffer<item_t>(stream, 1, cuda::no_init);
 
-  device_transform_reduce(in.begin(), out.begin(), num_items, reduction_op_t{}, transform_op_t{}, init_value_t{});
+  device_transform_reduce(
+    in.begin(), out.begin(), num_items, reduction_op_t{}, transform_op_t{}, init_value_t{}, stream);
 
   const item_t expected = num_items * magic_val * magic_val;
-  const item_t actual   = out[0];
+  const item_t actual   = c2h::read_single(stream, out);
 
   INFO("num_items: " << num_items);
   REQUIRE(expected == actual);
@@ -192,6 +194,8 @@ struct reduction_op_t
 
 CUB_TEST("Device transform reduce doesn't let input type into reduction op", "[reduce][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr int max_items = 5000000;
   constexpr int min_items = 1;
 
@@ -200,16 +204,13 @@ CUB_TEST("Device transform reduce doesn't let input type into reduction op", "[r
   const init_value_t init{3, 3};
   const input_t magic_val{2, 2};
 
-  c2h::device_vector<input_t> in(num_items, magic_val);
-  c2h::device_vector<output_t> out(1);
+  const auto in = c2h::make_device_buffer<input_t>(stream, num_items, magic_val);
+  auto out      = c2h::make_device_buffer<output_t>(stream, 1, cuda::no_init);
 
-  input_t* d_in   = thrust::raw_pointer_cast(in.data());
-  output_t* d_out = thrust::raw_pointer_cast(out.data());
-
-  device_transform_reduce(d_in, d_out, num_items, reduction_op_t{}, transform_op_t{}, init);
+  device_transform_reduce(in.data(), out.data(), num_items, reduction_op_t{}, transform_op_t{}, init, stream);
 
   const std::uint64_t expected = (static_cast<std::uint64_t>(num_items) * magic_val.a * magic_val.a) + init.a;
-  const output_t actual        = out[0];
+  const output_t actual        = c2h::read_single(stream, out);
 
   INFO("num_items: " << num_items);
   REQUIRE(expected == actual.a);
