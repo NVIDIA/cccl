@@ -407,15 +407,14 @@ StoreDirectWarpStriped(int linear_tid, OutputIteratorT block_itr, T (&items)[Ite
   const int wid         = linear_tid >> detail::log2_warp_threads;
   const int warp_offset = wid * detail::warp_threads * ItemsPerThread;
 
-  OutputIteratorT thread_itr = block_itr + warp_offset + tid;
-
-  // Store directly in warp-striped order
+  // Inactive warps must not advance the iterator past the end of a partial tile.
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int ITEM = 0; ITEM < ItemsPerThread; ITEM++)
   {
-    if (warp_offset + tid + (ITEM * detail::warp_threads) < valid_items)
+    const int dst_pos = warp_offset + tid + (ITEM * detail::warp_threads);
+    if (dst_pos < valid_items)
     {
-      thread_itr[(ITEM * detail::warp_threads)] = items[ITEM]; // NOLINT(bugprone-misplaced-widening-cast)
+      block_itr[dst_pos] = items[ITEM];
     }
   }
 }

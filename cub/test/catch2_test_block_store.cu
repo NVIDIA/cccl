@@ -10,9 +10,12 @@
 #include <thrust/copy.h> // IWYU pragma: keep
 #include <thrust/device_vector.h>
 #include <thrust/fill.h> // IWYU pragma: keep
+#include <thrust/iterator/iterator_adaptor.h>
 #include <thrust/memory.h>
 
 #include <cuda/std/span> // IWYU pragma: keep
+
+#include <nv/target>
 
 #include <cstdint>
 #include <ostream>
@@ -54,7 +57,7 @@ __global__ void kernel(std::integral_constant<bool, true>, InputIteratorT input,
   __shared__ storage_t storage;
   block_store_t block_store(storage);
 
-  input_t data[ItemsPerThread];
+  input_t data[ItemsPerThread]{};
 
   for (int i = 0; i < ItemsPerThread; i++)
   {
@@ -310,6 +313,48 @@ CUB_TEST("Block store works with caching iterators", "[store][block]", CUB_SMALL
 }
 
 #if IPT == 1
+// The allocation spans a full tile so that even incorrect advances are safe to observe.
+struct checked_output : thrust::iterator_adaptor<checked_output, int*>
+{
+  int* end;
+  int* invalid_advances;
+
+  __host__ __device__ checked_output() = default;
+
+  __host__ __device__ checked_output(int* first, int size, int* errors)
+      : iterator_adaptor(first)
+      , end(first + size)
+      , invalid_advances(errors)
+  {}
+
+  __host__ __device__ void advance(difference_type n)
+  {
+    base_reference() += n;
+    if (base() > end)
+    {
+      NV_IF_TARGET(NV_IS_DEVICE, (atomicAdd(invalid_advances, 1);))
+    }
+  }
+};
+
+CUB_TEST_CASE("Guarded warp stores keep inactive lanes within the output range", "[store][block]", CUB_SMALL)
+{
+  const int size = GENERATE(0, 1, 31, 32, 33, 505, 544, 545);
+  CAPTURE(size);
+  c2h::device_vector<int> input(size);
+  c2h::gen(C2H_SEED(1), input);
+  c2h::device_vector<int> output(256 * 17, -1);
+  c2h::device_vector<int> invalid_advances(1, 0);
+  const checked_output out{
+    thrust::raw_pointer_cast(output.data()), size, thrust::raw_pointer_cast(invalid_advances.data())};
+
+  block_store<17, 256, cub::BLOCK_STORE_WARP_TRANSPOSE>(thrust::raw_pointer_cast(input.data()), out, size);
+
+  input.resize(output.size(), -1);
+  REQUIRE(input == output);
+  REQUIRE(invalid_advances[0] == 0);
+}
+
 CUB_TEST("Vectorized block store with different alignment cases",
          "[store][block]",
          CUB_SMALL,
