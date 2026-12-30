@@ -29,7 +29,6 @@
 
 #include <cuda/__algorithm/copy.h>
 #include <cuda/__cmath/pow2.h>
-#include <cuda/__cmath/round_up.h>
 #include <cuda/__container/buffer.h>
 #include <cuda/__driver/driver_api.h>
 #include <cuda/__hierarchy/level_dimensions.h>
@@ -136,17 +135,6 @@ private:
   __probing_scheme_type __probing_scheme;
   mutable _MemoryResource __memory_resource;
   ::cuda::device_buffer<__value_type> __slots;
-
-  // Subword atomics read the entire last 32-bit word. Fill the allocation padding
-  // along with the slots, but keep the logical capacity for probing.
-  [[nodiscard]] _CCCL_HOST_API static constexpr __size_type __slot_fill_count(__size_type __capacity) noexcept
-  {
-    if constexpr (!__has_payload && sizeof(__value_type) < 4)
-    {
-      return ::cuda::round_up(__capacity, __storage_alignment / sizeof(__value_type));
-    }
-    return __capacity;
-  }
 
   //! @brief Computes the number of buckets for a requested capacity.
   [[nodiscard]] _CCCL_HOST_API static __size_type __compute_num_buckets(__size_type __requested_capacity)
@@ -308,7 +296,7 @@ public:
       CUB_NS_QUALIFIER::DeviceTransform::Fill,
       "cuco: failed to clear slot storage",
       __slots.data(),
-      __slot_fill_count(__n),
+      __n,
       __empty_slot_sentinel,
       __stream);
   }
@@ -661,7 +649,7 @@ public:
       CUB_NS_QUALIFIER::DeviceTransform::Fill,
       "cuco: failed to initialize rehashed slot storage",
       __new_slots.data(),
-      __slot_fill_count(__new_capacity),
+      __new_capacity,
       __empty_slot_sentinel,
       __stream);
 

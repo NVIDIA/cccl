@@ -114,9 +114,9 @@ public:
   //!
   //! @pre The storage size is a valid capacity for this probing scheme and bucket size.
   //! @pre The storage pointer is aligned to at least `max(sizeof(key_type), 4)` bytes.
-  //! @pre The backing allocation includes the complete final 32-bit word for 1- and 2-byte keys.
-  //! Round its byte count up to a multiple of four while retaining the logical span size.
-  //! Initialize the padding too. Atomic updates read the whole word, so no other data may share it.
+  //! @pre The backing allocation includes the complete final 32-bit word for 1- and 2-byte keys;
+  //! round its byte count up to a multiple of four while retaining the logical span size.
+  //! Atomic updates may access this padding, which must not contain independently accessed data.
   //! @pre Each slot contains the empty sentinel or a key inserted using the same configuration.
   //!
   //! @param[in] __empty_key_sentinel Reserved key value marking empty slots
