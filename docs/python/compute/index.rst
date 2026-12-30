@@ -309,8 +309,10 @@ Each algorithm computes a cache key from:
 
 Note that array *contents* or *pointers* are not part of the cache key—only
 the array's type, dtype and whether it is contiguous. Calls with different
-contiguous arrays of the same type can use the same compiled build. Non-contiguous
-arrays are not supported and raise a ``ValueError``.
+contiguous arrays of the same type can use the same compiled build. Passing a
+non-contiguous array to an algorithm or a ``make_*`` function raises a
+``ValueError``. Arrays wrapped in an iterator, or passed to an already built
+algorithm object, must also be contiguous, but this is not checked.
 
 .. _cuda.compute.multi_gpu:
 

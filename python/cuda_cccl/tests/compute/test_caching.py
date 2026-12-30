@@ -393,6 +393,9 @@ def test_cached_algorithm_rejects_non_contiguous_array(run):
         run(_ArrayView(base, (8,), strides=(8,)))
 
 
+@pytest.mark.thread_unsafe(
+    reason="Clears the process-wide caches, which a concurrent instance may be using."
+)
 @pytest.mark.parametrize("warm", [False, True], ids=["cold", "warm"])
 @pytest.mark.parametrize(
     "shape, strides",
