@@ -9,6 +9,8 @@
 #define CUB_STDERR
 
 #include <cub/block/block_merge_sort.cuh>
+#include <cub/block/block_store.cuh>
+#include <cub/detail/null_type.cuh>
 
 #include <thrust/memory.h>
 
@@ -296,6 +298,74 @@ CUB_TEST("Block merge sort can sort keys in partial tiles",
   block_merge_sort<params::items_per_thread, params::threads_in_block>(d_keys, action_t{});
 
   REQUIRE(h_reference == d_keys);
+}
+
+struct checked_index_less
+{
+  int* invalid;
+  int valid_items;
+
+  // Keep a call inside the conditional comparison in the serial merge.
+  __device__ __noinline__ bool operator()(int lhs, int rhs) const
+  {
+    if (lhs < 1 || lhs > valid_items || rhs < 1 || rhs > valid_items)
+    {
+      invalid[threadIdx.x] = 1;
+    }
+
+    return lhs % 7 < rhs % 7;
+  }
+};
+
+template <int Threads, int Items>
+__global__ void sort_and_store_partial_tile(int* output, int* invalid, int valid_items)
+{
+  using sort_t  = cub::BlockMergeSort<int, Threads, Items, cub::NullType, 1, 1, false>;
+  using store_t = cub::BlockStore<int, Threads, Items, cub::BLOCK_STORE_WARP_TRANSPOSE>;
+  __shared__ union
+  {
+    typename sort_t::TempStorage sort;
+    typename store_t::TempStorage store;
+  } temp;
+
+  int keys[Items];
+  for (int i = 0; i < Items; ++i)
+  {
+    const int idx = static_cast<int>(threadIdx.x) * Items + i;
+    keys[i]       = idx < valid_items ? idx + 1 : 0;
+  }
+
+  sort_t(temp.sort).StableSort(keys, checked_index_less{invalid, valid_items}, valid_items);
+  __syncthreads();
+  store_t(temp.store).Store(output, keys, valid_items);
+}
+
+CUB_TEST("Block merge sort keeps all lanes available for a guarded warp store", "[merge sort][block]", CUB_SMALL)
+{
+  constexpr int threads = THREADS_IN_BLOCK;
+  constexpr int items   = 17;
+
+  // With 505 keys the first warp's last two lanes have no input, but each must
+  // write 15 valid keys after the transpose. Also exercise both sides of 30 * 17.
+  const int valid_items = GENERATE(393, 495, 505, 507, 510, 511, 544);
+
+  c2h::device_vector<int> output(threads * items, -1);
+  c2h::device_vector<int> invalid(threads, 0);
+  sort_and_store_partial_tile<threads, items>
+    <<<1, threads>>>(thrust::raw_pointer_cast(output.data()), thrust::raw_pointer_cast(invalid.data()), valid_items);
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE(invalid == c2h::host_vector<int>(threads, 0));
+
+  c2h::host_vector<int> expected(threads * items, -1);
+  for (int idx = 0; idx < valid_items; ++idx)
+  {
+    expected[idx] = idx + 1;
+  }
+  std::stable_sort(expected.begin(), expected.begin() + valid_items, [](int lhs, int rhs) {
+    return lhs % 7 < rhs % 7;
+  });
+  REQUIRE(expected == output);
 }
 
 CUB_TEST("Block merge sort can sort keys in full tiles",

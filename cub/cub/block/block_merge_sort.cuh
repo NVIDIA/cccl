@@ -62,7 +62,12 @@ MergePath(KeyIt1 keys1, KeyIt2 keys2, OffsetT keys1_count, OffsetT keys2_count, 
 
 namespace detail
 {
-template <bool Unroll = detail::sort_unroll_default, typename KeyIt, typename KeyT, typename CompareOp, int ItemsPerThread>
+template <bool Unroll          = detail::sort_unroll_default,
+          bool SyncComparisons = false,
+          typename KeyIt,
+          typename KeyT,
+          typename CompareOp,
+          int ItemsPerThread>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void serial_merge(
   KeyIt keys_shared,
   int keys1_beg,
@@ -84,7 +89,19 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void serial_merge(
   _CCCL_PRAGMA_UNROLL(unroll)
   for (int item = 0; item < ItemsPerThread; ++item)
   {
-    const bool p  = (keys2_beg < keys2_end) && ((keys1_beg >= keys1_end) || compare_op(key2, key1));
+    bool p = keys2_beg < keys2_end;
+    if (p && keys1_beg < keys1_end)
+    {
+      // On partial tiles, lanes that skip a divergent comparator can miss the next
+      // block barrier and subsequent warp-striped stores on sm_86. Reconverge the
+      // lanes that entered the comparison together before leaving this branch.
+      const unsigned int mask = SyncComparisons ? ::__activemask() : 0;
+      p                       = static_cast<bool>(compare_op(key2, key1));
+      if constexpr (SyncComparisons)
+      {
+        ::__syncwarp(mask);
+      }
+    }
     output[item]  = p ? key2 : key1;
     indices[item] = p ? keys2_beg++ : keys1_beg++;
     if (p)
@@ -98,7 +115,12 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void serial_merge(
   }
 }
 
-template <bool Unroll = detail::sort_unroll_default, typename KeyIt, typename KeyT, typename CompareOp, int ItemsPerThread>
+template <bool Unroll          = detail::sort_unroll_default,
+          bool SyncComparisons = false,
+          typename KeyIt,
+          typename KeyT,
+          typename CompareOp,
+          int ItemsPerThread>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void serial_merge(
   KeyIt keys_shared,
   int keys1_beg,
@@ -109,7 +131,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void serial_merge(
   int (&indices)[ItemsPerThread],
   CompareOp compare_op)
 {
-  _CUB::detail::serial_merge<Unroll>(
+  _CUB::detail::serial_merge<Unroll, SyncComparisons>(
     keys_shared, keys1_beg, keys2_beg, keys1_count, keys2_count, output, indices, compare_op, output[0]);
 }
 } // namespace detail
@@ -997,7 +1019,7 @@ private:
       const int keys2_beg_loc   = keys2_beg + diag - partition_diag;
       const int keys1_count_loc = keys1_end - keys1_beg_loc;
       const int keys2_count_loc = keys2_end - keys2_beg_loc;
-      _CUB::detail::serial_merge<Unroll>(
+      _CUB::detail::serial_merge<Unroll, Clamped>(
         &temp_storage.keys_shared[0],
         keys1_beg_loc,
         keys2_beg_loc,
