@@ -48,15 +48,16 @@ namespace cuda::experimental::cuco
 {
 //! @brief A GPU-accelerated, unordered, associative container of key-value pairs with unique keys.
 //!
-//! Allows constant-time inserts and lookups from device code. Many threads may perform
+//! Allows constant-time inserts, lookups, and erases from device code. Many threads may perform
 //! the same kind of operation concurrently (e.g. concurrent inserts, or concurrent lookups).
 //! Storage is bulk-allocated ahead of time and requires the user to provide sentinel values
-//! for empty and, optionally, erased keys.
+//! for empty and, optionally, erased keys. `_KeyEqual` must not treat any other key as equivalent to
+//! the erased key sentinel, otherwise erased slots match that key.
 //!
-//! @note Concurrent modification (insert) and lookup (contains) on the same map are not
-//! supported: lookups perform non-atomic loads, so a lookup that overlaps a concurrent insert
-//! is a data race and results in undefined behavior. Concurrent inserts (with other inserts)
-//! and concurrent lookups (with other lookups) are supported; the two kinds must not be mixed.
+//! @note Concurrent inserts, concurrent lookups, and concurrent erases are supported separately.
+//! Operations of different kinds must not overlap: lookups read the slots non-atomically, and an
+//! `insert_or_assign` that overlaps an erase of the same key can store its value in the erased slot.
+//! The value is then lost, and a later insertion that reuses the slot may never return.
 //! @note `_Capacity` is a span-style `size_t` non-type parameter holding the *valid* (post-rounding)
 //! slot count, or `cuda::std::dynamic_extent` (the default) for runtime-sized maps. Obtain a valid
 //! value with `cuco::make_valid_capacity`.
@@ -466,6 +467,53 @@ public:
   _CCCL_HOST_API void insert_or_assign_async(::cuda::stream_ref __stream, _InputIt __first, _InputIt __last)
   {
     __impl->insert_or_assign_async(__stream, __first, __last, ref());
+  }
+
+  // ===== Erase =====
+
+  //! @brief Erases the elements whose keys are equivalent to the keys in `[__first, __last)`.
+  //!
+  //! Keys that are not present have no effect. Erased slots are reused by later insertions and
+  //! released by `rehash`.
+  //!
+  //! @pre No input key equals the empty key sentinel or is equivalent to the erased key sentinel.
+  //! @note This function synchronizes the given stream. For asynchronous execution use `erase_async`.
+  //!
+  //! @tparam _InputIt Device accessible random access input iterator with compatible query keys
+  //!
+  //! @param[in] __stream CUDA stream used for erase
+  //! @param[in] __first Beginning of the sequence of keys
+  //! @param[in] __last End of the sequence of keys
+  //!
+  //! @throws std::logic_error if the map was constructed without an erased key sentinel
+  //! @throws cuda_error if the operation or stream synchronization fails
+  template <class _InputIt>
+  _CCCL_HOST_API void erase(::cuda::stream_ref __stream, _InputIt __first, _InputIt __last)
+  {
+    erase_async(__stream, __first, __last);
+    __sync(__stream);
+  }
+
+  //! @brief Asynchronously erases the elements whose keys are equivalent to the keys in
+  //! `[__first, __last)`.
+  //!
+  //! Keys that are not present have no effect. Erased slots are reused by later insertions and
+  //! released by `rehash`.
+  //!
+  //! @pre No input key equals the empty key sentinel or is equivalent to the erased key sentinel.
+  //!
+  //! @tparam _InputIt Device accessible random access input iterator with compatible query keys
+  //!
+  //! @param[in] __stream CUDA stream used for erase
+  //! @param[in] __first Beginning of the sequence of keys
+  //! @param[in] __last End of the sequence of keys
+  //!
+  //! @throws std::logic_error if the map was constructed without an erased key sentinel
+  //! @throws cuda_error if the operation fails to launch
+  template <class _InputIt>
+  _CCCL_HOST_API void erase_async(::cuda::stream_ref __stream, _InputIt __first, _InputIt __last)
+  {
+    __impl->erase_async(__stream, __first, __last, ref());
   }
 
   // ===== Contains =====
