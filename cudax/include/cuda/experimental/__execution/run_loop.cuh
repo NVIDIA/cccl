@@ -23,6 +23,7 @@
 
 #include <cuda/__utility/immovable.h>
 #include <cuda/std/__atomic/order.h>
+#include <cuda/std/__utility/exchange.h>
 #include <cuda/std/atomic>
 
 #include <cuda/experimental/__detail/type_traits.cuh>
@@ -47,8 +48,10 @@ public:
 
   _CCCL_HOST_DEVICE_API void run() noexcept
   {
-    // execute work items until the finish task has run:
-    while (!__finish_task_.__done_)
+    // Execute work items until the finish task has run. A nested call only waits for __finishing_, because the
+    // outer call may already have dequeued the finish task.
+    const bool __nested = ::cuda::std::exchange(__running_, true);
+    while (__nested ? !__finishing_.load(::cuda::std::memory_order_acquire) : !__finish_task_.__done_)
     {
       __queue_.wait_for_item();
       __execute_all();
@@ -161,6 +164,7 @@ public:
     bool __done_ = false;
   };
 
+  bool __running_ = false; // only accessed by the thread that calls run()
   ::cuda::std::atomic<bool> __finishing_{false};
   __atomic_intrusive_queue<&__task::__next_> __queue_{};
   __finish_task_t __finish_task_{};

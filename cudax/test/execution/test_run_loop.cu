@@ -15,7 +15,7 @@
 #include <chrono>
 #include <cstring>
 #include <iterator>
-#include <new>
+#include <new> // IWYU pragma: keep (needed for placement new)
 #include <thread>
 
 #include "common/checked_receiver.cuh"
@@ -83,7 +83,7 @@ C2H_TEST("run_loop can be destroyed as soon as run returns", "[run_loop]")
 
   int late_writes = 0;
   int i           = 1;
-  for (; i <= iterations && std::chrono::steady_clock::now() < deadline; ++i)
+  for (; i <= iterations && (i == 1 || std::chrono::steady_clock::now() < deadline); ++i)
   {
     loop = construct_loop(storage);
     started.store(i);
@@ -126,5 +126,24 @@ C2H_TEST("run_loop runs all scheduled work before run returns", "[run_loop]")
   loop.run();
 
   CHECK(count == 2);
+}
+
+C2H_TEST("run_loop::run can be called from a task after finish", "[run_loop]")
+{
+  ex::run_loop loop;
+  auto sched = loop.get_scheduler();
+
+  int count = 0;
+  auto task = ex::connect(ex::schedule(sched) | ex::then([&]() noexcept {
+                            loop.run();
+                            ++count;
+                          }),
+                          checked_value_receiver<>{});
+
+  ex::start(task);
+  loop.finish();
+  loop.run();
+
+  CHECK(count == 1);
 }
 } // namespace
