@@ -10,14 +10,15 @@ struct stream_registry_factory_t;
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
-#include <cub/detail/choose_offset.cuh>
+#include <cub/detail/choose_offset.cuh> // IWYU pragma: keep
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/future_value.cuh>
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_scan.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_device.cuh> // IWYU pragma: keep
 
 #include <thrust/device_vector.h>
 #include <thrust/equal.h>
@@ -25,27 +26,27 @@ struct stream_registry_factory_t;
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/memory.h>
 
-#include <cuda/__functional/call_or.h>
-#include <cuda/argument>
+#include <cuda/__functional/call_or.h> // IWYU pragma: keep
+#include <cuda/argument> // IWYU pragma: keep
 #include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <cstddef>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
 #include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
-#include "catch2_test_device_scan.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
+#include "catch2_test_device_scan.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
-#include "stream_registry_factory.h"
+#include "stream_registry_factory.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector_generators.h>
+#include <c2h/vector_generators.h> // IWYU pragma: keep
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveScan, device_scan_exclusive);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveSum, device_scan_exclusive_sum);
@@ -1130,6 +1131,9 @@ CUB_TEST("Test ScanPolicy properties", "[scan][device]", CUB_SMALL)
   constexpr auto p1_la = cub::ScanLookaheadPolicy{3, 8, 4, 2};
   constexpr auto p1    = cub::ScanPolicy{cub::ScanAlgorithm::lookback, p1_lb, p1_la};
   STATIC_REQUIRE(p1_lb.tiles_per_batch == 65536);
+  STATIC_REQUIRE(p1_la.tiles_per_batch == 65536);
+  STATIC_REQUIRE(p1_la.num_buffers == 2);
+  STATIC_REQUIRE(p1_la.completed_tiles_per_flush == 8);
   constexpr auto custom_batch = [](auto p) {
     p.tiles_per_batch = 17;
     return p;
@@ -1166,12 +1170,28 @@ CUB_TEST("Test ScanPolicy properties", "[scan][device]", CUB_SMALL)
   STATIC_REQUIRE(p1_la == p2_la);
   STATIC_REQUIRE_FALSE(p1_la != p2_la);
 
+  for (auto field : {&cub::ScanLookaheadPolicy::tiles_per_batch,
+                     &cub::ScanLookaheadPolicy::num_buffers,
+                     &cub::ScanLookaheadPolicy::completed_tiles_per_flush})
+  {
+    auto custom = p1_la;
+    ++(custom.*field);
+    REQUIRE(custom != p1_la);
+    REQUIRE_FALSE(custom == p1_la);
+  }
+
   STATIC_REQUIRE(p1 == p2);
   STATIC_REQUIRE_FALSE(p1 != p2);
 
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1_lb)
@@ -1182,7 +1202,8 @@ CUB_TEST("Test ScanPolicy properties", "[scan][device]", CUB_SMALL)
              ", .delay = 832, .l2_write_latency = 1165 }, .tiles_per_batch = 65536 }");
   REQUIRE(to_string(p1_la)
           == "ScanLookaheadPolicy { .reduce_and_scan_warps = 3, .items_per_thread = 8"
-             ", .lookahead_items_per_thread = 4, .lookahead_stages = 2, .block_idx_stages = -1 }");
+             ", .lookahead_items_per_thread = 4, .lookahead_stages = 2, .block_idx_stages = -1, .__smem_load = "
+             "__smem_access::items, .tiles_per_batch = 65536, .num_buffers = 2, .completed_tiles_per_flush = 8 }");
   REQUIRE(
     to_string(p1)
     == "ScanPolicy { .algorithm = ScanAlgorithm::lookback"
@@ -1192,6 +1213,8 @@ CUB_TEST("Test ScanPolicy properties", "[scan][device]", CUB_SMALL)
        ", .lookback_delay = LookbackDelayPolicy { .kind = LookbackDelayAlgorithm::fixed_delay"
        ", .delay = 832, .l2_write_latency = 1165 }, .tiles_per_batch = 65536 }"
        ", .lookahead = ScanLookaheadPolicy { .reduce_and_scan_warps = 3, .items_per_thread = 8"
-       ", .lookahead_items_per_thread = 4, .lookahead_stages = 2, .block_idx_stages = -1 } }");
+       ", .lookahead_items_per_thread = 4, .lookahead_stages = 2, .block_idx_stages = -1"
+       ", .__smem_load = __smem_access::items, .tiles_per_batch = 65536, .num_buffers = 2, .completed_tiles_per_flush "
+       "= 8 } }");
 }
 #endif // _CCCL_COMPILER(GCC, >=, 8)

@@ -8,8 +8,6 @@
 
 #include <cuda/std/cstddef>
 
-#include <test_macros.h>
-
 // constexpr byte operator~(byte b) noexcept;
 
 int main(int, char**)

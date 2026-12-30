@@ -156,7 +156,7 @@ public:
    */
   enum ord : int
   {
-    invalid     = ::cuda::std::numeric_limits<int>::min(),
+    invalid     = (::cuda::std::numeric_limits<int>::min)(),
     composite   = -5,
     device_auto = -4,
     affine      = -3,

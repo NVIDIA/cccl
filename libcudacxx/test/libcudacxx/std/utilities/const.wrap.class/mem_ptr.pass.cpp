@@ -111,7 +111,7 @@ TEST_FUNC constexpr bool test()
     assert(result1 == 42);
   }
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
   {
     // custom operator->*
     cuda::std::constant_wrapper<WithOps{42}> cwWO;
@@ -128,7 +128,7 @@ TEST_FUNC constexpr bool test()
     cuda::std::same_as<NonStructural> decltype(auto) result1 = cwORNS->*cwPM;
     assert(result1.get() == 84);
   }
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // integral_constant

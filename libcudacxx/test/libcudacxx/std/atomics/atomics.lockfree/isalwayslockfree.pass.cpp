@@ -18,16 +18,17 @@
 
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 
 #include "test_macros.h"
 
 // NVRTC doesn't include host atomic making this feature test invalid
 // TODO: Should we define __cccl_lib_atomic_is_always_lock_free for NVRTC?
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  ifndef __cccl_lib_atomic_is_always_lock_free
 #    error Feature test macro missing.
 #  endif
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 template <typename T>
 TEST_HOST_DEVICE_FUNC void checkAlwaysLockFree()

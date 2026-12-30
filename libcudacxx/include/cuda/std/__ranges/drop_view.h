@@ -117,7 +117,7 @@ public:
   {
     if constexpr (random_access_range<_View2> && sized_range<_View2>)
     {
-      const auto __dist = ::cuda::std::min(::cuda::std::ranges::distance(__base_), __count_);
+      const auto __dist = (::cuda::std::min) (::cuda::std::ranges::distance(__base_), __count_);
       return ::cuda::std::ranges::begin(__base_) + __dist;
     }
     else if constexpr (_UseCache)
@@ -139,7 +139,7 @@ public:
   _CCCL_REQUIRES(random_access_range<const _View2>&& sized_range<const _View2>)
   _CCCL_API constexpr auto begin() const
   {
-    const auto __dist = ::cuda::std::min(::cuda::std::ranges::distance(__base_), __count_);
+    const auto __dist = (::cuda::std::min) (::cuda::std::ranges::distance(__base_), __count_);
     return ::cuda::std::ranges::begin(__base_) + __dist;
   }
 

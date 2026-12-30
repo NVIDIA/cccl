@@ -83,6 +83,7 @@ template <::cuda::std::size_t _Align, typename _Group>
        if (__can_use_complete_tx
            && ::cuda::device::is_address_from(__bar_handle, ::cuda::device::address_space::shared))
        {
+         _CCCL_ASSERT(__size % 16 == 0, "The size of a 16-byte aligned memcpy_async must be a multiple of 16 bytes");
          ::cuda::__cp_async_bulk_shared_global_and_expect_tx(__group, __dest_char, __src_char, __size, __bar_handle);
          return __completion_mechanism::__mbarrier_complete_tx;
        }

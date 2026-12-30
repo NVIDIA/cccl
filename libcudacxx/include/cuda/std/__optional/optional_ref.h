@@ -270,7 +270,7 @@ public:
   {
     if (__value_ == nullptr)
     {
-      __throw_bad_optional_access();
+      ::cuda::std::__throw_bad_optional_access();
     }
     return *__value_;
   }

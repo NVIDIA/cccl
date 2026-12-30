@@ -9,9 +9,11 @@
 
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/limits>
 #include <cuda/std/tuple>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 template <class VType, class BaseType, size_t VSize>

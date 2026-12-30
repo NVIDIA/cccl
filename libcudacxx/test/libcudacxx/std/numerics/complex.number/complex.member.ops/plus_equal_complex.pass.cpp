@@ -14,7 +14,21 @@
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
+
+// Converts to a complex like a proxy reference does
+template <class T>
+struct converts_to_complex
+{
+  T re;
+  T im;
+
+  TEST_FUNC constexpr operator cuda::std::complex<T>() const
+  {
+    return {re, im};
+  }
+};
 
 template <class T>
 TEST_FUNC constexpr bool test()
@@ -41,6 +55,18 @@ TEST_FUNC constexpr bool test()
   c3 = c;
   cuda::std::complex<float> fc(1, 1);
   c3 += fc;
+  assert(c3.real() == T(4));
+  assert(c3.imag() == T(6));
+
+  // A braced list converts to a complex of the same type
+  c3 = c;
+  c3 += {T(1), T(1)};
+  assert(c3.real() == T(4));
+  assert(c3.imag() == T(6));
+
+  // So does a type with a conversion operator
+  c3 = c;
+  c3 += converts_to_complex<T>{T(1), T(1)};
   assert(c3.real() == T(4));
   assert(c3.imag() == T(6));
 

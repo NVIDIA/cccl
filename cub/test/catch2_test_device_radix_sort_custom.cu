@@ -17,8 +17,8 @@
 #include <bitset>
 #include <climits>
 #include <cstddef>
-#include <cstdint>
-#include <ostream>
+#include <cstdint> // IWYU pragma: keep
+#include <ostream> // IWYU pragma: keep
 #include <utility>
 
 #include "catch2_radix_sort_helper.cuh"
@@ -520,7 +520,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
 {
   SECTION("Keys")
   {
-    // example-begin keys
+    // example-begin keys-basic
     constexpr int num_items = 6;
 
     c2h::device_vector<custom_t> in = {
@@ -562,14 +562,14 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {+2.5f, 4}, //
       {+3.7f, 5} //
     };
-    // example-end keys
+    // example-end keys-basic
 
     REQUIRE(expected_output == out);
   }
 
   SECTION("KeysDescending")
   {
-    // example-begin keys-descending
+    // example-begin keys-descending-basic
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
@@ -608,14 +608,14 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {+0.0f, 3}, //
       {-2.5f, 5} //
     };
-    // example-end keys-descending
+    // example-end keys-descending-basic
 
     REQUIRE(expected_output == out);
   }
 
   SECTION("Pairs")
   {
-    // example-begin pairs
+    // example-begin pairs-basic
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
@@ -664,7 +664,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1, 2, 3, 4, 5};
-    // example-end pairs
+    // example-end pairs-basic
 
     REQUIRE(expected_keys == keys_out);
     REQUIRE(expected_vals == vals_out);
@@ -672,7 +672,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
 
   SECTION("PairsDescending")
   {
-    // example-begin pairs-descending
+    // example-begin pairs-descending-basic
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
@@ -721,7 +721,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1, 2, 4, 3, 5};
-    // example-end pairs-descending
+    // example-end pairs-descending-basic
 
     REQUIRE(expected_keys == keys_out);
     REQUIRE(expected_vals == vals_out);
@@ -963,7 +963,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 {
   SECTION("Keys")
   {
-    // example-begin keys-bits
+    // example-begin keys-bits-basic
     constexpr int num_items         = 2;
     c2h::device_vector<custom_t> in = {
       {24.2f, 1ll << 61}, //
@@ -1013,14 +1013,14 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
       {42.4f, 1ll << 60}, //
       {24.2f, 1ll << 61} //
     };
-    // example-end keys-bits
+    // example-end keys-bits-basic
 
     REQUIRE(expected_output == out);
   }
 
   SECTION("KeysDescending")
   {
-    // example-begin keys-descending-bits
+    // example-begin keys-descending-bits-basic
     constexpr int num_items         = 2;
     c2h::device_vector<custom_t> in = {{42.4f, 1ll << 60}, {24.2f, 1ll << 61}};
 
@@ -1067,14 +1067,14 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
       {24.2f, 1ll << 61}, //
       {42.4f, 1ll << 60} //
     };
-    // example-end keys-descending-bits
+    // example-end keys-descending-bits-basic
 
     REQUIRE(expected_output == out);
   }
 
   SECTION("Pairs")
   {
-    // example-begin pairs-bits
+    // example-begin pairs-bits-basic
     constexpr int num_items              = 2;
     c2h::device_vector<custom_t> keys_in = {
       {24.2f, 1ll << 61}, //
@@ -1151,7 +1151,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1};
-    // example-end pairs-bits
+    // example-end pairs-bits-basic
 
     REQUIRE(expected_keys == keys_out);
     REQUIRE(expected_vals == vals_out);
@@ -1159,7 +1159,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 
   SECTION("PairsDescending")
   {
-    // example-begin pairs-descending-bits
+    // example-begin pairs-descending-bits-basic
     constexpr int num_items              = 2;
     c2h::device_vector<custom_t> keys_in = {
       {42.4f, 1ll << 60}, //
@@ -1236,7 +1236,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1};
-    // example-end pairs-descending-bits
+    // example-end pairs-descending-bits-basic
 
     REQUIRE(expected_keys == keys_out);
     REQUIRE(expected_vals == vals_out);

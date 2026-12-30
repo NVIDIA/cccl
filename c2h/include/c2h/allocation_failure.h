@@ -7,6 +7,7 @@
 #include <thrust/system_error.h>
 
 #include <new>
+#include <system_error>
 
 namespace c2h
 {
@@ -24,7 +25,7 @@ inline void rethrow_unless_allocation_failure()
   }
   catch (const thrust::system_error& e)
   {
-    if (e.code() != thrust::system::error_code{cudaErrorMemoryAllocation, thrust::cuda_category()})
+    if (e.code() != std::error_code{cudaErrorMemoryAllocation, thrust::cuda_category()})
     {
       throw;
     }

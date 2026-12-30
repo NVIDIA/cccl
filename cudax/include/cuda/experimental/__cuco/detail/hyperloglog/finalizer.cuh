@@ -120,8 +120,8 @@ private:
     const auto __anchor_index = __interpolation_anchor_index(__e);
     const auto __n = static_cast<::cuda::std::int32_t>(__hyperloglog_ns::__raw_estimate_data_size(__precision));
 
-    auto __low  = ::cuda::std::max(__anchor_index - __k + 1, ::cuda::std::int32_t{0});
-    auto __high = ::cuda::std::min(__low + __k, __n);
+    auto __low  = (::cuda::std::max) (__anchor_index - __k + 1, ::cuda::std::int32_t{0});
+    auto __high = (::cuda::std::min) (__low + __k, __n);
     // Keep moving bounds as long as the (exclusive) high bound is closer to the estimate than
     // the lower (inclusive) bound.
     while (__high < __n && __distance(__e, __high) < __distance(__e, __low))

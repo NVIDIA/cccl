@@ -19,6 +19,8 @@
 #include <cuda/std/utility>
 
 #include "bit_cast_test_helpers.h"
+#include "cuda_fp_types.h"
+#include "test_macros.h"
 
 struct TrivialPod
 {
@@ -84,6 +86,12 @@ TEST_FUNC bool tests()
     test_roundtrip_through_buffer(i);
   }
 
+  return true;
+}
+
+// CUDA extended types such as __half2 have host/device constructors, so this part is not tile code.
+TEST_HOST_DEVICE_FUNC bool test_cuda_extended_types()
+{
 #if _LIBCUDACXX_HAS_NVFP16()
   // cuda::std::complex<__half>
   for (const cuda::std::complex<__half>& i :
@@ -211,5 +219,8 @@ TEST_FUNC bool tests()
 int main(int, char**)
 {
   tests();
+#if !defined(CCCL_FORCE_TILE_TESTS)
+  test_cuda_extended_types();
+#endif // !CCCL_FORCE_TILE_TESTS
   return 0;
 }

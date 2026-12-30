@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__cmath/ceil_div.h>
 #  include <cuda/__device/attributes.h>
@@ -164,7 +164,7 @@ template <typename _SmemTp, typename _ExtentT, typename _StrideT, typename _Tp, 
     if (__result.__tile_sizes[__perm_i] == 1) // first time we see this dimension in both tensors
     {
       // limit the tile size of a given dimension to the maximum tile size (32)
-      auto __tile_size = ::cuda::std::min(__extent, __max_tile_size_32);
+      auto __tile_size = (::cuda::std::min) (__extent, __max_tile_size_32);
       // example for __target_coalesced_size != 0 (32):
       //    extents: [4, 4, 4]
       //      step 1: 4 x 4 = 16
@@ -173,7 +173,7 @@ template <typename _SmemTp, typename _ExtentT, typename _StrideT, typename _Tp, 
       if (__target_coalesced_size != 0)
       {
         const auto __remaining_tile_size = ::cuda::ceil_div(__target_coalesced_size, __cumulative_coalesced_tile_size);
-        __tile_size                      = ::cuda::std::min(__tile_size, __remaining_tile_size);
+        __tile_size                      = (::cuda::std::min) (__tile_size, __remaining_tile_size);
       }
       const auto __tile_total_size_bytes = __result.__tile_total_size * __tile_size * sizeof(_SmemTp);
       if (__tile_total_size_bytes > __max_shared_mem_bytes)
@@ -381,5 +381,5 @@ _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 #endif // _CUDA___MDSPAN___COPY_COPY_SHARED_MEMORY_UTILS_H

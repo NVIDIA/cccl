@@ -21,7 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
@@ -96,18 +97,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half acos(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp acos(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::acosf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::acosf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 acos(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::acosf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double acos(_Integer __x) noexcept
@@ -177,18 +173,13 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half asin(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp asin(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::asinf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::asinf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 asin(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::asinf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double asin(_Integer __x) noexcept
@@ -258,18 +249,13 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half atan(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp atan(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::atanf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::atanf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 atan(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::atanf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double atan(_Integer __x) noexcept
@@ -339,18 +325,14 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half atan2(__half __x, __half __y) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp atan2(_Tp __x, _Tp __y) noexcept
 {
-  return __float2half(::cuda::std::atan2f(__half2float(__x), __half2float(__y)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(
+    ::cuda::std::atan2f(::cuda::std::__nvfp16_to_float(__x), ::cuda::std::__nvfp16_to_float(__y)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 atan2(__nv_bfloat16 __x, __nv_bfloat16 __y) noexcept
-{
-  return __float2bfloat16(::cuda::std::atan2f(__bfloat162float(__x), __bfloat162float(__y)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _A1, class _A2, enable_if_t<is_arithmetic_v<_A1> && is_arithmetic_v<_A2>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline __promote_t<_A1, _A2> atan2(_A1 __x, _A2 __y) noexcept

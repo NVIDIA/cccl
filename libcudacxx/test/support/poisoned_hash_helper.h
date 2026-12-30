@@ -10,6 +10,7 @@
 #define SUPPORT_POISONED_HASH_HELPER_H
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 
 #include <type_traits>
 

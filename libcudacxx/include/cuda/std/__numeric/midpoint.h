@@ -69,8 +69,8 @@ template <typename _Fp>
 template <class _Fp>
 [[nodiscard]] _CCCL_API constexpr enable_if_t<is_floating_point_v<_Fp>, _Fp> midpoint(_Fp __a, _Fp __b) noexcept
 {
-  constexpr _Fp __lo = numeric_limits<_Fp>::min() * 2;
-  constexpr _Fp __hi = numeric_limits<_Fp>::max() / 2;
+  constexpr _Fp __lo = (numeric_limits<_Fp>::min)() * 2;
+  constexpr _Fp __hi = (numeric_limits<_Fp>::max)() / 2;
   return ::cuda::std::__fp_abs(__a) <= __hi && ::cuda::std::__fp_abs(__b) <= __hi
          ? // typical case: overflow is impossible
            (__a + __b) / 2

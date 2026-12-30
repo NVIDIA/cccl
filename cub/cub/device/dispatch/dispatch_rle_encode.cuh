@@ -19,6 +19,7 @@
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/non_void_value.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_streaming_reduce_by_key.cuh>
 #include <cub/device/dispatch/tuning/tuning_reduce_by_key.cuh>
 #include <cub/device/dispatch/tuning/tuning_rle_encode.cuh>
@@ -357,10 +358,6 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
     {
       return error;
     }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
@@ -386,10 +383,6 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
                   key_ring_stages,
                   pos_ring_stages,
                   keys_staged)))
-    {
-      return error;
-    }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
     {
       return error;
     }

@@ -39,21 +39,21 @@
 #endif // _CCCL_COMPILER(NVHPC)
 
 // Enable us to hide kernels
-#if _CCCL_OS(WINDOWS) || _CCCL_COMPILER(NVRTC)
+#if _CCCL_OS(WINDOWS) || _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_VISIBILITY_HIDDEN
-#else // ^^^ _CCCL_COMPILER(NVRTC) ^^^ / vvv _CCCL_COMPILER(NVRTC) vvv
+#else // ^^^ _CCCL_CUDA_COMPILER(NVRTC) ^^^ / vvv _CCCL_CUDA_COMPILER(NVRTC) vvv
 #  define _CCCL_VISIBILITY_HIDDEN __attribute__((__visibility__("hidden")))
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
-#if _CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_VISIBILITY_DEFAULT
 #elif _CCCL_OS(WINDOWS)
 #  define _CCCL_VISIBILITY_DEFAULT __declspec(dllimport)
-#else // ^^^ _CCCL_COMPILER(NVRTC) ^^^ / vvv !_CCCL_COMPILER(NVRTC) vvv
+#else // ^^^ _CCCL_CUDA_COMPILER(NVRTC) ^^^ / vvv !_CCCL_CUDA_COMPILER(NVRTC) vvv
 #  define _CCCL_VISIBILITY_DEFAULT __attribute__((__visibility__("default")))
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
-#if _CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_VISIBILITY_EXPORT
 #elif _CCCL_OS(WINDOWS)
 #  define _CCCL_VISIBILITY_EXPORT __declspec(dllexport)
@@ -61,7 +61,7 @@
 #  define _CCCL_VISIBILITY_EXPORT _CCCL_VISIBILITY_DEFAULT
 #endif // !_CCCL_COMPILER(MSVC)
 
-#if _CCCL_OS(WINDOWS) || _CCCL_COMPILER(NVRTC)
+#if _CCCL_OS(WINDOWS) || _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_TYPE_VISIBILITY_DEFAULT
 #  define _CCCL_TYPE_VISIBILITY_HIDDEN
 #elif _CCCL_HAS_ATTRIBUTE(__type_visibility__)
@@ -70,7 +70,7 @@
 #else // ^^^ _CCCL_HAS_ATTRIBUTE(__type_visibility__) ^^^ / vvv !_CCCL_HAS_ATTRIBUTE(__type_visibility__) vvv
 #  define _CCCL_TYPE_VISIBILITY_DEFAULT _CCCL_VISIBILITY_DEFAULT
 #  define _CCCL_TYPE_VISIBILITY_HIDDEN  _CCCL_VISIBILITY_HIDDEN
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_COMPILER(MSVC)
 #  define _CCCL_FORCEINLINE __forceinline
@@ -82,7 +82,7 @@
 
 // Some code bases define `noinline` as a macro. Push and pop `noinline` around every use of _CCCL_NOINLINE and
 // _CCCL_NOINLINE_DEVICE, like <cuda/__memory/address_space.h> does.
-#if _CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILER(NVRTC)
 #  define _CCCL_NOINLINE __attribute__((noinline))
 #elif _CCCL_OS(WINDOWS)
 #  define _CCCL_NOINLINE __declspec(noinline)

@@ -10,6 +10,8 @@
 
 #include <cuda/std/detail/__config>
 
+#include <cuda/std/array>
+
 // GCC -Warray-bounds false positive for high-rank (20+) __raw_tensor instantiations
 #if _CCCL_COMPILER(GCC)
 _CCCL_DIAG_PUSH
@@ -19,6 +21,7 @@ _CCCL_DIAG_SUPPRESS_GCC("-Warray-bounds")
 #include <cuda/std/cstdint>
 
 #include "copy_common.cuh"
+#include <c2h/catch2_test_helper.h>
 
 using data_t = int8_t;
 

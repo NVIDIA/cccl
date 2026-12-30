@@ -480,7 +480,6 @@ public:
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
   //!
-
   //! Snippet
   //! +++++++++++++++++++++++++++++++++++++++++++++
   //!

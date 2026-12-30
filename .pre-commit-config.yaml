@@ -19,7 +19,7 @@ repos:
   # first use (no manual install). Skipped on pre-commit.ci; Pulse CI enforces server-side.
   # GuardWords needs NVIDIA's internal client and network; it skips with a notice elsewhere.
   - repo: https://github.com/NVIDIA/security-workflows
-    rev: d8189f3176942de7ffe2c48bcd7bb5fbdee2dd15  # frozen: v0.6.0
+    rev: ddcc8a3be26106f8cbef3ce01ea03b0bacd6c378  # frozen: v0.7.0
     hooks:
       - id: secret-scan-trufflehog
       - id: guardwords-scan-code-scanning

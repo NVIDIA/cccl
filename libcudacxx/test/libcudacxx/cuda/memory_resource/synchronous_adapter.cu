@@ -8,8 +8,11 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/memory_pool>
 #include <cuda/memory_resource>
 #include <cuda/stream>
+
+#include <cstddef>
 
 #include <testing.cuh>
 

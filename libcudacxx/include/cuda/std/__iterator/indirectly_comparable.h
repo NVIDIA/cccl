@@ -38,14 +38,9 @@ concept indirectly_comparable =
 
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 
-template <class _Iter1, class _Iter2, class _BinaryPred, class _Proj1, class _Proj2>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirectly_comparable_,
-  requires()(requires(indirect_binary_predicate<_BinaryPred, projected<_Iter1, _Proj1>, projected<_Iter2, _Proj2>>)));
-
 template <class _Iter1, class _Iter2, class _BinaryPred, class _Proj1 = identity, class _Proj2 = identity>
-_CCCL_CONCEPT indirectly_comparable =
-  _CCCL_FRAGMENT(__indirectly_comparable_, _Iter1, _Iter2, _BinaryPred, _Proj1, _Proj2);
+_CCCL_CONCEPT indirectly_comparable = _CCCL_REQUIRES_EXPR((_Iter1, _Iter2, _BinaryPred, _Proj1, _Proj2))(
+  requires(indirect_binary_predicate<_BinaryPred, projected<_Iter1, _Proj1>, projected<_Iter2, _Proj2>>));
 
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 

@@ -16,7 +16,6 @@
 #include <cuda/std/tuple>
 #include <cuda/std/utility>
 
-#include "MoveOnly.h"
 #include "test_macros.h"
 
 struct NothrowConstruct

@@ -12,7 +12,7 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/util_arch.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/pow2.h>

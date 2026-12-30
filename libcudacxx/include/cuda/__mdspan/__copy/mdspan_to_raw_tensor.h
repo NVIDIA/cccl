@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__mdspan/__copy/types.h>
 #  include <cuda/__mdspan/traits.h>
@@ -131,5 +131,5 @@ _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 #endif // _CUDA___MDSPAN___COPY_MDSPAN_TO_RAW_TENSOR_H

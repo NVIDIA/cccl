@@ -103,7 +103,7 @@ template <typename... _Flags>
 inline constexpr bool __has_overaligned_flag_v = (false || ... || (__overaligned_value_v<_Flags> != 0));
 
 template <typename... _Flags>
-inline constexpr size_t __overaligned_alignment_v = ::cuda::std::max({size_t{0}, __overaligned_value_v<_Flags>...});
+inline constexpr size_t __overaligned_alignment_v = (::cuda::std::max) ({size_t{0}, __overaligned_value_v<_Flags>...});
 
 _CCCL_END_NAMESPACE_CUDA_STD_SIMD
 

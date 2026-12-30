@@ -114,7 +114,7 @@ Examples
     smem[cuda::gpu_thread.rank(view)] = value;
 
     // Wait until the write is done.
-    group.sync_aligned();
+    group.sync(cudax::coop::aligned);
 
     // Return the result.
     return smem[src_rank];

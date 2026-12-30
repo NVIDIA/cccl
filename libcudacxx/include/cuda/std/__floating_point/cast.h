@@ -21,14 +21,46 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__floating_point/storage.h>
 #include <cuda/std/__type_traits/always_false.h>
+#include <cuda/std/__type_traits/is_enum.h>
+#include <cuda/std/__type_traits/is_extended_floating_point.h>
 #include <cuda/std/__type_traits/is_same.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
+
+// libcu++ does not include the CUDA Toolkit headers of the extended floating point types, so __fp_cast calls their
+// conversion functions unqualified, see <cuda/std/__floating_point/nvfp16.h>. An enumerator cannot be looked up that
+// way, so the values of the ones passed to those functions are repeated here. They are macros and not variables,
+// because device code would get its own copy of each inline variable. The test
+// libcxx/numerics/floating.point/cast.enumerators.pass.cpp verifies that they match.
+#define _CCCL_NV_NOSAT           0 // __NV_NOSAT
+#define _CCCL_NV_E4M3            0 // __NV_E4M3
+#define _CCCL_NV_E5M2            1 // __NV_E5M2
+#define _CCCL_NV_E2M3            0 // __NV_E2M3
+#define _CCCL_NV_E3M2            1 // __NV_E3M2
+#define _CCCL_NV_E2M1            0 // __NV_E2M1
+#define _CCCL_CUDA_ROUND_NEAREST 0 // cudaRoundNearest
+#define _CCCL_CUDA_ROUND_ZERO    1 // cudaRoundZero
+
+//! Passes one of the enumerator values above to an unqualified call. It converts to the enumeration of the parameter,
+//! and the namespaces of @c _Assoc take part in the argument dependent lookup of the call.
+template <class... _Assoc>
+struct __fp_adl_enum_arg
+{
+  int __value_;
+
+  _CCCL_TEMPLATE(class _Enum)
+  _CCCL_REQUIRES(is_enum_v<_Enum>)
+  [[nodiscard]] _CCCL_TRIVIAL_API constexpr operator _Enum() const noexcept
+  {
+    return static_cast<_Enum>(__value_);
+  }
+};
 
 template <class _To, class _From>
 [[nodiscard]] _CCCL_API inline constexpr _To __fp_cast(_From __v) noexcept
@@ -52,56 +84,74 @@ template <class _To, class _From>
 #if _CCCL_HAS_NVFP16()
     else if constexpr (is_same_v<_To, __half>)
     {
-      return ::__float2half(__v);
+      return __float2half(__fp_adl_arg<float, _To>{__v}); // NOLINT(cccl-avoid-adl)
     }
 #endif // _CCCL_HAS_NVFP16()
 #if _CCCL_HAS_NVBF16()
     else if constexpr (is_same_v<_To, __nv_bfloat16>)
     {
-      return ::__float2bfloat16(__v);
+      return __float2bfloat16(__fp_adl_arg<float, _To>{__v}); // NOLINT(cccl-avoid-adl)
     }
 #endif // _CCCL_HAS_NVBF16()
 #if _CCCL_HAS_NVFP8_E4M3()
     else if constexpr (is_same_v<_To, __nv_fp8_e4m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_e4m3>(::__nv_cvt_float_to_fp8(__v, __NV_NOSAT, __NV_E4M3));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_e4m3>(__nv_cvt_float_to_fp8( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E4M3}));
     }
 #endif // _CCCL_HAS_NVFP8_E4M3()
 #if _CCCL_HAS_NVFP8_E5M2()
     else if constexpr (is_same_v<_To, __nv_fp8_e5m2>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_e5m2>(::__nv_cvt_float_to_fp8(__v, __NV_NOSAT, __NV_E5M2));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_e5m2>(__nv_cvt_float_to_fp8( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E5M2}));
     }
 #endif // _CCCL_HAS_NVFP8_E5M2()
 #if _CCCL_HAS_NVFP8_UE5M3()
     else if constexpr (is_same_v<_To, __nv_fp8_ue5m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_ue5m3>(
-        ::__nv_cvt_float_to_ue5m3(__v, __NV_NOSAT, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_ue5m3>(__nv_cvt_float_to_ue5m3(
+        __v, __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT}, __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #endif // _CCCL_HAS_NVFP8_UE5M3()
 #if _CCCL_HAS_NVFP8_E8M0()
     else if constexpr (is_same_v<_To, __nv_fp8_e8m0>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_e8m0>(::__nv_cvt_float_to_e8m0(__v, __NV_NOSAT, ::cudaRoundZero));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_e8m0>(__nv_cvt_float_to_e8m0( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_ZERO}));
     }
 #endif // _CCCL_HAS_NVFP8_E8M0()
 #if _CCCL_HAS_NVFP6_E2M3()
     else if constexpr (is_same_v<_To, __nv_fp6_e2m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp6_e2m3>(::__nv_cvt_float_to_fp6(__v, __NV_E2M3, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp6_e2m3>(__nv_cvt_float_to_fp6( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E2M3},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #endif // _CCCL_HAS_NVFP6_E2M3()
 #if _CCCL_HAS_NVFP6_E3M2()
     else if constexpr (is_same_v<_To, __nv_fp6_e3m2>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp6_e3m2>(::__nv_cvt_float_to_fp6(__v, __NV_E3M2, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp6_e3m2>(__nv_cvt_float_to_fp6( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E3M2},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #endif // _CCCL_HAS_NVFP6_E3M2()
 #if _CCCL_HAS_NVFP4_E2M1()
     else if constexpr (is_same_v<_To, __nv_fp4_e2m1>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp4_e2m1>(::__nv_cvt_float_to_fp4(__v, __NV_E2M1, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp4_e2m1>(__nv_cvt_float_to_fp4( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E2M1},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #endif // _CCCL_HAS_NVFP4_E2M1()
 #if _CCCL_HAS_FLOAT128()
@@ -134,59 +184,74 @@ template <class _To, class _From>
 #if _CCCL_HAS_NVFP16()
     else if constexpr (is_same_v<_To, __half>)
     {
-      return ::__double2half(__v);
+      return __double2half(__fp_adl_arg<double, _To>{__v}); // NOLINT(cccl-avoid-adl)
     }
 #endif // _CCCL_HAS_NVFP16()
 #if _CCCL_HAS_NVBF16()
     else if constexpr (is_same_v<_To, __nv_bfloat16>)
     {
-      return ::__double2bfloat16(__v);
+      return __double2bfloat16(__fp_adl_arg<double, _To>{__v}); // NOLINT(cccl-avoid-adl)
     }
 #endif // _CCCL_HAS_NVBF16()
 #if _CCCL_HAS_NVFP8_E4M3()
     else if constexpr (is_same_v<_To, __nv_fp8_e4m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_e4m3>(::__nv_cvt_double_to_fp8(__v, __NV_NOSAT, __NV_E4M3));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_e4m3>(__nv_cvt_double_to_fp8( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E4M3}));
     }
 #endif // _CCCL_HAS_NVFP8_E4M3()
 #if _CCCL_HAS_NVFP8_E5M2()
     else if constexpr (is_same_v<_To, __nv_fp8_e5m2>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_e5m2>(::__nv_cvt_double_to_fp8(__v, __NV_NOSAT, __NV_E5M2));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_e5m2>(__nv_cvt_double_to_fp8( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E5M2}));
     }
 #endif // _CCCL_HAS_NVFP8_E5M2()
 #if _CCCL_HAS_NVFP8_UE5M3()
     else if constexpr (is_same_v<_To, __nv_fp8_ue5m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_ue5m3>(
-        ::__nv_cvt_double_to_ue5m3(__v, __NV_NOSAT, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_ue5m3>(__nv_cvt_double_to_ue5m3(
+        __v, __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT}, __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #endif // _CCCL_HAS_NVFP8_UE5M3()
 #if _CCCL_HAS_NVFP8_E8M0()
     else if constexpr (is_same_v<_To, __nv_fp8_e8m0>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_e8m0>(::__nv_cvt_double_to_e8m0(__v, __NV_NOSAT, ::cudaRoundZero));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_e8m0>(__nv_cvt_double_to_e8m0( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_ZERO}));
     }
 #endif // _CCCL_HAS_NVFP8_E8M0()
 #if _CCCL_HAS_NVFP6_E2M3()
     else if constexpr (is_same_v<_To, __nv_fp6_e2m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp6_e2m3>(
-        ::__nv_cvt_double_to_fp6(__v, __NV_E2M3, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp6_e2m3>(__nv_cvt_double_to_fp6( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E2M3},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #endif // _CCCL_HAS_NVFP6_E2M3()
 #if _CCCL_HAS_NVFP6_E3M2()
     else if constexpr (is_same_v<_To, __nv_fp6_e3m2>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp6_e3m2>(
-        ::__nv_cvt_double_to_fp6(__v, __NV_E3M2, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp6_e3m2>(__nv_cvt_double_to_fp6( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E3M2},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #endif // _CCCL_HAS_NVFP6_E3M2()
 #if _CCCL_HAS_NVFP4_E2M1()
     else if constexpr (is_same_v<_To, __nv_fp4_e2m1>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp4_e2m1>(
-        ::__nv_cvt_double_to_fp4(__v, __NV_E2M1, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp4_e2m1>(__nv_cvt_double_to_fp4( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E2M1},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #endif // _CCCL_HAS_NVFP4_E2M1()
 #if _CCCL_HAS_FLOAT128()
@@ -286,7 +351,7 @@ template <class _To, class _From>
   {
     if constexpr (is_same_v<_To, float>)
     {
-      return ::__half2float(__v);
+      return __half2float(__v); // NOLINT(cccl-avoid-adl)
     }
     else if constexpr (is_same_v<_To, double>)
     {
@@ -311,20 +376,26 @@ template <class _To, class _From>
 #  if _CCCL_HAS_NVFP8_E4M3()
     else if constexpr (is_same_v<_To, __nv_fp8_e4m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_e4m3>(::__nv_cvt_halfraw_to_fp8(__v, __NV_NOSAT, __NV_E4M3));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_e4m3>(__nv_cvt_halfraw_to_fp8( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E4M3}));
     }
 #  endif // _CCCL_HAS_NVFP8_E4M3()
 #  if _CCCL_HAS_NVFP8_E5M2()
     else if constexpr (is_same_v<_To, __nv_fp8_e5m2>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_e5m2>(::__nv_cvt_halfraw_to_fp8(__v, __NV_NOSAT, __NV_E5M2));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_e5m2>(__nv_cvt_halfraw_to_fp8( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E5M2}));
     }
 #  endif // _CCCL_HAS_NVFP8_E5M2()
 #  if _CCCL_HAS_NVFP8_UE5M3()
     else if constexpr (is_same_v<_To, __nv_fp8_ue5m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_ue5m3>(
-        ::__nv_cvt_halfraw_to_ue5m3(__v, __NV_NOSAT, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_ue5m3>(__nv_cvt_halfraw_to_ue5m3(
+        __v, __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT}, __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #  endif // _CCCL_HAS_NVFP8_UE5M3()
 #  if _CCCL_HAS_NVFP8_E8M0()
@@ -336,19 +407,28 @@ template <class _To, class _From>
 #  if _CCCL_HAS_NVFP6_E2M3()
     else if constexpr (is_same_v<_To, __nv_fp6_e2m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp6_e2m3>(::__nv_cvt_halfraw_to_fp6(__v, __NV_E2M3, cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp6_e2m3>(__nv_cvt_halfraw_to_fp6( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E2M3},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #  endif // _CCCL_HAS_NVFP6_E2M3()
 #  if _CCCL_HAS_NVFP6_E3M2()
     else if constexpr (is_same_v<_To, __nv_fp6_e3m2>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp6_e3m2>(::__nv_cvt_halfraw_to_fp6(__v, __NV_E3M2, cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp6_e3m2>(__nv_cvt_halfraw_to_fp6( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E3M2},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #  endif // _CCCL_HAS_NVFP6_E3M2()
 #  if _CCCL_HAS_NVFP4_E2M1()
     else if constexpr (is_same_v<_To, __nv_fp4_e2m1>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp4_e2m1>(::__nv_cvt_halfraw_to_fp4(__v, __NV_E2M1, cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp4_e2m1>(__nv_cvt_halfraw_to_fp4( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E2M1},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #  endif // _CCCL_HAS_NVFP4_E2M1()
 #  if _CCCL_HAS_FLOAT128()
@@ -368,7 +448,7 @@ template <class _To, class _From>
   {
     if constexpr (is_same_v<_To, float>)
     {
-      return ::__bfloat162float(__v);
+      return __bfloat162float(__v); // NOLINT(cccl-avoid-adl)
     }
     else if constexpr (is_same_v<_To, double>)
     {
@@ -393,48 +473,62 @@ template <class _To, class _From>
 #  if _CCCL_HAS_NVFP8_E4M3()
     else if constexpr (is_same_v<_To, __nv_fp8_e4m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_e4m3>(::__nv_cvt_bfloat16raw_to_fp8(__v, __NV_NOSAT, __NV_E4M3));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_e4m3>(__nv_cvt_bfloat16raw_to_fp8( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E4M3}));
     }
 #  endif // _CCCL_HAS_NVFP8_E4M3()
 #  if _CCCL_HAS_NVFP8_E5M2()
     else if constexpr (is_same_v<_To, __nv_fp8_e5m2>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_e5m2>(::__nv_cvt_bfloat16raw_to_fp8(__v, __NV_NOSAT, __NV_E5M2));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_e5m2>(__nv_cvt_bfloat16raw_to_fp8( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E5M2}));
     }
 #  endif // _CCCL_HAS_NVFP8_E5M2()
 #  if _CCCL_HAS_NVFP8_UE5M3()
     else if constexpr (is_same_v<_To, __nv_fp8_ue5m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_ue5m3>(
-        ::__nv_cvt_bfloat16raw_to_ue5m3(__v, __NV_NOSAT, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_ue5m3>(__nv_cvt_bfloat16raw_to_ue5m3(
+        __v, __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT}, __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #  endif // _CCCL_HAS_NVFP8_UE5M3()
 #  if _CCCL_HAS_NVFP8_E8M0()
     else if constexpr (is_same_v<_To, __nv_fp8_e8m0>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp8_e8m0>(
-        ::__nv_cvt_bfloat16raw_to_e8m0(__v, __NV_NOSAT, ::cudaRoundZero));
+      return ::cuda::std::__fp_from_storage<__nv_fp8_e8m0>(__nv_cvt_bfloat16raw_to_e8m0( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_NOSAT},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_ZERO}));
     }
 #  endif // _CCCL_HAS_NVFP8_E8M0()
 #  if _CCCL_HAS_NVFP6_E2M3()
     else if constexpr (is_same_v<_To, __nv_fp6_e2m3>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp6_e2m3>(
-        ::__nv_cvt_bfloat16raw_to_fp6(__v, __NV_E2M3, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp6_e2m3>(__nv_cvt_bfloat16raw_to_fp6( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E2M3},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #  endif // _CCCL_HAS_NVFP6_E2M3()
 #  if _CCCL_HAS_NVFP6_E3M2()
     else if constexpr (is_same_v<_To, __nv_fp6_e3m2>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp6_e3m2>(
-        ::__nv_cvt_bfloat16raw_to_fp6(__v, __NV_E3M2, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp6_e3m2>(__nv_cvt_bfloat16raw_to_fp6( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E3M2},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #  endif // _CCCL_HAS_NVFP6_E3M2()
 #  if _CCCL_HAS_NVFP4_E2M1()
     else if constexpr (is_same_v<_To, __nv_fp4_e2m1>)
     {
-      return ::cuda::std::__fp_from_storage<__nv_fp4_e2m1>(
-        ::__nv_cvt_bfloat16raw_to_fp4(__v, __NV_E2M1, ::cudaRoundNearest));
+      return ::cuda::std::__fp_from_storage<__nv_fp4_e2m1>(__nv_cvt_bfloat16raw_to_fp4( // NOLINT(cccl-avoid-adl)
+        __v,
+        __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E2M1},
+        __fp_adl_enum_arg<_To, _From>{_CCCL_CUDA_ROUND_NEAREST}));
     }
 #  endif // _CCCL_HAS_NVFP4_E2M1()
 #  if _CCCL_HAS_FLOAT128()
@@ -469,7 +563,7 @@ template <class _To, class _From>
 #  if _CCCL_HAS_NVFP16()
     else if constexpr (is_same_v<_To, __half>)
     {
-      return ::__nv_cvt_fp8_to_halfraw(__v.__x, __NV_E4M3);
+      return __nv_cvt_fp8_to_halfraw(__v.__x, __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E4M3}); // NOLINT(cccl-avoid-adl)
     }
 #  endif // _CCCL_HAS_NVFP16()
 #  if _CCCL_HAS_NVBF16()
@@ -550,7 +644,7 @@ template <class _To, class _From>
 #  if _CCCL_HAS_NVFP16()
     else if constexpr (is_same_v<_To, __half>)
     {
-      return ::__nv_cvt_fp8_to_halfraw(__v.__x, __NV_E5M2);
+      return __nv_cvt_fp8_to_halfraw(__v.__x, __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E5M2}); // NOLINT(cccl-avoid-adl)
     }
 #  endif // _CCCL_HAS_NVFP16()
 #  if _CCCL_HAS_NVBF16()
@@ -631,13 +725,13 @@ template <class _To, class _From>
 #  if _CCCL_HAS_NVFP16()
     else if constexpr (is_same_v<_To, __half>)
     {
-      return ::__nv_cvt_ue5m3_to_halfraw(__v.__x);
+      return __nv_cvt_ue5m3_to_halfraw(__fp_adl_arg<__fp_storage_of_t<_From>, _From>{__v.__x});
     }
 #  endif // _CCCL_HAS_NVFP16()
 #  if _CCCL_HAS_NVBF16()
     else if constexpr (is_same_v<_To, __nv_bfloat16>)
     {
-      return ::__nv_cvt_ue5m3_to_bf16raw(__v.__x);
+      return __nv_cvt_ue5m3_to_bf16raw(__fp_adl_arg<__fp_storage_of_t<_From>, _From>{__v.__x});
     }
 #  endif // _CCCL_HAS_NVBF16()
 #  if _CCCL_HAS_NVFP8_E4M3()
@@ -718,7 +812,7 @@ template <class _To, class _From>
 #  if _CCCL_HAS_NVBF16()
     else if constexpr (is_same_v<_To, __nv_bfloat16>)
     {
-      return ::__nv_cvt_e8m0_to_bf16raw(__v.__x);
+      return __nv_cvt_e8m0_to_bf16raw(__fp_adl_arg<__fp_storage_of_t<_From>, _From>{__v.__x}); // NOLINT(cccl-avoid-adl)
     }
 #  endif // _CCCL_HAS_NVBF16()
 #  if _CCCL_HAS_NVFP8_E4M3()
@@ -793,7 +887,7 @@ template <class _To, class _From>
 #  if _CCCL_HAS_NVFP16()
     else if constexpr (is_same_v<_To, __half>)
     {
-      return ::__nv_cvt_fp6_to_halfraw(__v.__x, __NV_E2M3);
+      return __nv_cvt_fp6_to_halfraw(__v.__x, __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E2M3}); // NOLINT(cccl-avoid-adl)
     }
 #  endif // _CCCL_HAS_NVFP16()
 #  if _CCCL_HAS_NVBF16()
@@ -874,7 +968,7 @@ template <class _To, class _From>
 #  if _CCCL_HAS_NVFP16()
     else if constexpr (is_same_v<_To, __half>)
     {
-      return ::__nv_cvt_fp6_to_halfraw(__v.__x, __NV_E3M2);
+      return __nv_cvt_fp6_to_halfraw(__v.__x, __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E3M2}); // NOLINT(cccl-avoid-adl)
     }
 #  endif // _CCCL_HAS_NVFP16()
 #  if _CCCL_HAS_NVBF16()
@@ -955,7 +1049,7 @@ template <class _To, class _From>
 #  if _CCCL_HAS_NVFP16()
     else if constexpr (is_same_v<_To, __half>)
     {
-      return ::__nv_cvt_fp4_to_halfraw(__v.__x, __NV_E2M1);
+      return __nv_cvt_fp4_to_halfraw(__v.__x, __fp_adl_enum_arg<_To, _From>{_CCCL_NV_E2M1}); // NOLINT(cccl-avoid-adl)
     }
 #  endif // _CCCL_HAS_NVFP16()
 #  if _CCCL_HAS_NVBF16()
@@ -1033,63 +1127,14 @@ template <class _To, class _From>
       return static_cast<long double>(__v);
     }
 #  endif // _CCCL_HAS_LONG_DOUBLE()
-#  if _CCCL_HAS_NVFP16()
-    else if constexpr (is_same_v<_To, __half>)
-    {
-      return ::cuda::std::__fp_cast<__half>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP16()
-#  if _CCCL_HAS_NVBF16()
-    else if constexpr (is_same_v<_To, __nv_bfloat16>)
-    {
-      return ::cuda::std::__fp_cast<__nv_bfloat16>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVBF16()
-#  if _CCCL_HAS_NVFP8_E4M3()
-    else if constexpr (is_same_v<_To, __nv_fp8_e4m3>)
-    {
-      return ::cuda::std::__fp_cast<__nv_fp8_e4m3>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP8_E4M3()
-#  if _CCCL_HAS_NVFP8_E5M2()
-    else if constexpr (is_same_v<_To, __nv_fp8_e5m2>)
-    {
-      return ::cuda::std::__fp_cast<__nv_fp8_e5m2>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP8_E5M2()
-#  if _CCCL_HAS_NVFP8_UE5M3()
-    else if constexpr (is_same_v<_To, __nv_fp8_ue5m3>)
-    {
-      return ::cuda::std::__fp_cast<__nv_fp8_ue5m3>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP8_UE5M3()
-#  if _CCCL_HAS_NVFP8_E8M0()
-    else if constexpr (is_same_v<_To, __nv_fp8_e8m0>)
-    {
-      return ::cuda::std::__fp_cast<__nv_fp8_e8m0>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP8_E8M0()
-#  if _CCCL_HAS_NVFP6_E2M3()
-    else if constexpr (is_same_v<_To, __nv_fp6_e2m3>)
-    {
-      return ::cuda::std::__fp_cast<__nv_fp6_e2m3>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP6_E2M3()
-#  if _CCCL_HAS_NVFP6_E3M2()
-    else if constexpr (is_same_v<_To, __nv_fp6_e3m2>)
-    {
-      return ::cuda::std::__fp_cast<__nv_fp6_e3m2>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP6_E3M2()
-#  if _CCCL_HAS_NVFP4_E2M1()
-    else if constexpr (is_same_v<_To, __nv_fp4_e2m1>)
-    {
-      return ::cuda::std::__fp_cast<__nv_fp4_e2m1>(static_cast<float>(__v));
-    }
-#  endif // _CCCL_HAS_NVFP4_E2M1()
     else if constexpr (is_same_v<_To, __float128>)
     {
       return __v;
+    }
+    else if constexpr (__is_extended_floating_point_v<_To>)
+    {
+      // The types of the CUDA Toolkit have no conversion from __float128, so convert through float
+      return ::cuda::std::__fp_cast<_To>(static_cast<float>(__v));
     }
     else
     {

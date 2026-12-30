@@ -16,6 +16,7 @@
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/util_namespace.cuh>
 

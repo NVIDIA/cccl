@@ -10,6 +10,7 @@
 // UNSUPPORTED: c++11, c++14
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>

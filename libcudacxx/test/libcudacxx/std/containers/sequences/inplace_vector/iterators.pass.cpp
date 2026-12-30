@@ -10,7 +10,6 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/initializer_list>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
 #include <cuda/std/type_traits>

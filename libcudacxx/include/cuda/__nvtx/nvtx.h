@@ -34,7 +34,7 @@
 // * the compiler is not NVRTC
 #if __has_include(<nvtx3/nvToolsExt.h>) && !defined(CCCL_DISABLE_NVTX) && !defined(NVTX_DISABLE) \
                       && (!_CCCL_COMPILER(NVHPC) || _CCCL_CTK_AT_LEAST(13, 0))                       \
-                      && !_CCCL_COMPILER(NVRTC)
+                      && !_CCCL_CUDA_COMPILER(NVRTC)
 
 // Since NVTX 3.2, the NVTX headers can declare themselves as system headers by declaring the following macro:
 #  ifdef NVTX_AS_SYSTEM_HEADER
@@ -72,7 +72,7 @@
 #    endif
 #  endif // NVTX3_CPP_DEFINITIONS_V1_0
 #endif // __has_include(<nvtx3/nvToolsExt.h>) && !defined(CCCL_DISABLE_NVTX) && !defined(NVTX_DISABLE) &&
-       // (!_CCCL_COMPILER(NVHPC)) && !_CCCL_COMPILER(NVRTC)
+       // (!_CCCL_COMPILER(NVHPC)) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_HAS_NVTX3()
 #  include <cuda/std/__cccl/prologue.h>

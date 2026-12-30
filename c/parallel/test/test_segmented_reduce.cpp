@@ -1,9 +1,17 @@
+#include <cuda/std/cstddef>
+
+#include <climits>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <format>
+#include <functional>
 #include <numeric>
 #include <optional> // std::optional
 #include <string>
+#include <string_view>
 #include <tuple>
+#include <vector>
 
 #include <cuda_runtime.h>
 

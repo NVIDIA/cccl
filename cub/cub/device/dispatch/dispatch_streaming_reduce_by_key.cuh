@@ -21,10 +21,11 @@
 #include <cub/detail/logging.cuh>
 #include <cub/detail/non_void_value.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_reduce_by_key.cuh>
 #include <cub/device/dispatch/tuning/tuning_reduce_by_key.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 #include <cub/util_vsmem.cuh>
@@ -108,18 +109,19 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming(
   size_t vsmem_per_block{};
   if (const auto error =
         CubDebug(_CUB::detail::dispatch_compute_cap(policy_selector, cc, [&](auto policy_getter) -> cudaError_t {
-          ::cuda::std::tie(threads_per_block, items_per_thread, vsmem_per_block) = determine_threads_items_vsmem<
-            decltype(policy_getter),
-            KeysInputIteratorT,
-            UniqueOutputIteratorT,
-            ValuesInputIteratorT,
-            AggregatesOutputIteratorT,
-            NumRunsOutputIteratorT,
-            EqualityOpT,
-            ReductionOpT,
-            local_offset_t,
-            AccumT,
-            streaming_context_t>(policy_getter);
+          ::cuda::std::tie(threads_per_block, items_per_thread, vsmem_per_block) =
+            _CUB::detail::reduce_by_key::determine_threads_items_vsmem<
+              decltype(policy_getter),
+              KeysInputIteratorT,
+              UniqueOutputIteratorT,
+              ValuesInputIteratorT,
+              AggregatesOutputIteratorT,
+              NumRunsOutputIteratorT,
+              EqualityOpT,
+              ReductionOpT,
+              local_offset_t,
+              AccumT,
+              streaming_context_t>(policy_getter);
           return cudaSuccess;
         })))
   {

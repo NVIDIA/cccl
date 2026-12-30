@@ -14,6 +14,7 @@
 #endif // no system header
 
 #include <cub/block/block_scan.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/util_type.cuh>

@@ -21,7 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
 #include <cuda/std/__type_traits/promote.h>
@@ -33,21 +34,19 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 template <typename _Fp>
 [[nodiscard]] _CCCL_API constexpr _Fp __lerp(_Fp __a, _Fp __b, _Fp __t) noexcept
 {
-  if ((__a <= 0 && __b >= 0) || (__a >= 0 && __b <= 0))
-  {
-    return (__t * __b) + ((1 - __t) * __a);
-  }
-
-  if (__t == 1)
-  {
-    return __b;
-  }
-  const _Fp __x = __a + (__t * (__b - __a));
-  if ((__t > 1) == (__b > __a))
-  {
-    return __b < __x ? __x : __b;
-  }
-  return __x < __b ? __x : __b;
+  // The conditions are combined with `|` and `&`, because the short circuit of `||` and `&&` costs branches.
+  //
+  // The weighted sum `__t * __b + (1 - __t) * __a` cannot overflow, but is only monotonic for endpoints of opposite
+  // sign. A zero endpoint is excluded, because it gives NaN for an infinite weight. It is also used for `__t == 1`,
+  // where rounding can make `__a + (__b - __a)` overflow
+  const bool __weighted = (__t == 1) | (((__a < 0) != (__b < 0)) & ((__a > 0) != (__b > 0)));
+  const _Fp __d         = __weighted ? __b : __b - __a;
+  const _Fp __c         = __weighted ? (1 - __t) * __a : __a;
+  const _Fp __x         = __c + (__t * __d);
+  // `__x` must not pass `__b` before `__t` passes 1, nor stay behind it afterwards. A NaN is returned as is.
+  // NOLINTNEXTLINE(misc-redundant-expression)
+  const bool __clamp = (__x == __x) & ((__x < __b) == ((__t > 1) == (__b > __a)));
+  return ((__t == 1) | __clamp) ? __b : __x;
 }
 
 [[nodiscard]] _CCCL_API constexpr float lerp(float __a, float __b, float __t) noexcept
@@ -68,18 +67,14 @@ template <typename _Fp>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_API inline __half lerp(__half __a, __half __b, __half __t) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_API _Tp lerp(_Tp __a, _Tp __b, _Tp __t) noexcept
 {
-  return __float2half(::cuda::std::__lerp(__half2float(__a), __half2float(__b), __half2float(__t)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::__lerp(
+    ::cuda::std::__nvfp16_to_float(__a), ::cuda::std::__nvfp16_to_float(__b), ::cuda::std::__nvfp16_to_float(__t)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_API inline __nv_bfloat16 lerp(__nv_bfloat16 __a, __nv_bfloat16 __b, __nv_bfloat16 __t) noexcept
-{
-  return __float2bfloat16(::cuda::std::__lerp(__bfloat162float(__a), __bfloat162float(__b), __bfloat162float(__t)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _A1, class _A2, class _A3>
 [[nodiscard]]

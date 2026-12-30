@@ -17,6 +17,12 @@
 
 #include <nv/target>
 
+#if _CCCL_HOSTED()
+#  include <chrono>
+#endif // _CCCL_HOSTED()
+
+#include <cuda/std/ctime>
+
 #include "test_macros.h"
 
 int main(int, char**)

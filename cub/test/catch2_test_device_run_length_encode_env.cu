@@ -9,20 +9,21 @@ struct stream_registry_factory_t;
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_run_length_encode.cuh>
 #include <cub/device/dispatch/tuning/tuning_rle_encode.cuh>
 #include <cub/device/dispatch/tuning/tuning_rle_non_trivial_runs.cuh>
 #include <cub/thread/thread_load.cuh>
 
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
-#include <thrust/memory.h>
-#include <thrust/sequence.h>
-#include <thrust/tabulate.h>
+#include <thrust/functional.h> // IWYU pragma: keep
+#include <thrust/memory.h> // IWYU pragma: keep
+#include <thrust/sequence.h> // IWYU pragma: keep
+#include <thrust/tabulate.h> // IWYU pragma: keep
 
 #include <cuda/cmath>
 #include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
@@ -30,12 +31,12 @@ struct stream_registry_factory_t;
 #include <cuda/stream>
 
 #include <cstddef>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
-#include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
-#include "stream_registry_factory.h"
+#include "stream_registry_factory.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
 
@@ -785,6 +786,12 @@ CUB_TEST("Test RleEncodePolicy properties", "[run_length_encode][device]", CUB_S
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(
@@ -843,6 +850,12 @@ CUB_TEST("Test RleNonTrivialRunsPolicy properties", "[run_length_encode][device]
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

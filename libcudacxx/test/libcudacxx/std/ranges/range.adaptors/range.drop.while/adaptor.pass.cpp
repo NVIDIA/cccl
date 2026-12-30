@@ -79,7 +79,7 @@ using IntBufferView = BufferView<int>;
 
 struct MoveOnlyView : IntBufferView
 {
-#if TEST_COMPILER(NVRTC)
+#if TEST_CUDA_COMPILER(NVRTC)
   MoveOnlyView() noexcept = default;
 
   template <class T>

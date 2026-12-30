@@ -12,6 +12,7 @@
 
 // cuda::std::views::filter
 
+#include <cuda/std/cassert>
 #include <cuda/std/concepts>
 #include <cuda/std/initializer_list>
 #include <cuda/std/ranges>

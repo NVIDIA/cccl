@@ -24,12 +24,16 @@
 
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__type_traits/is_extended_floating_point.h>
 #include <cuda/std/__type_traits/is_same.h>
 
 #include <nv/target>
 
 CUB_NAMESPACE_BEGIN
+
+#if _CCCL_HOST_ARCH(ARM64) && _CCCL_CUDA_COMPILER(CLANG)
+using ::cuda::std::__hlt; // for the unqualified calls of __hlt below, see its declaration
+#endif // ARM64 Clang
 
 /**
  * Computes the begin offsets into A and B for the specific diagonal
@@ -126,16 +130,17 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE OffsetT UpperBound(InputIteratorT input, Offs
 #if _CCCL_HAS_NVFP16()
     if constexpr (::cuda::std::is_same_v<T, __half>)
     {
-      lt = __hlt(val, input[retval + half]);
+      lt = __hlt(val, input[retval + half]); // NOLINT(cccl-avoid-adl)
     }
     else
 #endif // _CCCL_HAS_NVFP16()
 #if _CCCL_HAS_NVBF16()
       if constexpr (::cuda::std::is_same_v<T, __nv_bfloat16>)
     {
-      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                        (lt = __hlt(val, input[retval + half]);),
-                        (lt = __bfloat162float(val) < __bfloat162float(input[retval + half]);));
+      NV_IF_ELSE_TARGET(
+        NV_PROVIDES_SM_80,
+        (lt = __hlt(val, input[retval + half]);),
+        (lt = __bfloat162float(val) < __bfloat162float(input[retval + half]);)); // NOLINT(cccl-avoid-adl)
     }
     else
 #endif // _CCCL_HAS_NVBF16()

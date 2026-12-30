@@ -78,3 +78,15 @@ are no regression/improvement rows.
 The reusable workflow uses the sticky-comment header
 `compile-time-bench-<config-id>` with `hide_and_recreate: true`, so previous
 comments for the same config are archived as outdated.
+
+## Nightly third-party traces
+
+MatX and PyTorch upload one `zz_traces-*` artifact per job. RAPIDS uploads one
+per tests configuration. The artifacts are retained for 90 days. Extract the ZIP,
+then use `tar --zstd -xf <name>.tar.zst` to recover the object paths. Each
+`*.o.json.zst` is a full NVCC trace for one translation unit. Use
+`zstd -d <object>.json.zst` to open the JSON in Perfetto or process it offline.
+
+RAPIDS packs each tests-OFF or tests-ON pass before deleting its sidecars.
+If a build fails, the artifact contains the traces from compilations that
+completed before the failure.

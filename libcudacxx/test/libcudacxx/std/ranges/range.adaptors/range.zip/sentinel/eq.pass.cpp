@@ -15,11 +15,16 @@
 #if _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
 #  include <cuda/std/compare>
 #endif // !_LIBCUDACXX_HAS_NO_SPACESHIP_OPERATOR
+
+#include <cuda/std/functional>
 #include <cuda/std/ranges>
 #include <cuda/std/tuple>
+#include <cuda/std/utility>
 
 #include "../types.h"
+#include "test_iterators.h"
 #include "test_macros.h"
+#include "test_range.h"
 
 using Iterator      = random_access_iterator<int*>;
 using ConstIterator = random_access_iterator<const int*>;
@@ -76,7 +81,7 @@ struct ComparableSentinel
 
 struct ComparableView : IntBufferView
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   template <cuda::std::size_t N>
   TEST_FUNC constexpr ComparableView(int (&b)[N])
       : IntBufferView(b)

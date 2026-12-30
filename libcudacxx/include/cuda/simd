@@ -27,6 +27,7 @@
 #include <cuda/__simd/dot.h>
 #include <cuda/__simd/min_max_relu.h>
 #include <cuda/__simd/saturating_add.h>
+#include <cuda/__simd/sum_abs_diff.h>
 #include <cuda/std/simd>
 // IWYU pragma: end_exports
 

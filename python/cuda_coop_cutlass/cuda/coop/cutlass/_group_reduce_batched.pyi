@@ -17,34 +17,30 @@ from typing_extensions import TypeVar
 
 from cuda.coop.cutlass._typing import (
     NumericScalar,
-    ReadableThreadDataLike,
     WarpGroup,
 )
 
 from ._group_reduce import _BuiltinReduceOperator
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
-)
+from ._thread_data import ThreadData
+from ._typing import _RegisterPayload
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 
 @overload
 def reduce_batched(
     group: WarpGroup,
-    value: ReadableThreadDataLike[_ItemT],
-    /,
-    *,
-    binary_op: _BuiltinReduceOperator | None = None,
-    output_layout: Literal["striped", "blocked"] = "striped",
-) -> ThreadData[_ItemT]: ...
-@overload
-def reduce_batched(
-    group: WarpGroup,
-    value: CutlassTensorSample | CutlassTensorSSASample,
+    value: _RegisterPayload,
     /,
     *,
     binary_op: _BuiltinReduceOperator | None = None,
     output_layout: Literal["striped", "blocked"] = "striped",
 ) -> ThreadData[Any]: ...
+@overload
+def reduce_batched(
+    group: WarpGroup,
+    value: ThreadData[_ItemT],
+    /,
+    *,
+    binary_op: _BuiltinReduceOperator | None = None,
+    output_layout: Literal["striped", "blocked"] = "striped",
+) -> ThreadData[_ItemT]: ...

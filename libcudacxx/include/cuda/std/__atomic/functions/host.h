@@ -39,7 +39,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 _CCCL_DIAG_PUSH
 _CCCL_DIAG_SUPPRESS_CLANG("-Watomic-alignment")
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 // The compiler can provide 128b atomic support. Some onus on user to guarantee support.
 #  if _CCCL_HOST_128_ATOMICS_ENABLED()
@@ -272,7 +272,7 @@ _CCCL_HOST_API void __cuda_atomic_fetch_xor(
   __dst = __atomic_fetch_xor(__ptr, __op, ::cuda::std::__atomic_order_to_int(__order));
 }
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 _CCCL_DIAG_POP
 

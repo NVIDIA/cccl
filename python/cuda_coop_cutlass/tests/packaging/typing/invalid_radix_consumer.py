@@ -19,6 +19,19 @@ scalar = Int32(1)
 values = coop.ThreadData(items_per_thread=2, dtype=np.int32)
 
 
+class _ReadOnlyKeys:
+    """Expose readable items without being a payload, which is rejected."""
+
+    items_per_thread: int = 2
+    dtype: object | None = np.int32
+
+    def __len__(self) -> int:
+        return self.items_per_thread
+
+    def __getitem__(self, index: int, /) -> np.int32:
+        return np.int32(index)
+
+
 class _ReadOnlyPrefix:
     """Omit mutable item access so the checker rejects this output buffer."""
 
@@ -93,3 +106,8 @@ coop.radix_rank_keys(  # expected-error: [call-overload]
 coop.radix_rank_keys(  # expected-error: [call-overload]
     block, values, exclusive_digit_prefix=_ReadOnlyPrefix()
 )
+coop.radix_sort_keys(block, _ReadOnlyKeys())  # expected-error: [call-overload]
+coop.radix_sort_pairs(  # expected-error: [call-overload]
+    block, _ReadOnlyKeys(), _ReadOnlyKeys()
+)
+coop.radix_rank_keys(block, _ReadOnlyKeys())  # expected-error: [call-overload]

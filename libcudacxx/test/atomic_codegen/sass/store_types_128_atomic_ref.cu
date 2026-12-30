@@ -15,6 +15,8 @@
 // %FILECHECK% PREFIX_COMBINE non_block,seq_cst
 // clang-format on
 
+#include <cuda/atomic>
+
 #include "atomic_codegen_helpers.h"
 
 extern "C" __device__ void atomic_codegen_test(cuda::atomic_ref<TYPE, SCOPE>& atom, TYPE value)

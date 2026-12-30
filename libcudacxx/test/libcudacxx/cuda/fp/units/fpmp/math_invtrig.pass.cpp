@@ -5,14 +5,14 @@
 // UNSUPPORTED: force-tile
 // error: device math intrinsics are unsupported in tile code
 
-// fp32mp2 asin, acos, atan and atan2: within a few u^2 (u = 2^-24) of an MPFR reference over
-// the whole range of each, including both sides of the table's first interval, x near +-1 for
-// asin and acos (where acos is small), every octant of atan2, and atan2 operands near both
-// ends of the exponent range, subnormal ones included (which gave NaN or lost the low limb);
-// and the C99 Annex F special values, with the sign of zero. The low and the default accuracy
-// levels share the table-driven kernel and its bounds; fpmp2_accuracy::high has polynomial
-// kernels behind the same entry code and is held to tighter bounds on the same arguments. The
-// special values are checked at every level.
+// fp32mp2 and fp64mp2 asin, acos, atan and atan2: within a few u^2 (u = 2^-24 and 2^-53) of an
+// MPFR reference over the whole range of each, including both sides of the table's first
+// interval, x near +-1 for asin and acos (where acos is small), every octant of atan2, and
+// atan2 operands near both ends of the exponent range, subnormal ones included (which gave NaN
+// or lost the low limb); and the C99 Annex F special values, with the sign of zero. The low and
+// the default accuracy levels share the table-driven kernel and its bounds, and so does every
+// level of fp64mp2; fp32mp2_high has polynomial kernels behind the same entry code and is held
+// to tighter bounds on the same arguments. The special values are checked at every level.
 
 #include <cuda/fpmp>
 #include <cuda/std/cassert>
@@ -69,6 +69,36 @@ TEST_HOST_DEVICE_FUNC double rel_err_u2(T r, double ref_hi, double ref_lo)
 {
   double d = ((static_cast<double>(r.hi()) - ref_hi) + static_cast<double>(r.lo())) - ref_lo;
   return cuda::std::fabs(d) / cuda::std::fabs(ref_hi) * 0x1p48;
+}
+
+struct unary_case64
+{
+  invtrig_fn fn;
+  double x_hi;
+  double x_lo;
+  double ref_hi;
+  double ref_mid;
+  double ref_lo;
+};
+
+struct atan2_case64
+{
+  double y_hi;
+  double y_lo;
+  double x_hi;
+  double x_lo;
+  double ref_hi;
+  double ref_mid;
+  double ref_lo;
+};
+
+// Relative error of r in units of u^2 = 2^-106, for a reference given as three limbs. The
+// differences of the limbs are exact, as the two values are within a factor of 2 of each other.
+template <class T>
+TEST_HOST_DEVICE_FUNC double rel_err_u2_64(T r, double ref_hi, double ref_mid, double ref_lo)
+{
+  double d = ((r.hi() - ref_hi) + (r.lo() - ref_mid)) - ref_lo;
+  return cuda::std::fabs(d) / cuda::std::fabs(ref_hi) * 0x1p106;
 }
 
 // `tolerance` holds the bounds for asin, acos, atan and atan2, in that order.
@@ -209,6 +239,290 @@ TEST_HOST_DEVICE_FUNC void test_accuracy(const double* tolerance)
   }
 }
 
+// The same for fp64mp2, with references to 3 limbs (MPFR, 400-bit precision): small arguments,
+// the worst arguments of the sweeps, x within 2^-100 of +-1 (where acos is small), atan beyond
+// 2^120, every quadrant of atan2, ratios from 2^-1000 to 2^1000, and subnormal operands.
+// `tolerance` is as above.
+template <class T>
+TEST_HOST_DEVICE_FUNC void test_accuracy64(const double* tolerance)
+{
+  const unary_case64 cases[] = {
+    {fn_asin, 0x1.0000000000001p-40, -0x1p-94, 0x1.0000000000001p-40, -0x1.ffffffeaaaaabp-95, 0x1.5555561555555p-149},
+    {fn_asin, -0x1.8p-300, 0x1p-360, -0x1.8p-300, 0x1p-360, 0x0p+0},
+    {fn_asin,
+     0x1.23e9ed48716aep-1,
+     -0x1.adc54cc8c135bp-55,
+     0x1.369eec6ce806bp-1,
+     0x1.329f063fd2bbbp-58,
+     -0x1.ba1bf95815bb7p-112},
+    {fn_asin, 0x1.fp-6, 0x1.2345678p-60, 0x1.f01367372b111p-6, 0x1.089e3ab257afcp-66, 0x1.9537ccc0952bep-122},
+    {fn_asin, -0x1.6debbap-3, 0x1.848f8p-59, -0x1.6fe57088d8fbfp-3, -0x1.734a2ea11ccc2p-60, 0x1.1042b7b8abe8ep-114},
+    {fn_asin,
+     0x1.6a09e667f3bcdp-1,
+     -0x1.bdd3413b26456p-55,
+     0x1.921fb54442d18p-1,
+     0x1.1a62633145c06p-55,
+     0x1.9d5b39455ca04p-109},
+    {fn_asin,
+     -0x1.c8b07a2b4e1dfp-1,
+     0x1.23aaa2p-56,
+     -0x1.1a082cb42b29ep+0,
+     0x1.aa6a7efce4f15p-54,
+     0x1.b1b1f21369309p-109},
+    {fn_asin, 0x1.fffffe014p-1, 0x0p+0, 0x1.92091bb92721ap+0, -0x1.3711ab351956dp-56, 0x1.d2dec4ed3fc43p-110},
+    {fn_asin, 0x1.fffffffffffffp-1, 0x1.8p-56, 0x1.921fb50a927bp+0, -0x1.164a9687099p-54, -0x1.66c2907b83e7p-108},
+    {fn_asin, 0x1p+0, -0x1p-60, 0x1.921fb53e9aa9fp+0, -0x1.4d915997c4d54p-54, -0x1.38b7916eade87p-108},
+    {fn_asin, -0x1p+0, 0x1p-100, -0x1.921fb54442d13p+0, 0x1.863c034df60c2p-54, 0x1.3e638e5aa3e1ap-109},
+    {fn_asin, 0x1p+0, -0x1p-80, 0x1.921fb54441678p+0, -0x1.5f3799bdec81cp-54, 0x1.4f9c2fe70a253p-110},
+    {fn_asin, 0x1p+0, 0x0p+0, 0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110},
+    {fn_asin, -0x1p+0, 0x0p+0, -0x1.921fb54442d18p+0, -0x1.1a62633145c07p-54, 0x1.f1976b7ed8fbcp-110},
+    {fn_acos, 0x1.0000000000001p-40, -0x1p-94, 0x1.921fb54441d18p+0, 0x1.1a62633142c07p-54, -0x1.f1a2162983a66p-110},
+    {fn_acos, 0x0p+0, 0x0p+0, 0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110},
+    {fn_acos, -0x1.8p-300, 0x1p-360, 0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110},
+    {fn_acos, 0x1.c3602ap-2, 0x1.6fd77p-59, 0x1.1d437347f7211p+0, -0x1.408ac0f1ae3e1p-55, 0x1.c7a7cc306080dp-109},
+    {fn_acos, -0x1.20038ep-1, 0x1.876f12p-57, 0x1.1588be0a5b074p+1, 0x1.06d3f7bfd76c5p-55, 0x1.2458fd7c22c41p-110},
+    {fn_acos,
+     0x1.fffffef78d8a7p-1,
+     -0x1.948c2a05910d3p-55,
+     0x1.0430746ee02b8p-12,
+     0x1.a33fcfa6bd95ep-66,
+     0x1.9c69eee07cb43p-120},
+    {fn_acos, 0x1.fffffffffffffp-1, 0x1.8p-56, 0x1.cd82b446159f3p-27, 0x1.c27a839d4b96bp-81, 0x1.bcda812d584f1p-136},
+    {fn_acos, 0x1.fffffffffep-1, 0x0p+0, 0x1.6a09e667f3dafp-20, 0x1.21a43e8525b27p-74, 0x1.93a380dfa855cp-131},
+    {fn_acos, 0x1p+0, -0x1p-60, 0x1.6a09e667f3bcdp-30, -0x1.bd5a9343ae497p-84, -0x1.0856832d017b2p-140},
+    {fn_acos, 0x1p+0, -0x1p-100, 0x1.6a09e667f3bcdp-50, -0x1.bdd3413b2644ep-104, -0x1.f2b8f94c660a6p-160},
+    {fn_acos, -0x1p+0, 0x1p-100, 0x1.921fb54442d15p+1, 0x1.ca132ff1a7da2p-53, 0x1.72342ef97be82p-107},
+    {fn_acos, -0x1p+0, 0x1p-60, 0x1.921fb5416ebdbp+1, 0x1.e66884ccc0759p-53, 0x1.257149d8cdec5p-107},
+    {fn_acos, -0x1.fffffffffffffp-1, -0x1.4p-55, 0x1.921fb529ba5efp+1, 0x1.b06962897b6b9p-57, 0x1.4bf2e366281cp-111},
+    {fn_acos, -0x1p+0, 0x0p+0, 0x1.921fb54442d18p+1, 0x1.1a62633145c07p-53, -0x1.f1976b7ed8fbcp-109},
+    {fn_acos, -0x1p-1, 0x0p+0, 0x1.0c152382d7366p+1, -0x1.ee6913347c2a6p-53, -0x1.4bba47a9e5fd2p-109},
+    {fn_atan, 0x1.0000000000001p-40, -0x1p-94, 0x1.0000000000001p-40, -0x1.0000001555555p-94, -0x1.5555561555555p-148},
+    {fn_atan, -0x1.8p-300, 0x1p-360, -0x1.8p-300, 0x1p-360, 0x0p+0},
+    {fn_atan,
+     0x1.5ba142a5007acp-1,
+     -0x1.fea04bc8defap-55,
+     0x1.31644d43594f5p-1,
+     0x1.932ad8abfe2e1p-56,
+     -0x1.8b0b6e0a7cdfep-116},
+    {fn_atan, -0x1.091e06p-4, -0x1.3cd42p-59, -0x1.08bf7b57075d2p-4, -0x1.1679c136a91f1p-60, -0x1.9038b3d6b2221p-114},
+    {fn_atan, 0x1p+0, 0x0p+0, 0x1.921fb54442d18p-1, 0x1.1a62633145c07p-55, -0x1.f1976b7ed8fbcp-111},
+    {fn_atan, -0x1.013ef6p+0, 0x1.fa1f62p-55, -0x1.935de4e2beab2p-1, 0x1.3720fd870a63ap-56, -0x1.bdf6bd6954b96p-110},
+    {fn_atan, 0x1.027bb4p+1, 0x1.d5bb6ep-54, 0x1.1c6a6b9ae737dp+0, 0x1.520936a214424p-55, 0x1.895b2af3ae446p-109},
+    {fn_atan, 0x1.08p+5, 0x1.0c6f7ap-50, 0x1.8a5e605023121p+0, 0x1.dcedd578512b9p-54, -0x1.468e19422f186p-108},
+    {fn_atan, 0x1.ec0e6d61c5f6p+30, 0x0p+0, 0x1.921fb5422e11p+0, 0x1.34e9430fdfb7ap-55, 0x1.cb344ff81b898p-111},
+    {fn_atan, 0x1.2345678000004p+90, 0x0p+0, 0x1.921fb54442d18p+0, 0x1.1a62633137b07p-54, -0x1.f20ef37bc5efcp-110},
+    {fn_atan, -0x1p+119, 0x1p+60, -0x1.921fb54442d18p+0, -0x1.1a62633145c07p-54, 0x1.f2176b7ed8fbcp-110},
+    {fn_atan, 0x1p+121, 0x0p+0, 0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1b76b7ed8fbcp-110},
+    {fn_atan, -0x1.fffffffffffffp+1023, 0x0p+0, -0x1.921fb54442d18p+0, -0x1.1a62633145c07p-54, 0x1.f1976b7ed8fbcp-110},
+    {fn_atan,
+     -0x1.691ed9fe767dap+1,
+     -0x1.55d14269368cfp-53,
+     -0x1.3aebce2d0de3dp+0,
+     -0x1.98a3f942ab4ffp-57,
+     -0x1.b639734852cf1p-111},
+    {fn_atan,
+     -0x1.62e589a68ce4p-1,
+     -0x1.b42b5943860dep-56,
+     -0x1.36553737769f3p-1,
+     -0x1.30aa99519bd5p-57,
+     -0x1.2a21353e15ddap-111},
+    // within 2^-500 of +-1, where (1 - x)(1 + x) is scaled before its root is taken
+    {fn_acos, 0x1p+0, -0x1p-600, 0x1.6a09e667f3bcdp-300, -0x1.bdd3413b26456p-354, 0x1.57d3e3adec175p-408},
+    {fn_acos, 0x1p+0, -0x1p-1000, 0x1.6a09e667f3bcdp-500, -0x1.bdd3413b26456p-554, 0x1.57d3e3adec175p-608},
+    {fn_asin, 0x1p+0, -0x1p-1000, 0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110},
+    {fn_acos, -0x1p+0, 0x1p-1000, 0x1.921fb54442d18p+1, 0x1.1a62633145c07p-53, -0x1.f1976b7ed8fbcp-109},
+    {fn_asin, -0x1p+0, 0x1p-600, -0x1.921fb54442d18p+0, -0x1.1a62633145c07p-54, 0x1.f1976b7ed8fbcp-110},
+    // a subnormal low limb; --use_fast_math flushes only float subnormals to zero on the device
+    {fn_acos, 0x1p+0, -0x1p-1074, 0x1.6a09e667f3bcdp-537, -0x1.bdd3413b26456p-591, 0x1.57d3e3adec175p-645},
+    {fn_asin, 0x1p+0, -0x1p-1074, 0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110},
+  };
+  for (unary_case64 c : cases)
+  {
+    const T r = call(c.fn, T(c.x_hi, c.x_lo));
+    assert(rel_err_u2_64(r, c.ref_hi, c.ref_mid, c.ref_lo) <= tolerance[c.fn]);
+  }
+  const atan2_case64 cases2[] = {
+    {0x1.03a3c8p-1,
+     -0x1.f8034ep-56,
+     0x1.7fc9fp+0,
+     0x1.eb29fp-55,
+     0x1.4e014826f1282p-2,
+     -0x1.cf9a79497f4bp-58,
+     0x1.76e1a1a08d515p-112},
+    {-0x1.04629ap-1,
+     0x1.a764d2p-56,
+     0x1.0298dcp-1,
+     0x1.a5e24ep-56,
+     -0x1.93e34a44efa1ap-1,
+     0x1.99caf75dd82c4p-55,
+     0x1.a44fca200b3efp-109},
+    {0x1.114e6ap-1,
+     0x1.ee5842p-56,
+     0x1.0a19bp+2,
+     -0x1.0d4e98p-53,
+     0x1.05808022c1cf3p-3,
+     -0x1.d4cc6445c0882p-59,
+     0x1.ec398043cb2fep-114},
+    {0x1.8ab8d2p-4,
+     0x1.5ab932p-59,
+     0x1.29574ap+2,
+     -0x1.fa65b8p-53,
+     0x1.53caf740c1665p-6,
+     0x1.9e5fc186b2083p-60,
+     -0x1.5542fc4575b33p-116},
+    {0x1.8p+1,
+     0x1.ad7f2ap-54,
+     -0x1p+2,
+     0x1.421f6p-53,
+     0x1.3fc176b7a856p+1,
+     -0x1.4c92125bc5cf2p-55,
+     0x1.fe9fb57136587p-110},
+    {-0x1.8p+1,
+     0x1.ad7f2ap-54,
+     -0x1p+2,
+     0x1.421f6p-53,
+     -0x1.3fc176b7a856p+1,
+     0x1.cd8a9d1b9f1cbp-58,
+     0x1.12bb4bf01f7d8p-114},
+    {0x1p+2,
+     -0x1.421f6p-53,
+     -0x1.8p+1,
+     0x1.ad7f2ap-54,
+     0x1.1b6e192ebbe44p+1,
+     0x1.b5ffe9b2c5999p-53,
+     -0x1.587351b7b11f7p-107},
+    {-0x1p+2,
+     -0x1.421f6p-53,
+     0x1.8p+1,
+     0x1.ad7f2ap-54,
+     -0x1.dac670561bb4fp-1,
+     -0x1.b3e5fe4bec20bp-55,
+     0x1.c36b537d999ffp-110},
+    {0x1p+0, 0x0p+0, 0x1p+0, 0x0p+0, 0x1.921fb54442d18p-1, 0x1.1a62633145c07p-55, -0x1.f1976b7ed8fbcp-111},
+    {0x1p+0, 0x1p-60, -0x1p+0, 0x1p-61, 0x1.2d97c7f3321d2p+1, 0x1.a49394c9e8a0ap-54, 0x1.456a37b06ea1ap-108},
+    {0x1.0000000000001p-40,
+     -0x1p-94,
+     0x1p+0,
+     0x0p+0,
+     0x1.0000000000001p-40,
+     -0x1.0000001555555p-94,
+     -0x1.5555561555555p-148},
+    {0x1.0000000000001p-40,
+     -0x1p-94,
+     -0x1p+0,
+     0x0p+0,
+     0x1.921fb54442518p+1,
+     0x1.1a62633144407p-53,
+     -0x1.f18cc0d42e511p-109},
+    {0x1p+0,
+     0x0p+0,
+     0x1.0000000000001p-40,
+     -0x1p-94,
+     0x1.921fb54441d18p+0,
+     0x1.1a62633142c07p-54,
+     -0x1.f182162983a66p-110},
+    {-0x1p+0,
+     0x0p+0,
+     -0x1.ffffffffffffep-41,
+     -0x1p-94,
+     -0x1.921fb54443d18p+0,
+     -0x1.1a62633142c07p-54,
+     0x1.f1acc0d42e511p-110},
+    {0x1.c9b93a76ddad1p-43,
+     0x1.72ca9f21cd47ep-99,
+     0x1.3a00c2fc75e79p-43,
+     0x1.3093346cfbb3fp-100,
+     0x1.f0651bc6a0a4bp-1,
+     -0x1.7b08c6f32d727p-55,
+     0x1.3b5d72938891ep-109},
+    {0x1.1b3a64p-299,
+     0x1.5e6bap-354,
+     0x1.148f82p-290,
+     -0x1.e2b75p-345,
+     0x1.062be5a664a8p-9,
+     0x1.a749f6fb8b493p-65,
+     -0x1.861ff89772fe9p-121},
+    {-0x1.2b4be6p-500,
+     0x0p+0,
+     0x1.07edbf2a2608p-33,
+     0x0p+0,
+     -0x1.224e27c6a3058p-467,
+     -0x1.a8d2c0a985f69p-521,
+     -0x1.a976daacd52eap-575},
+    {0x0.0000000000001p-1022,
+     0x0p+0,
+     0x0.0000000000002p-1022,
+     0x0p+0,
+     0x1.dac670561bb4fp-2,
+     0x1.a2b7f222f65e2p-56,
+     -0x1.5cbf247afa9e3p-111},
+    {0x0.0000000005p-1022,
+     0x0p+0,
+     -0x0.00000000038p-1022,
+     0x0p+0,
+     0x1.173c1f5810bb8p+1,
+     -0x1.fa63753b6372ep-53,
+     0x1.0c2b0867f6734p-107},
+    {0x0.0120000000001p-1022,
+     0x0p+0,
+     0x1.0000000000001p-300,
+     -0x1p-354,
+     0x1.20000000000ffp-730,
+     0x1.3fffffffffa05p-785,
+     0x1.00000000047c3p-841},
+    {0x1.682978p+861,
+     0x1.f3d62cp+800,
+     0x1.41e276p+915,
+     -0x1.86f678p+850,
+     0x1.1e714ee75e67bp-54,
+     -0x1.12b16037c75fep-111,
+     0x1.339e71caf2e8fp-168},
+    {0x1.8p+1023,
+     0x1p+960,
+     0x1.fffffffffffffp+1023,
+     0x0p+0,
+     0x1.4978fa3269ee2p-1,
+     -0x1.821c2182fa396p-55,
+     -0x1.289ab15ccc6aep-113},
+    {0x1.fffffffffffffp+1023,
+     0x0p+0,
+     -0x1.8p+1023,
+     0x1p+960,
+     0x1.1b6e192ebbe45p+1,
+     -0x1.d37ecc8aab0a5p-53,
+     0x1.7fa313ed19b8bp-107},
+    {0x1p+1000, 0x1p+940, 0x1p-1000, 0x0p+0, 0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110},
+    {0x1p-1000, 0x0p+0, -0x1p+1000, 0x1p+940, 0x1.921fb54442d18p+1, 0x1.1a62633145c07p-53, -0x1.f1976b7ed8fbcp-109},
+    {0x1.8p-20, 0x1p-76, 0x1.4p+270, 0x1p+214, 0x1.3333333333333p-290, 0x1.851eb851eb852p-345, -0x1.374bc6a7ef9dbp-401},
+    {0x1.2d6090523bc84p-1,
+     -0x1.ca3d259707851p-55,
+     -0x1.476c88d5f302p-6,
+     -0x1.5b534deda8aacp-60,
+     0x1.9acfda915aed3p+0,
+     0x1.c45ef76185607p-54,
+     -0x1.91a789fd63c73p-109},
+    {0x1.22c0a5628cebap+50,
+     -0x1.96ea7e53395a5p-4,
+     0x1.0b92ac95b875p+132,
+     -0x1.fc8b5f962049ap+78,
+     0x1.162d51806993ap-82,
+     0x1.f8c1db008da83p-136,
+     0x1.baa55f3d3268bp-190},
+    {0x1.14be2c6216c24p+10,
+     0x1.fa71ae8b76a83p-44,
+     -0x1.0d99bfb2d914dp+38,
+     0x1.d93460abffac5p-16,
+     0x1.921fb53c0c901p+1,
+     -0x1.fecaca1ccf4e2p-53,
+     0x1.07af764d17babp-108},
+  };
+  for (atan2_case64 c : cases2)
+  {
+    const T r = cuda::atan2(T(c.y_hi, c.y_lo), T(c.x_hi, c.x_lo));
+    assert(rel_err_u2_64(r, c.ref_hi, c.ref_mid, c.ref_lo) <= tolerance[fn_count]);
+  }
+}
+
 template <class F>
 TEST_HOST_DEVICE_FUNC bool same(F x, F y)
 {
@@ -248,9 +562,9 @@ TEST_HOST_DEVICE_FUNC void test_special_values()
   const F maxn = (cuda::std::numeric_limits<F>::max)();
   const F minn = (cuda::std::numeric_limits<F>::min)();
 #if TEST_HAS_CUDA_FAST_MATH
-  // --use_fast_math flushes subnormals to zero on the device (FTZ): the smallest normal stands
-  // in for the smallest subnormal there
-  const F mind = minn;
+  // --use_fast_math flushes float subnormals to zero on the device (FTZ): the smallest normal
+  // stands in for the smallest subnormal there. double subnormals are kept.
+  const F mind = sizeof(F) == sizeof(float) ? minn : cuda::std::numeric_limits<F>::denorm_min();
 #else
   const F mind = cuda::std::numeric_limits<F>::denorm_min();
 #endif // TEST_HAS_CUDA_FAST_MATH
@@ -314,9 +628,9 @@ TEST_HOST_DEVICE_FUNC void test_atan2_special_values()
   const F maxn = (cuda::std::numeric_limits<F>::max)();
   const F minn = (cuda::std::numeric_limits<F>::min)();
 #if TEST_HAS_CUDA_FAST_MATH
-  // --use_fast_math flushes subnormals to zero on the device (FTZ): the smallest normal stands
-  // in for the smallest subnormal there
-  const F mind = minn;
+  // --use_fast_math flushes float subnormals to zero on the device (FTZ): the smallest normal
+  // stands in for the smallest subnormal there. double subnormals are kept.
+  const F mind = sizeof(F) == sizeof(float) ? minn : cuda::std::numeric_limits<F>::denorm_min();
 #else
   const F mind = cuda::std::numeric_limits<F>::denorm_min();
 #endif // TEST_HAS_CUDA_FAST_MATH
@@ -415,6 +729,19 @@ int main(int, char**)
   test_atan2_special_values<cuda::fp32mp2, float>();
   test_atan2_special_values<cuda::fp32mp2_low, float>();
   test_atan2_special_values<cuda::fp32mp2_high, float>();
+
+  // fp64mp2: the largest error of the same kind of sweeps, rounded up: 6.0 for asin, 5.5 for
+  // acos, 3.8 for atan, 6.4 for atan2
+  const double fp64_tolerance[fn_count + 1] = {8.0, 8.0, 5.0, 7.0};
+  test_accuracy64<cuda::fp64mp2>(fp64_tolerance);
+  test_accuracy64<cuda::fp64mp2_low>(fp64_tolerance);
+  test_accuracy64<cuda::fp64mp2_high>(fp64_tolerance);
+  test_special_values<cuda::fp64mp2, double>();
+  test_special_values<cuda::fp64mp2_low, double>();
+  test_special_values<cuda::fp64mp2_high, double>();
+  test_atan2_special_values<cuda::fp64mp2, double>();
+  test_atan2_special_values<cuda::fp64mp2_low, double>();
+  test_atan2_special_values<cuda::fp64mp2_high, double>();
 
   return 0;
 }

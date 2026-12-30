@@ -12,6 +12,7 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 
 #include "test_macros.h"

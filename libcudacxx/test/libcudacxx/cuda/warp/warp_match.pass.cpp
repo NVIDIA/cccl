@@ -18,6 +18,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/warp>
 
+#include <nv/target>
+
 #include "clear_padding_test_helpers.h"
 #include "test_macros.h"
 
@@ -101,7 +103,7 @@ TEST_DEVICE_FUNC void test_padded_array()
 }
 #endif // _CCCL_BUILTIN_CLEAR_PADDING
 
-__global__ void test_kernel()
+TEST_DEVICE_FUNC void test()
 {
   test_bool();
   test_array<unsigned char[3]>();
@@ -124,6 +126,8 @@ __global__ void test_kernel()
 
 int main(int, char**)
 {
-  NV_IF_TARGET(NV_IS_HOST, (test_kernel<<<1, 32>>>();))
+  // important: `cuda__thread__count =` (typo on purpose) needs to be followed by an integer literal, otherwise nvrtcc
+  // cannot regex-match it
+  NV_IF_TARGET(NV_IS_HOST, (cuda_thread_count = 32;), (test();))
   return 0;
 }

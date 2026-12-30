@@ -921,7 +921,7 @@ public:
     const auto max_blocks = (n + block_size - 1) / block_size;
 
     // TODO: improve this
-    size_t blocks = ::cuda::std::min(min_blocks * 3 / 2, max_blocks);
+    size_t blocks = (::cuda::std::min) (min_blocks * 3 / 2, max_blocks);
 
     static const auto conf_finalize = [] {
       int minGridSize = 0, blockSize = 0;
@@ -971,7 +971,7 @@ public:
       // TODO optimize the case where there was a single block to write to result ??
       reserved::loop_redux<Fun_no_ref, sub_shape_t, deps_tup_t, ops_and_inits>
         <<<static_cast<int>(blocks), static_cast<int>(block_size), dyn_shmem_size, stream>>>(
-          static_cast<int>(n), sub_shape, mv(f), arg_instances, d_redux_buffer);
+          n, sub_shape, mv(f), arg_instances, d_redux_buffer);
 
       reserved::loop_redux_finalize<deps_tup_t, ops_and_inits>
         <<<1, finalize_block_size, dynamic_shared_mem_finalize, stream>>>(arg_instances, d_redux_buffer, blocks);
@@ -1086,7 +1086,7 @@ public:
     const auto max_blocks = (n + block_size - 1) / block_size;
 
     // TODO: improve this
-    size_t blocks = ::cuda::std::min(min_blocks * 3 / 2, max_blocks);
+    size_t blocks = (::cuda::std::min) (min_blocks * 3 / 2, max_blocks);
 
     // Create a tuple with all instances (eg. tuple<slice<double>, slice<int>>)
     auto arg_instances = get_arg_instances(deps, t);
@@ -1096,7 +1096,7 @@ public:
     {
       reserved::loop<Fun_no_ref, sub_shape_t, deps_tup_t>
         <<<static_cast<int>(blocks), static_cast<int>(block_size), 0, t.get_stream(place_index)>>>(
-          static_cast<int>(n), sub_shape, mv(f), arg_instances);
+          n, sub_shape, mv(f), arg_instances);
     }
     else if constexpr (::cuda::std::is_same_v<context, graph_ctx>)
     {
@@ -1119,8 +1119,8 @@ public:
       // This task corresponds to a single graph node, so we set that
       // node instead of creating an child graph. Input and output
       // dependencies will be filled later.
-      auto lock    = t.lock_ctx_graph();
-      t.get_node() = cuda_try<cudaGraphAddKernelNode>(t.get_ctx_graph(), nullptr, 0, &kernel_params);
+      const auto lock = t.lock_ctx_graph();
+      t.get_node()    = cuda_try<cudaGraphAddKernelNode>(t.get_ctx_graph(), nullptr, 0, &kernel_params);
 
       // fprintf(stderr, "KERNEL NODE => graph %p, gridDim %d blockDim %d (n %ld)\n", t.get_graph(),
       // kernel_params.gridDim.x, kernel_params.blockDim.x, n);
@@ -1219,8 +1219,13 @@ public:
       params.userData = args;
       params.fn       = host_func;
 
-      // Put this host node into the child graph that implements the graph_task<>
-      t.get_node() = cuda_try<cudaGraphAddHostNode>(t.get_ctx_graph(), nullptr, 0, &params);
+      // Put this host node into the child graph that implements the graph_task<>.
+      // The context graph is shared by all tasks in a graph_ctx, including those
+      // submitted concurrently from other host threads; cudaGraphAddHostNode is
+      // not thread-safe per graph, so serialize on graph_mutex exactly like the
+      // device parallel_for path above and cuda_kernel/host_launch.
+      const auto lock = t.lock_ctx_graph();
+      t.get_node()    = cuda_try<cudaGraphAddHostNode>(t.get_ctx_graph(), nullptr, 0, &params);
     }
     else
     {

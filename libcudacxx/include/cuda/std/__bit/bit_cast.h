@@ -59,7 +59,7 @@ template <class _To, class _From>
 {
   static_assert(::cuda::std::is_default_constructible_v<_To>,
                 "bit_cast memcpy fallback requires the destination type to be default constructible");
-  _To __temp;
+  _To __temp; // NOLINT(cppcoreguidelines-pro-type-member-init) memcpy overwrites the entire object
   ::cuda::std::memcpy(::cuda::std::addressof(__temp), ::cuda::std::addressof(__from), sizeof(_To));
   return __temp;
 }

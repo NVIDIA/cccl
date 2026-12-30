@@ -338,7 +338,7 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE search_data_t find(logical_offset_t elem_id) const
   {
     const SizeT segment_id      = elem_id / m_segment_size;
-    const SizeT relative_offset = elem_id - segment_id * m_segment_size;
+    const SizeT relative_offset = elem_id - (segment_id * m_segment_size);
 
     return {segment_id, relative_offset};
   }

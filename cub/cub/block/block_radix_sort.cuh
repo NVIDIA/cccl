@@ -26,9 +26,9 @@
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/constant.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -131,7 +131,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+//!    #include <cub/block/block_radix_sort.cuh>
 //!
 //!    __global__ void kernel(...)
 //!    {
@@ -555,7 +555,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -696,8 +696,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys
-  //!     :end-before: example-end keys
+  //!     :start-after: example-begin keys-basic
+  //!     :end-before: example-end keys-basic
   //!
   //! @endrst
   //!
@@ -721,7 +721,7 @@ public:
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>> Sort(KeyT (&keys)[ItemsPerThread], DecomposerT decomposer)
   {
-    Sort(keys, decomposer, 0, detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
+    Sort(keys, decomposer, 0, _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
   }
 
   //! @rst
@@ -748,7 +748,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -906,8 +906,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs
-  //!     :end-before: example-end pairs
+  //!     :start-after: example-begin pairs-basic
+  //!     :end-before: example-end pairs-basic
   //!
   //! @endrst
   //!
@@ -935,7 +935,7 @@ public:
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   Sort(KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], DecomposerT decomposer)
   {
-    Sort(keys, values, decomposer, 0, detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
+    Sort(keys, values, decomposer, 0, _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
   }
 
   //! @rst
@@ -957,7 +957,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1099,8 +1099,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-descending
-  //!     :end-before: example-end keys-descending
+  //!     :start-after: example-begin keys-descending-basic
+  //!     :end-before: example-end keys-descending-basic
   //!
   //! @endrst
   //!
@@ -1131,7 +1131,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1161,7 +1161,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1317,8 +1317,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-descending
-  //!     :end-before: example-end pairs-descending
+  //!     :start-after: example-begin pairs-descending-basic
+  //!     :end-before: example-end pairs-descending-basic
   //!
   //! @endrst
   //!
@@ -1350,7 +1350,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1379,7 +1379,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1524,8 +1524,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-striped
-  //!     :end-before: example-end keys-striped
+  //!     :start-after: example-begin keys-striped-basic
+  //!     :end-before: example-end keys-striped-basic
   //!
   //! @endrst
   //!
@@ -1556,7 +1556,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::false_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1586,7 +1586,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1735,8 +1735,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-striped
-  //!     :end-before: example-end pairs-striped
+  //!     :start-after: example-begin pairs-striped-basic
+  //!     :end-before: example-end pairs-striped-basic
   //!
   //! @endrst
   //!
@@ -1768,7 +1768,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::false_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1793,7 +1793,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1937,8 +1937,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-striped-descending
-  //!     :end-before: example-end keys-striped-descending
+  //!     :start-after: example-begin keys-striped-descending-basic
+  //!     :end-before: example-end keys-striped-descending-basic
   //!
   //! @endrst
   //!
@@ -1969,7 +1969,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1999,7 +1999,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -2147,8 +2147,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-striped-descending
-  //!     :end-before: example-end pairs-striped-descending
+  //!     :start-after: example-begin pairs-striped-descending-basic
+  //!     :end-before: example-end pairs-striped-descending-basic
   //!
   //! @endrst
   //!
@@ -2180,7 +2180,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);

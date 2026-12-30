@@ -1,5 +1,4 @@
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
 #include <thrust/inner_product.h>
 
 #include <cuda/functional>

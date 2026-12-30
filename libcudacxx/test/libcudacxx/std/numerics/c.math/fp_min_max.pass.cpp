@@ -19,6 +19,7 @@
 
 #include <nv/target>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 template <class T, class U>
@@ -248,13 +249,13 @@ TEST_FUNC void test_fp64_edge_cases(float val)
 
   // on device -0 < +0 for fmax and fmin
   // libcu++ does not use the fmax/fmin builtins under NVRTC, the fallback on fast fp64 targets may return either zero
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(
     NV_IS_DEVICE,
     (assert(!cuda::std::signbit(invoke_fmax(zero, nzero))); assert(!cuda::std::signbit(invoke_fmax(nzero, zero)));
      assert(cuda::std::signbit(invoke_fmin(zero, nzero)));
      assert(cuda::std::signbit(invoke_fmin(nzero, zero)));))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 }
 
 template <class T>

@@ -5,8 +5,8 @@
 #include <cub/util_device.cuh>
 #include <cub/util_macro.cuh>
 
-#include <thrust/detail/preprocessor.h>
-#include <thrust/device_vector.h>
+#include <thrust/detail/preprocessor.h> // IWYU pragma: keep
+#include <thrust/device_vector.h> // IWYU pragma: keep
 #include <thrust/memory.h>
 
 #include <cuda/devices>
@@ -40,8 +40,8 @@ CUB_RUNTIME_FUNCTION static cudaError_t get_cuda_cc_from_kernel(
     temp_storage_bytes = 1;
     return cudaSuccess;
   }
-  write_ptx_version_kernel<<<1, 1, 0, stream>>>(d_kernel_cuda_cc);
-  return cub::PtxVersion(*ptx_version);
+  _CUB::write_ptx_version_kernel<<<1, 1, 0, stream>>>(d_kernel_cuda_cc);
+  return ::cub::PtxVersion(*ptx_version);
 }
 
 CUB_NAMESPACE_END

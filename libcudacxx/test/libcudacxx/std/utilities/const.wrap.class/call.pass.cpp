@@ -104,14 +104,14 @@ TEST_FUNC constexpr int read_member(const S* obj)
 // Remarks: The exception specification is equivalent to noexcept(call-expr).
 
 // clang-format off
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 constexpr auto get_42_lambda = []() { return 42; };
 static_assert(cuda::std::is_invocable_v<cuda::std::constant_wrapper<get_42_lambda>>);
 static_assert(!cuda::std::is_invocable_v<cuda::std::constant_wrapper<get_42_lambda>, int>);
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 static_assert(!cuda::std::is_invocable_v<cuda::std::constant_wrapper<5>>);
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 static_assert(!cuda::std::is_invocable_v<cuda::std::constant_wrapper<cuda::std::plus<>{}>, int>);
 static_assert(cuda::std::is_nothrow_invocable_v<cuda::std::constant_wrapper<cuda::std::plus<>{}>, int, int>);
 
@@ -121,7 +121,7 @@ static_assert(cuda::std::is_nothrow_invocable_v<cuda::std::constant_wrapper<cuda
 static_assert(cuda::std::is_nothrow_invocable_v<cuda::std::constant_wrapper<cuda::std::plus<>{}>, cuda::std::constant_wrapper<42>, int>);
 #endif // supported mixed runtime and constexpr arguments
 static_assert(cuda::std::is_nothrow_invocable_v<cuda::std::constant_wrapper<cuda::std::plus<>{}>, cuda::std::constant_wrapper<42>, cuda::std::constant_wrapper<42>>);
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 // gcc < 13 fails this test with error:
 //   'nothrow_call'/'throwing_call' is not a valid template argument of type 'int (*)(int) noexcept' because it is not
@@ -163,7 +163,7 @@ struct Poison
 
 TEST_FUNC constexpr bool test()
 {
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // with runtime param
@@ -236,7 +236,7 @@ TEST_FUNC constexpr bool test()
     assert(result.get() == 6);
   }
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 #if !_CCCL_TILE_COMPILATION() // error: function-to-pointer decay is unsupported in tile code
   {
@@ -301,7 +301,7 @@ TEST_FUNC constexpr bool test()
     static_assert(result == 42);
   }
 
-#  if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#  if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
   {
     // The MSVC call probe supports this with NVCC 12.9 and later.
 #    if !TEST_CUDA_COMPILER(NVCC, <, 13, 2) || (TEST_COMPILER(MSVC) && TEST_CUDA_COMPILER(NVCC, >=, 12, 9))
@@ -314,10 +314,10 @@ TEST_FUNC constexpr bool test()
     static_assert(result2 == 1);
 #    endif // supported constexpr overload-set invocation
   }
-#  endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#  endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 #endif // !_CCCL_TILE_COMPILATION()
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // return non-structural type
@@ -368,7 +368,7 @@ TEST_FUNC constexpr bool test()
       TEST_CALL(T, cuda::std::cw<5>);
   }
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   return true;
 }
