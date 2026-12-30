@@ -337,8 +337,23 @@ void test_pool_caching_oversized()
   upstream.id_to_allocate         = 10;
   const tracked_pointer<void> a14 = pool.do_allocate(2048 + 1, 32);
   REQUIRE(a14.id == 10u);
-  std::memset(thrust::raw_pointer_cast(a14), 0xff, 2048 + 1);
+  // the descriptor is at the end of the upstream allocation
+  REQUIRE(a14.size % alignof(std::size_t) == 0u);
+  std::memset(a14.get(), 0xff, 2048 + 1);
   pool.do_deallocate(a14, 2048 + 1, 32);
+
+  pool.release();
+
+  // make sure that the descriptor is also aligned when the requested alignment is smaller than the descriptor's, and
+  // that such a block can be reused from the cache
+  upstream.id_to_allocate         = 11;
+  const tracked_pointer<void> a15 = pool.do_allocate(2048, 1);
+  REQUIRE(a15.id == 11u);
+  REQUIRE(a15.alignment >= alignof(std::size_t));
+  pool.do_deallocate(a15, 2048, 1);
+  const tracked_pointer<void> a16 = pool.do_allocate(2048, 1);
+  REQUIRE(a16.id == 11u);
+  pool.do_deallocate(a16, 2048, 1);
 
   // original minimized reproducer from NVIDIA/cccl#585:
   {

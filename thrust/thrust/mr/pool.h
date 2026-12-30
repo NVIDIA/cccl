@@ -271,6 +271,9 @@ public:
     // an oversized and/or overaligned allocation requested; needs to be allocated separately
     if (bytes > m_options.largest_block_size || alignment > m_options.alignment)
     {
+      // the descriptor is stored after the block, so the block must be at least as aligned as the descriptor
+      alignment = (std::max) (alignment, alignof(oversized_block_descriptor));
+
       if (m_options.cache_oversized)
       {
         oversized_block_descriptor_ptr ptr       = m_cached_oversized;
