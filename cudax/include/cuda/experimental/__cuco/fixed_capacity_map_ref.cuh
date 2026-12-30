@@ -53,9 +53,7 @@ namespace cuda::experimental::cuco
 //! for performing insert, lookup, and erase operations on the hash map.
 //!
 //! @note Concurrent inserts, concurrent lookups, and concurrent erases are supported separately.
-//! Operations of different kinds must not overlap: lookups read the slots non-atomically, and an
-//! `insert_or_assign` that overlaps an erase of the same key can store its value in the erased slot.
-//! The value is then lost, and a later insertion that reuses the slot may never return.
+//! Operations of different kinds must not overlap.
 //! @note cuCollections data structures always place the slot keys on the right-hand side when
 //! invoking the key comparison predicate, i.e., `__pred(__query_key, __slot_key)`.
 //! @note `_ProbingScheme::cg_size` indicates how many threads are used to handle one independent

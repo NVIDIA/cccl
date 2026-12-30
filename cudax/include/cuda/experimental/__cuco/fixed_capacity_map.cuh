@@ -52,12 +52,10 @@ namespace cuda::experimental::cuco
 //! the same kind of operation concurrently (e.g. concurrent inserts, or concurrent lookups).
 //! Storage is bulk-allocated ahead of time and requires the user to provide sentinel values
 //! for empty and, optionally, erased keys. `_KeyEqual` must not treat any other key as equivalent to
-//! the erased key sentinel, otherwise erased slots match that key.
+//! the erased key sentinel.
 //!
 //! @note Concurrent inserts, concurrent lookups, and concurrent erases are supported separately.
-//! Operations of different kinds must not overlap: lookups read the slots non-atomically, and an
-//! `insert_or_assign` that overlaps an erase of the same key can store its value in the erased slot.
-//! The value is then lost, and a later insertion that reuses the slot may never return.
+//! Operations of different kinds must not overlap. Clearing requires exclusive access.
 //! @note `_Capacity` is a span-style `size_t` non-type parameter holding the *valid* (post-rounding)
 //! slot count, or `cuda::std::dynamic_extent` (the default) for runtime-sized maps. Obtain a valid
 //! value with `cuco::make_valid_capacity`.
