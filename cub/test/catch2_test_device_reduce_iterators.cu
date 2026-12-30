@@ -327,8 +327,8 @@ CUB_TEST("Device reduce converts every input to the accumulator type", "[reduce]
 {
   // Covers partial tiles, full tiles and a full tile followed by a partial one
   const int num_items = GENERATE(1, 257, 4095, 4096, 4097, 4353);
-  c2h::device_vector<unsigned long long> input(num_items, 0ull);
-  input[num_items - 1] = (1ull << 32) + 1; // 1 after conversion to unsigned
+  c2h::device_vector<std::uint64_t> input(num_items, 0);
+  input[num_items - 1] = (std::uint64_t{1} << 32) + 1; // 1 after conversion to unsigned
   c2h::device_vector<unsigned> output(1);
 
   device_reduce(thrust::raw_pointer_cast(input.data()), output.data(), num_items, residue_sum{}, 3u);

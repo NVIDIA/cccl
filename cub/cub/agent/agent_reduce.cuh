@@ -353,7 +353,7 @@ struct AgentReduceImpl
       AccumT item{};
       _CUB::detail::load_transform_item(
         d_in, block_offset + thread_offset, item, transform_op); // NOLINT(bugprone-misplaced-widening-cast)
-      thread_aggregate = reduction_op(thread_aggregate, static_cast<const AccumT&>(item));
+      thread_aggregate = reduction_op(thread_aggregate, item);
       thread_offset += NumThreads;
     }
   }
