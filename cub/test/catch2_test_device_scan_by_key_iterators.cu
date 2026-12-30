@@ -5,16 +5,20 @@
 
 #include <cub/device/device_scan.cuh>
 
+#include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/functional>
 
 #include <cstdint>
+#include <tuple>
 
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_device_scan.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
-#include <c2h/extended_types.h>
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveSumByKey, device_exclusive_sum_by_key);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveScanByKey, device_exclusive_scan_by_key);
@@ -94,14 +98,14 @@ CUB_TEST("Device scan works with fancy iterators", "[by_key][scan][device]", CUB
   INFO("Test seg_size_range: [" << std::get<0>(seg_size_range) << ", " << std::get<1>(seg_size_range) << "]");
 
   // Generate input segments
-  c2h::device_vector<offset_t> segment_offsets = c2h::gen_uniform_offsets<offset_t>(
+  const c2h::device_vector<offset_t> segment_offsets = c2h::gen_uniform_offsets<offset_t>(
     C2H_SEED(1), num_items, std::get<0>(seg_size_range), std::get<1>(seg_size_range));
 
   // Get array of keys from segment offsets
   c2h::device_vector<key_t> segment_keys(num_items);
   c2h::init_key_segments(segment_offsets, segment_keys);
   auto d_keys_it = segment_keys.begin();
-  c2h::host_vector<key_t> h_segment_keys(segment_keys);
+  const c2h::host_vector<key_t> h_segment_keys(segment_keys);
 
   // Prepare input data
   value_t default_constant{};

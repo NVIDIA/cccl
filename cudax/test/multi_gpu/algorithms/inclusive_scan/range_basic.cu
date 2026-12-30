@@ -9,21 +9,19 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/buffer>
-#include <cuda/functional>
 #include <cuda/memory_resource>
 #include <cuda/std/array>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
-#include <cuda/std/functional>
-#include <cuda/std/limits>
 #include <cuda/std/ranges>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
+#include <cuda/stream>
 
-#include <cuda/experimental/__multi_gpu/algorithm/scan/scan.h>
+#include <cuda/experimental/mgmn/nccl_communicators>
+#include <cuda/experimental/mgmn/scan>
 
-#include <numeric>
 #include <vector>
 
 #include <algorithm_common.h>
@@ -40,7 +38,7 @@ using scan_test_util::inclusive_expected_for_rank;
 // shaped.
 template <class Env, class T, class Op>
 void do_inclusive_scan(
-  cuda::std::span<cudax::nccl_communicator_ref> comms,
+  cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
   const std::vector<Env>& envs,
   std::vector<cuda::device_buffer<T>>& in,
   std::vector<cuda::device_buffer<T>>& out,
@@ -54,7 +52,7 @@ void do_inclusive_scan(
   INFO("init = " << init);
   INFO("ident = " << ident);
 
-  cudax::inclusive_scan(
+  cudax::mgmn::inclusive_scan(
     cudax::distributed,
     comms,
     envs,
@@ -103,7 +101,7 @@ MULTI_GPU_TEST("inclusive_scan documentation example", c2h::type_list<int>)
     outputs.emplace_back(cuda::make_device_buffer<int>(streams[i], device, input_values.size(), cuda::no_init));
   }
 
-  cudax::inclusive_scan(
+  cudax::mgmn::inclusive_scan(
     cudax::distributed,
     comms,
     // Passing streams as the environment directly

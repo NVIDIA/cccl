@@ -11,9 +11,10 @@
 #include <thrust/device_vector.h>
 
 #include <cuda/iterator>
-#include <cuda/memory_pool>
 #include <cuda/std/execution>
-#include <cuda/stream>
+#include <cuda/std/functional>
+
+#include <cstddef>
 
 #include "nvbench_helper.cuh"
 

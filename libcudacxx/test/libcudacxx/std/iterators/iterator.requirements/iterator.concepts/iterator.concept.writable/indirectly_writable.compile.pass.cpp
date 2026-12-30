@@ -10,7 +10,6 @@
 // template<class In>
 // concept indirectly_writable;
 
-#include <cuda/std/concepts>
 #include <cuda/std/iterator>
 
 #include "read_write.h"

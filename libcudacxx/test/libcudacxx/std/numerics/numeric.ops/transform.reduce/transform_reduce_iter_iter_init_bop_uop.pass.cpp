@@ -20,6 +20,8 @@
 #include <cuda/std/numeric>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "MoveOnly.h"
 #include "test_iterators.h"
 #include "test_macros.h"
@@ -131,9 +133,9 @@ TEST_FUNC constexpr bool test()
   test<const int*>();
   test<int*>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test<host_only_iterator<const int*>>();))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 #if TEST_CUDA_COMPILATION() && !defined(CCCL_FORCE_TILE_TESTS)
   NV_IF_TARGET(NV_IS_DEVICE, (test<device_only_iterator<const int*>>();))
 #endif // TEST_CUDA_COMPILATION() && !CCCL_FORCE_TILE_TESTS

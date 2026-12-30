@@ -14,6 +14,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// fpemu helpers are host/device functions and are not supported in tile mode.
+
 #include <cuda/fpemu>
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
@@ -28,8 +31,6 @@
 #include <nv/target>
 
 #include "test_macros.h"
-
-namespace cudax = cuda::experimental; // FP SDK lives in cuda::experimental (later cuda::)
 
 enum
 {
@@ -113,17 +114,17 @@ TEST_HOST_DEVICE_FUNC uint64_t ref_one(double a, int mode){NV_IF_ELSE_TARGET(
 // target.
 TEST_HOST_DEVICE_FUNC void check_value(double x)
 {
-  cudax::__fpbits64 a = cudax::__fp64emu_from_double(x);
+  cuda::__fpbits64 a = cuda::__fp64emu_from_double(x);
 
-  assert(match((uint64_t) cudax::__fp64emu_dsqrt_rn(a), ref_one(x, M_RN)));
-  assert(match((uint64_t) cudax::__fp64emu_dsqrt_rz(a), ref_one(x, M_RZ)));
-  assert(match((uint64_t) cudax::__fp64emu_dsqrt_ru(a), ref_one(x, M_RU)));
-  assert(match((uint64_t) cudax::__fp64emu_dsqrt_rd(a), ref_one(x, M_RD)));
+  assert(match((uint64_t) cuda::__fp64emu_dsqrt_rn(a), ref_one(x, M_RN)));
+  assert(match((uint64_t) cuda::__fp64emu_dsqrt_rz(a), ref_one(x, M_RZ)));
+  assert(match((uint64_t) cuda::__fp64emu_dsqrt_ru(a), ref_one(x, M_RU)));
+  assert(match((uint64_t) cuda::__fp64emu_dsqrt_rd(a), ref_one(x, M_RD)));
 
-  cudax::fp64emu p = x;
+  cuda::fp64emu p = x;
   assert(match(d_bits((double) sqrt(p)), ref_one(x, M_RN)));
 
-  cudax::fp64emu_unpacked u = (cudax::fp64emu_unpacked) x;
+  cuda::fp64emu_unpacked u = (cuda::fp64emu_unpacked) x;
   assert(match(d_bits((double) sqrt(u)), ref_one(x, M_RN)));
 }
 
@@ -154,7 +155,7 @@ TEST_HOST_DEVICE_FUNC double draw(cuda::std::minstd_rand& rng, const double* spe
 // Takes the square root of the representative special values and checks each
 // surface against the correctly-rounded reference, then repeats the check over a
 // deterministic pseudo-random sweep.
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   const double specials[] = {
     0.0,

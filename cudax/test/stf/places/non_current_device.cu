@@ -8,15 +8,20 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
+
+#include <cstdio>
 
 using namespace cuda::experimental::stf;
 
 template <typename T>
 __global__ void axpy(int n, T a, const T* x, T* y)
 {
-  int tid      = blockIdx.x * blockDim.x + threadIdx.x;
-  int nthreads = gridDim.x * blockDim.x;
+  const int tid      = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
+  const int nthreads = static_cast<int>(gridDim.x * blockDim.x);
 
   for (int ind = tid; ind < n; ind += nthreads)
   {
@@ -42,32 +47,33 @@ int main()
   const double alpha = 2.0;
   const int n        = 12;
 
-  double X[n], Y[n];
+  double X[n];
+  double Y[n];
 
   for (int ind = 0; ind < n; ind++)
   {
     X[ind] = 1.0 * ind;
-    Y[ind] = 2.0 * ind - 3.0;
+    Y[ind] = (2.0 * ind) - 3.0;
   }
 
   auto handle_X = ctx.logical_data(X);
   auto handle_Y = ctx.logical_data(Y);
 
   /* Compute Y = Y + alpha X, but leave X on the host and access it with mapped memory */
-  ctx.task(exec_place::device(1), handle_X.read(), handle_Y.rw())->*[&](cudaStream_t stream, auto X, auto Y) {
-    axpy<<<16, 128, 0, stream>>>(n, alpha, X.data_handle(), Y.data_handle());
+  ctx.task(exec_place::device(1), handle_X.read(), handle_Y.rw())->*[&](cudaStream_t stream, auto dX, auto dY) {
+    axpy<<<16, 128, 0, stream>>>(n, alpha, dX.data_handle(), dY.data_handle());
   };
 
   // Access Ask to use X, Y and Z on the host
-  ctx.task(exec_place::host(), handle_X.read(), handle_Y.read())->*[&](cudaStream_t stream, auto X, auto Y) {
+  ctx.task(exec_place::host(), handle_X.read(), handle_Y.read())->*[&](cudaStream_t stream, auto hX, auto hY) {
     cuda_safe_call(cudaStreamSynchronize(stream));
 
     for (int ind = 0; ind < n; ind++)
     {
       // X unchanged
-      EXPECT(fabs(X(ind) - 1.0 * ind) < 0.00001);
+      EXPECT(fabs(hX(ind) - (1.0 * ind)) < 0.00001);
       // Y = Y + alpha X
-      EXPECT(fabs(Y(ind) - (-3.0 + ind * (2.0 + alpha))) < 0.00001);
+      EXPECT(fabs(hY(ind) - (-3.0 + (ind * (2.0 + alpha)))) < 0.00001);
     }
   };
 

@@ -15,8 +15,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <optional>
-#include <vector>
+#include <cstddef>
+#include <optional> // IWYU pragma: keep
+#include <vector> // IWYU pragma: keep
 
 using namespace cuda::experimental::stf;
 
@@ -33,6 +34,7 @@ int main()
   // Ensure the guard can be stored as an optional
   ::std::vector<::std::optional<reserved::dot_section::guard>> nested_sections;
 
+  nested_sections.reserve(3);
   for (size_t depth = 0; depth < 3; depth++)
   {
     nested_sections.emplace_back(ctx.dot_section("foo"));

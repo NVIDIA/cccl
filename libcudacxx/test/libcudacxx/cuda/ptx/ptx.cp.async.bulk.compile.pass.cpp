@@ -13,10 +13,12 @@
 
 // UNSUPPORTED: libcpp-has-no-threads
 
-// <cuda/ptx>
+// Suppress warning for using .shared::cluster.global on non-arch-specific SM versions
+// ADDITIONAL_COMPILE_OPTIONS_CUDA: -Xptxas=--suppress-async-bulk-multicast-advisory-warning
 
-#include <cuda/ptx>
-#include <cuda/std/utility>
+// <cuda/ptxs/cp_async_bulk.h>
+
+#include <cuda/ptxs/cp_async_bulk.h>
 
 #include "generated/cp_async_bulk.h"
 

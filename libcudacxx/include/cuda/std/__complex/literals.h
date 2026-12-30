@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -43,31 +43,31 @@ inline namespace literals
 {
 inline namespace complex_literals
 {
-_CCCL_API constexpr complex<long double> operator""il(long double __im)
+_CCCL_API constexpr complex<long double> operator""il(long double __im) noexcept
 {
   return {0.0l, __im};
 }
-_CCCL_API constexpr complex<long double> operator""il(unsigned long long __im)
+_CCCL_API constexpr complex<long double> operator""il(unsigned long long __im) noexcept
 {
   return {0.0l, static_cast<long double>(__im)};
 }
 
-_CCCL_API constexpr complex<double> operator""i(long double __im)
+_CCCL_API constexpr complex<double> operator""i(long double __im) noexcept
 {
   return {0.0, static_cast<double>(__im)};
 }
 
-_CCCL_API constexpr complex<double> operator""i(unsigned long long __im)
+_CCCL_API constexpr complex<double> operator""i(unsigned long long __im) noexcept
 {
   return {0.0, static_cast<double>(__im)};
 }
 
-_CCCL_API constexpr complex<float> operator""if(long double __im)
+_CCCL_API constexpr complex<float> operator""if(long double __im) noexcept
 {
   return {0.0f, static_cast<float>(__im)};
 }
 
-_CCCL_API constexpr complex<float> operator""if(unsigned long long __im)
+_CCCL_API constexpr complex<float> operator""if(unsigned long long __im) noexcept
 {
   return {0.0f, static_cast<float>(__im)};
 }

@@ -10,9 +10,17 @@
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
 
+#include <cub/device/dispatch/dispatch_transform_tile_config.cuh>
+
+#include <thrust/device_vector.h>
+
+#include <cuda/std/__tuple_dir/tuple.h>
 #include <cuda/std/cmath>
 
+#include <new>
+
 #include "../common.h"
+#include <nvbench/nvbench.cuh>
 
 #if _CCCL_CUB_TILE_TRANSFORM_DISPATCH_ENABLED()
 #  include <cuda_tile.h>
@@ -36,7 +44,7 @@ struct relu_op
   template <class T>
   __host__ __device__ T operator()(T v) const
   {
-    float f = to_f(v);
+    const float f = to_f(v);
     return from_f<T>(f > 0.0f ? f : 0.0f);
   }
 };
@@ -45,7 +53,7 @@ struct sigmoid_op
   template <class T>
   __host__ __device__ T operator()(T v) const
   {
-    float f = to_f(v);
+    const float f = to_f(v);
     return from_f<T>(1.0f / (1.0f + ::cuda::std::exp(-f)));
   }
 };
@@ -62,9 +70,10 @@ struct gelu_op
   template <class T>
   __host__ __device__ T operator()(T v) const
   {
-    constexpr float k0 = 0.7978845608028654f, k1 = 0.044715f;
-    float f = to_f(v);
-    return from_f<T>(0.5f * f * (1.0f + ::cuda::std::tanh(k0 * (f + k1 * f * f * f))));
+    constexpr float k0 = 0.7978845608028654f;
+    constexpr float k1 = 0.044715f;
+    const float f      = to_f(v);
+    return from_f<T>(0.5f * f * (1.0f + ::cuda::std::tanh(k0 * (f + (k1 * f * f * f)))));
   }
 };
 struct sin_op

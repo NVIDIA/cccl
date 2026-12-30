@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,7 +23,8 @@
 
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/concepts.h>
-#include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/enable_if.h> // IWYU pragma: keep
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -39,10 +40,10 @@ struct dangling
 
 #if _CCCL_HAS_CONCEPTS()
 template <range _Rp>
-using borrowed_iterator_t = _If<borrowed_range<_Rp>, iterator_t<_Rp>, dangling>;
+using borrowed_iterator_t = conditional_t<borrowed_range<_Rp>, iterator_t<_Rp>, dangling>;
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 template <class _Rp>
-using borrowed_iterator_t = enable_if_t<range<_Rp>, _If<borrowed_range<_Rp>, iterator_t<_Rp>, dangling>>;
+using borrowed_iterator_t = enable_if_t<range<_Rp>, conditional_t<borrowed_range<_Rp>, iterator_t<_Rp>, dangling>>;
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 // borrowed_subrange_t defined in <__ranges/subrange.h>

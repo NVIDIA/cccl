@@ -13,14 +13,19 @@
 // UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
+#include <cuda/atomic>
 #include <cuda/barrier>
 
+#include <nv/target>
+
 #include "cuda_space_selector.h"
+#include "test_macros.h"
 
 template <cuda::thread_scope Sco, template <typename, typename> class BarrierSelector>
 TEST_HOST_DEVICE_FUNC void test()
 {
-  cuda::barrier<Sco> b(3);
+  cuda::barrier<Sco> storage(3);
+  auto& b = *opaque_local_address(&storage);
 
   init(&b, 2);
 

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,11 +21,10 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__driver/driver_api.h>
 #  include <cuda/__hierarchy/hierarchy_levels.h>
-#  include <cuda/__hierarchy/traits.h>
 #  include <cuda/__launch/configuration.h>
 #  include <cuda/__runtime/api_wrapper.h>
 #  include <cuda/__runtime/ensure_current_context.h>
@@ -33,11 +32,10 @@
 #  include <cuda/__stream/stream_ref.h>
 #  include <cuda/std/__exception/cuda_error.h>
 #  include <cuda/std/__exception/exception_macros.h>
+#  include <cuda/std/__memory/addressof.h>
 #  include <cuda/std/__type_traits/is_function.h>
 #  include <cuda/std/__type_traits/is_pointer.h>
-#  include <cuda/std/__type_traits/type_identity.h>
 #  include <cuda/std/__utility/forward.h>
-#  include <cuda/std/__utility/pod_tuple.h>
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -287,8 +285,10 @@ inline constexpr bool __invoke_kernel_functor_with_config_v =
 // 2. With __launch_bounds__ for non-cluster launches with compile-time known block size.
 // 3. Fallback without any attributes.
 
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_GCC("-Wattributes") // __visibility__ attribute ignored
 template <class _Config, class _Kernel, class... _Args>
-__global__ static void
+_CCCL_KERNEL_ATTRIBUTES void
 // todo(dabayer): Re-enable this once cuda::launch with kernels that were compiled with .blocksareclusters directive is
 // fixed.
 //
@@ -311,9 +311,12 @@ __kernel_launcher_with_block_size(const _CCCL_GRID_CONSTANT _Config __conf, _Ker
     __kernel_fn(__args...);
   }
 }
+_CCCL_DIAG_POP
 
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_GCC("-Wattributes") // __visibility__ attribute ignored
 template <class _Config, class _Kernel, class... _Args>
-__global__ static void _CCCL_LAUNCH_BOUNDS(::cuda::__max_nthreads_per_block<typename _Config::hierarchy_type>())
+_CCCL_KERNEL_ATTRIBUTES void _CCCL_LAUNCH_BOUNDS(::cuda::__max_nthreads_per_block<typename _Config::hierarchy_type>())
 __kernel_launcher_with_launch_bounds(const _CCCL_GRID_CONSTANT _Config __conf, _Kernel __kernel_fn, _Args... __args)
 {
   ::cuda::__assume_known_info<typename _Config::hierarchy_type>();
@@ -327,9 +330,13 @@ __kernel_launcher_with_launch_bounds(const _CCCL_GRID_CONSTANT _Config __conf, _
     __kernel_fn(__args...);
   }
 }
+_CCCL_DIAG_POP
 
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_GCC("-Wattributes") // __visibility__ attribute ignored
 template <class _Config, class _Kernel, class... _Args>
-__global__ static void __kernel_launcher(const _CCCL_GRID_CONSTANT _Config __conf, _Kernel __kernel_fn, _Args... __args)
+_CCCL_KERNEL_ATTRIBUTES void
+__kernel_launcher(const _CCCL_GRID_CONSTANT _Config __conf, _Kernel __kernel_fn, _Args... __args)
 {
   ::cuda::__assume_known_info<typename _Config::hierarchy_type>();
 
@@ -342,6 +349,7 @@ __global__ static void __kernel_launcher(const _CCCL_GRID_CONSTANT _Config __con
     __kernel_fn(__args...);
   }
 }
+_CCCL_DIAG_POP
 
 // Return void pointer to work around NVCC bug with __restrict__
 template <class _Kernel, class _Config, class... _Args>
@@ -368,7 +376,7 @@ template <class _Kernel, class _Config, class... _Args>
 [[nodiscard]] _CCCL_HOST_API inline ::CUfunction __get_cufunction_of(const void* __kernel)
 {
   ::cudaFunction_t __kernel_cufunction{};
-  _CCCL_TRY_CUDA_API(::cudaGetFuncBySymbol, "Failed to get function from symbol", &__kernel_cufunction, __kernel);
+  _CCCL_TRY_RUNTIME_API(::cudaGetFuncBySymbol, "Failed to get function from symbol", &__kernel_cufunction, __kernel);
   return (::CUfunction) __kernel_cufunction;
 }
 
@@ -376,53 +384,67 @@ _CCCL_HOST_API void inline __do_launch(
   ::cuda::stream_ref __stream, ::CUlaunchConfig& __config, ::CUfunction __kernel, void** __args_ptrs)
 {
   __config.hStream = __stream.get();
-#  if defined(_CCCLRT_LAUNCH_CONFIG_TEST)
-  test_launch_kernel_replacement(__config, __kernel, __args_ptrs);
+#  ifdef _CCCLRT_LAUNCH_CONFIG_TEST
+  ::test_launch_kernel_replacement(__config, __kernel, __args_ptrs);
 #  else // ^^^ _CUDAX_LAUNCH_CONFIG_TEST ^^^ / vvv !_CUDAX_LAUNCH_CONFIG_TEST vvv
   ::cuda::__driver::__launchKernel(__config, __kernel, __args_ptrs);
 #  endif // ^^^ !_CUDAX_LAUNCH_CONFIG_TEST ^^^
 }
 
-template <typename... _ExpTypes, typename _Dst, typename _Config>
-_CCCL_HOST_API auto __launch_impl(_Dst&& __dst, _Config __conf, ::CUfunction __kernel, _ExpTypes... __args)
+template <class _Config>
+_CCCL_HOST_API void
+__launch_kernel(stream_ref __stream, const _Config& __conf, ::CUfunction __kernel, void** __args_ptrs)
 {
-  static_assert(!::cuda::std::is_same_v<decltype(__conf.hierarchy()), no_init_t>,
+  using _Hierarchy = typename _Config::hierarchy_type;
+  static_assert(!::cuda::std::is_same_v<_Hierarchy, __empty_hierarchy>,
                 "Can't launch a configuration without hierarchy dimensions");
 
-  using _Hierarchy = typename _Config::hierarchy_type;
+  constexpr bool __has_cluster_level        = _Hierarchy::has_level(cluster);
+  constexpr unsigned int __num_attrs_needed = _Config::__num_attrs + __has_cluster_level;
 
   ::CUlaunchConfig __config{};
-  constexpr bool __has_cluster_level        = _Hierarchy::has_level(cluster);
-  constexpr unsigned int __num_attrs_needed = __detail::kernel_config_count_attr_space(__conf) + __has_cluster_level;
   ::CUlaunchAttribute __attrs[__num_attrs_needed == 0 ? 1 : __num_attrs_needed];
   __config.attrs    = &__attrs[0];
   __config.numAttrs = 0;
 
-  ::cudaError_t __status = __detail::apply_kernel_config(__conf, __config, __kernel);
+  const ::cudaError_t __status = ::cuda::__detail::apply_kernel_config(__conf, __config, __kernel);
   if (__status != ::cudaSuccess)
   {
     _CCCL_THROW(::cuda::cuda_error, __status, "Failed to prepare a launch configuration");
   }
 
-  __config.gridDimX  = block.dims(grid, __conf).x;
-  __config.gridDimY  = block.dims(grid, __conf).y;
-  __config.gridDimZ  = block.dims(grid, __conf).z;
-  __config.blockDimX = gpu_thread.dims(block, __conf).x;
-  __config.blockDimY = gpu_thread.dims(block, __conf).y;
-  __config.blockDimZ = gpu_thread.dims(block, __conf).z;
+  const auto __grid_dims = block.dims(grid, __conf.hierarchy());
+  __config.gridDimX      = __grid_dims.x;
+  __config.gridDimY      = __grid_dims.y;
+  __config.gridDimZ      = __grid_dims.z;
+
+  const auto __block_dims = gpu_thread.dims(block, __conf.hierarchy());
+  __config.blockDimX      = __block_dims.x;
+  __config.blockDimY      = __block_dims.y;
+  __config.blockDimZ      = __block_dims.z;
 
   if constexpr (__has_cluster_level)
   {
     ::CUlaunchAttribute __cluster_dims_attr{};
-    __cluster_dims_attr.id                 = ::CU_LAUNCH_ATTRIBUTE_CLUSTER_DIMENSION;
-    __cluster_dims_attr.value.clusterDim.x = block.dims(cluster, __conf).x;
-    __cluster_dims_attr.value.clusterDim.y = block.dims(cluster, __conf).y;
-    __cluster_dims_attr.value.clusterDim.z = block.dims(cluster, __conf).z;
-    __config.attrs[__config.numAttrs++]    = __cluster_dims_attr;
+    __cluster_dims_attr.id = ::CU_LAUNCH_ATTRIBUTE_CLUSTER_DIMENSION;
+
+    const auto __cluster_dims              = block.dims(cluster, __conf.hierarchy());
+    __cluster_dims_attr.value.clusterDim.x = __cluster_dims.x;
+    __cluster_dims_attr.value.clusterDim.y = __cluster_dims.y;
+    __cluster_dims_attr.value.clusterDim.z = __cluster_dims.z;
+
+    __config.attrs[__config.numAttrs++] = __cluster_dims_attr;
   }
 
-  const void* __pArgs[(sizeof...(__args) > 0) ? sizeof...(__args) : 1]{::cuda::std::addressof(__args)...};
-  return ::cuda::__do_launch(::cuda::std::forward<_Dst>(__dst), __config, __kernel, const_cast<void**>(__pArgs));
+  ::cuda::__do_launch(__stream, __config, __kernel, __args_ptrs);
+}
+
+// Materialize the kernel's parameter types before erasing them so launch configuration is shared across signatures.
+template <class... _ExpTypes, class _Config>
+_CCCL_HOST_API void __launch_impl(stream_ref __stream, const _Config& __conf, ::CUfunction __kernel, _ExpTypes... __args)
+{
+  const void* __args_ptrs[sizeof...(_ExpTypes) == 0 ? 1 : sizeof...(_ExpTypes)]{::cuda::std::addressof(__args)...};
+  ::cuda::__launch_kernel(__stream, __conf, __kernel, const_cast<void**>(__args_ptrs));
 }
 
 _CCCL_HOST_API ::cuda::stream_ref inline __stream_or_invalid(::cuda::stream_ref __stream)
@@ -492,18 +514,18 @@ _CCCL_HOST_API auto launch(_Submitter&& __submitter,
                            const _Kernel& __kernel,
                            _Args&&... __args)
 {
-  __ensure_current_context __dev_setter{__submitter};
+  const __ensure_current_context __dev_setter{__submitter};
   auto __combined = __conf.combine_with_default(__kernel);
   auto __launcher = ::cuda::__get_kernel_launcher<_Kernel,
                                                   decltype(__combined),
                                                   ::cuda::std::decay_t<transformed_device_argument_t<_Args>>...>();
   return ::cuda::__launch_impl(
-    cuda::__forward_or_cast_to_stream_ref<_Submitter>(__submitter),
+    ::cuda::__forward_or_cast_to_stream_ref<_Submitter>(__submitter),
     __combined,
     ::cuda::__get_cufunction_of(__launcher),
     __combined,
     __kernel,
-    launch_transform(::cuda::__stream_or_invalid(__submitter), ::cuda::std::forward<_Args>(__args))...);
+    ::cuda::launch_transform(::cuda::__stream_or_invalid(__submitter), ::cuda::std::forward<_Args>(__args))...);
 }
 
 #  endif // _CCCL_CUDA_COMPILATION()
@@ -555,14 +577,14 @@ _CCCL_HOST_API auto launch(_Submitter&& __submitter,
                            void (*__kernel)(kernel_config<_Dimensions, _Config...>, _ExpArgs...),
                            _ActArgs&&... __args)
 {
-  __ensure_current_context __dev_setter{__submitter};
+  const __ensure_current_context __dev_setter{__submitter};
   return ::cuda::__launch_impl<kernel_config<_Dimensions, _Config...>,
                                _ExpArgs...>(
-    cuda::__forward_or_cast_to_stream_ref<_Submitter>(__submitter), //
+    ::cuda::__forward_or_cast_to_stream_ref<_Submitter>(__submitter), //
     __conf,
     ::cuda::__get_cufunction_of(reinterpret_cast<const void*>(__kernel)),
     __conf,
-    launch_transform(::cuda::__stream_or_invalid(__submitter), ::cuda::std::forward<_ActArgs>(__args))...);
+    ::cuda::launch_transform(::cuda::__stream_or_invalid(__submitter), ::cuda::std::forward<_ActArgs>(__args))...);
 }
 
 //! @brief Launch a kernel function with specified configuration and arguments
@@ -611,18 +633,18 @@ _CCCL_HOST_API auto launch(_Submitter&& __submitter,
                            void (*__kernel)(_ExpArgs...),
                            _ActArgs&&... __args)
 {
-  __ensure_current_context __dev_setter{__submitter};
+  const __ensure_current_context __dev_setter{__submitter};
   return ::cuda::__launch_impl<_ExpArgs...>(
-    cuda::__forward_or_cast_to_stream_ref<_Submitter>(__submitter), //
+    ::cuda::__forward_or_cast_to_stream_ref<_Submitter>(__submitter), //
     __conf,
     ::cuda::__get_cufunction_of(reinterpret_cast<const void*>(__kernel)),
-    launch_transform(::cuda::__stream_or_invalid(__submitter), ::cuda::std::forward<_ActArgs>(__args))...);
+    ::cuda::launch_transform(::cuda::__stream_or_invalid(__submitter), ::cuda::std::forward<_ActArgs>(__args))...);
 }
 
 _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDA___LAUNCH_LAUNCH_H

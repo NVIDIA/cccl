@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_FABRIC_SUBMIT_H_
 #define _CUDA_PTX_GENERATED_FABRIC_SUBMIT_H_
@@ -9,11 +9,11 @@
 /*
 // fabric.submit; // PTX ISA 93, SM_100
 template <typename = void>
-__device__ static inline void fabric_submit();
+__device__ void fabric_submit();
 */
 #if __cccl_ptx_isa >= 930
 template <typename = void>
-_CCCL_DEVICE static inline void fabric_submit()
+_CCCL_DEVICE_API void fabric_submit()
 {
   asm volatile("fabric.submit;" : : : "memory");
 }
@@ -22,16 +22,16 @@ _CCCL_DEVICE static inline void fabric_submit()
 /*
 // fabric.submit.op_restrict::fetching; // PTX ISA 93, SM_100
 template <typename = void>
-__device__ static inline void fabric_submit_op_restrict_fetching();
+__device__ void fabric_submit_op_restrict_fetching();
 */
 #if __cccl_ptx_isa >= 930
 template <typename = void>
-_CCCL_DEVICE static inline void fabric_submit_op_restrict_fetching()
+_CCCL_DEVICE_API void fabric_submit_op_restrict_fetching()
 {
   asm volatile("fabric.submit.op_restrict::fetching;" : : : "memory");
 }
 #endif // __cccl_ptx_isa >= 930
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_FABRIC_SUBMIT_H_

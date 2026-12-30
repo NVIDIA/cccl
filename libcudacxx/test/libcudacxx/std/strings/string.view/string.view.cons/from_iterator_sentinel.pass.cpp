@@ -17,8 +17,11 @@
 #include <cuda/std/iterator>
 #include <cuda/std/string_view>
 
+#include <nv/target>
+
 #include "literal.h"
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <class It, class Sentinel, class CharT>
 TEST_FUNC constexpr void test_from_iter_sentinel(cuda::std::basic_string_view<CharT> val)

@@ -13,8 +13,10 @@
 //   requires range<const V> &&
 //            regular_invocable<const F&, range_reference_t<const V>>;
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
+#include "test_iterators.h"
 #include "test_macros.h"
 #include "types.h"
 
@@ -56,7 +58,7 @@ TEST_FUNC constexpr bool test()
 int main(int, char**)
 {
   test();
-#if defined(_CCCL_BUILTIN_ADDRESSOF)
+#ifdef _CCCL_BUILTIN_ADDRESSOF
   static_assert(test());
 #endif // _CCCL_BUILTIN_ADDRESSOF
 

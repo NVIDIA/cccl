@@ -14,7 +14,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,13 +27,18 @@
 #include <cuda/std/__algorithm/move.h>
 #include <cuda/std/__algorithm/unwrap_iter.h>
 #include <cuda/std/__algorithm/unwrap_range.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__fwd/allocator.h>
+#include <cuda/std/__fwd/iterator.h>
+#include <cuda/std/__host_stdlib/new> // IWYU pragma: keep
+#include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__memory/allocator_traits.h>
 #include <cuda/std/__memory/construct_at.h>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/__memory/voidify.h>
-#include <cuda/std/__new/device_new.h>
 #include <cuda/std/__new_>
+#include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/extent.h>
 #include <cuda/std/__type_traits/is_array.h>
 #include <cuda/std/__type_traits/is_trivially_copy_assignable.h>
@@ -41,7 +46,6 @@
 #include <cuda/std/__type_traits/is_trivially_move_assignable.h>
 #include <cuda/std/__type_traits/is_trivially_move_constructible.h>
 #include <cuda/std/__type_traits/is_unbounded_array.h>
-#include <cuda/std/__type_traits/negation.h>
 #include <cuda/std/__type_traits/remove_const.h>
 #include <cuda/std/__type_traits/remove_extent.h>
 #include <cuda/std/__utility/exception_guard.h>
@@ -88,7 +92,7 @@ _CCCL_API inline pair<_InputIterator, _ForwardIterator> __uninitialized_copy(
   _InputIterator __ifirst, _Sentinel1 __ilast, _ForwardIterator __ofirst, _EndPredicate __stop_copying)
 {
   _ForwardIterator __idx = __ofirst;
-  auto __guard           = __make_exception_guard(__simple_rollback<_ForwardIterator>{__ofirst, __idx});
+  auto __guard           = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__ofirst, __idx});
   for (; __ifirst != __ilast && !__stop_copying(__idx); ++__ifirst, (void) ++__idx)
   {
     ::new (::cuda::std::__voidify(*__idx)) _ValueType(*__ifirst);
@@ -116,7 +120,7 @@ _CCCL_API inline pair<_InputIterator, _ForwardIterator>
 __uninitialized_copy_n(_InputIterator __ifirst, _Size __n, _ForwardIterator __ofirst, _EndPredicate __stop_copying)
 {
   _ForwardIterator __idx = __ofirst;
-  auto __guard           = __make_exception_guard(__simple_rollback<_ForwardIterator>{__ofirst, __idx});
+  auto __guard           = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__ofirst, __idx});
   for (; __n > 0 && !__stop_copying(__idx); ++__ifirst, (void) ++__idx, (void) --__n)
   {
     ::new (::cuda::std::__voidify(*__idx)) _ValueType(*__ifirst);
@@ -142,7 +146,7 @@ template <class _ValueType, class _ForwardIterator, class _Sentinel, class _Tp>
 _CCCL_API inline _ForwardIterator __uninitialized_fill(_ForwardIterator __first, _Sentinel __last, const _Tp& __x)
 {
   _ForwardIterator __idx = __first;
-  auto __guard           = __make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
+  auto __guard           = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
   for (; __idx != __last; ++__idx)
   {
     ::new (::cuda::std::__voidify(*__idx)) _ValueType(__x);
@@ -166,7 +170,7 @@ template <class _ValueType, class _ForwardIterator, class _Size, class _Tp>
 _CCCL_API inline _ForwardIterator __uninitialized_fill_n(_ForwardIterator __first, _Size __n, const _Tp& __x)
 {
   _ForwardIterator __idx = __first;
-  auto __guard           = __make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
+  auto __guard           = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
   for (; __n > 0; ++__idx, (void) --__n)
   {
     ::new (::cuda::std::__voidify(*__idx)) _ValueType(__x);
@@ -190,7 +194,7 @@ template <class _ValueType, class _ForwardIterator, class _Sentinel>
 _CCCL_API inline _ForwardIterator __uninitialized_default_construct(_ForwardIterator __first, _Sentinel __last)
 {
   auto __idx   = __first;
-  auto __guard = __make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
+  auto __guard = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
   for (; __idx != __last; ++__idx)
   {
     ::new (::cuda::std::__voidify(*__idx)) _ValueType;
@@ -215,7 +219,7 @@ template <class _ValueType, class _ForwardIterator, class _Size>
 _CCCL_API inline _ForwardIterator __uninitialized_default_construct_n(_ForwardIterator __first, _Size __n)
 {
   auto __idx   = __first;
-  auto __guard = __make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
+  auto __guard = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
   for (; __n > 0; ++__idx, (void) --__n)
   {
     ::new (::cuda::std::__voidify(*__idx)) _ValueType;
@@ -239,7 +243,7 @@ template <class _ValueType, class _ForwardIterator, class _Sentinel>
 _CCCL_API inline _ForwardIterator __uninitialized_value_construct(_ForwardIterator __first, _Sentinel __last)
 {
   auto __idx   = __first;
-  auto __guard = __make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
+  auto __guard = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
   for (; __idx != __last; ++__idx)
   {
     ::new (::cuda::std::__voidify(*__idx)) _ValueType();
@@ -263,7 +267,7 @@ template <class _ValueType, class _ForwardIterator, class _Size>
 _CCCL_API inline _ForwardIterator __uninitialized_value_construct_n(_ForwardIterator __first, _Size __n)
 {
   auto __idx   = __first;
-  auto __guard = __make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
+  auto __guard = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
   for (; __n > 0; ++__idx, (void) --__n)
   {
     ::new (::cuda::std::__voidify(*__idx)) _ValueType();
@@ -293,7 +297,7 @@ _CCCL_API inline pair<_InputIterator, _ForwardIterator> __uninitialized_move(
   _InputIterator __ifirst, _Sentinel1 __ilast, _ForwardIterator __ofirst, _EndPredicate __stop_moving)
 {
   auto __idx   = __ofirst;
-  auto __guard = __make_exception_guard(__simple_rollback<_ForwardIterator>{__ofirst, __idx});
+  auto __guard = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__ofirst, __idx});
   for (; __ifirst != __ilast && !__stop_moving(__idx); ++__idx, (void) ++__ifirst)
   {
     ::new (::cuda::std::__voidify(*__idx)) _ValueType(_IterOps::__iter_move(__ifirst));
@@ -321,7 +325,7 @@ _CCCL_API inline pair<_InputIterator, _ForwardIterator>
 __uninitialized_move_n(_InputIterator __ifirst, _Size __n, _ForwardIterator __ofirst, _EndPredicate __stop_moving)
 {
   auto __idx   = __ofirst;
-  auto __guard = __make_exception_guard(__simple_rollback<_ForwardIterator>{__ofirst, __idx});
+  auto __guard = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__ofirst, __idx});
   for (; __n > 0 && !__stop_moving(__idx); ++__idx, (void) ++__ifirst, --__n)
   {
     ::new (::cuda::std::__voidify(*__idx)) _ValueType(_IterOps::__iter_move(__ifirst));
@@ -518,7 +522,7 @@ _CCCL_API inline _CCCL_CONSTEXPR_CXX20 void __allocator_destroy(_Alloc& __alloc,
 {
   for (; __first != __last; ++__first)
   {
-    allocator_traits<_Alloc>::destroy(__alloc, ::cuda::std::__to_address(__first));
+    allocator_traits<_Alloc>::destroy(__alloc, ::cuda::std::to_address(__first));
   }
 }
 
@@ -557,7 +561,7 @@ __uninitialized_allocator_copy_impl(_Alloc& __alloc, _Iter1 __first1, _Sent1 __l
     _AllocatorDestroyRangeReverse<_Alloc, _Iter2>(__alloc, __destruct_first, __first2));
   while (__first1 != __last1)
   {
-    allocator_traits<_Alloc>::construct(__alloc, ::cuda::std::__to_address(__first2), *__first1);
+    allocator_traits<_Alloc>::construct(__alloc, ::cuda::std::to_address(__first2), *__first1);
     ++__first1;
     ++__first2;
   }
@@ -587,13 +591,13 @@ __uninitialized_allocator_copy_impl(_Alloc&, _In* __first1, _In* __last1, _Out* 
   {
     while (__first1 != __last1)
     {
-      ::cuda::std::__construct_at(::cuda::std::__to_address(__first2), *__first1);
+      ::cuda::std::__construct_at(::cuda::std::to_address(__first2), *__first1);
       ++__first1;
       ++__first2;
     }
     return __first2;
   }
-  else
+  else // NOLINT(readability-else-after-return)
   {
     return ::cuda::std::copy(__first1, __last1, __first2);
   }
@@ -605,7 +609,7 @@ __uninitialized_allocator_copy(_Alloc& __alloc, _Iter1 __first1, _Sent1 __last1,
 {
   auto __unwrapped_range = ::cuda::std::__unwrap_range(__first1, __last1);
   auto __result          = ::cuda::std::__uninitialized_allocator_copy_impl(
-    __alloc, __unwrapped_range.first, __unwrapped_range.second, ::cuda::std::__unwrap_iter(__first2));
+    __alloc, __unwrapped_range.in1, __unwrapped_range.in2, ::cuda::std::__unwrap_iter(__first2));
   return ::cuda::std::__rewrap_iter(__first2, __result);
 }
 
@@ -627,9 +631,9 @@ __uninitialized_allocator_move_if_noexcept(_Alloc& __alloc, _Iter1 __first1, _Se
   {
 #if _CCCL_HAS_EXCEPTIONS()
     allocator_traits<_Alloc>::construct(
-      __alloc, ::cuda::std::__to_address(__first2), ::cuda::std::move_if_noexcept(*__first1));
+      __alloc, ::cuda::std::to_address(__first2), ::cuda::std::move_if_noexcept(*__first1));
 #else // ^^^ _CCCL_HAS_EXCEPTIONS() ^^^ / vvv !_CCCL_HAS_EXCEPTIONS() vvv
-    allocator_traits<_Alloc>::construct(__alloc, ::cuda::std::__to_address(__first2), ::cuda::std::move(*__first1));
+    allocator_traits<_Alloc>::construct(__alloc, ::cuda::std::to_address(__first2), ::cuda::std::move(*__first1));
 #endif // !_CCCL_HAS_EXCEPTIONS()
     ++__first1;
     ++__first2;
@@ -658,13 +662,13 @@ _Iter2 __uninitialized_allocator_move_if_noexcept(_Alloc&, _Iter1 __first1, _Ite
   {
     while (__first1 != __last1)
     {
-      ::cuda::std::__construct_at(::cuda::std::__to_address(__first2), ::cuda::std::move(*__first1));
+      ::cuda::std::__construct_at(::cuda::std::to_address(__first2), ::cuda::std::move(*__first1));
       ++__first1;
       ++__first2;
     }
     return __first2;
   }
-  else
+  else // NOLINT(readability-else-after-return)
   {
     return ::cuda::std::move(__first1, __last1, __first2);
   }

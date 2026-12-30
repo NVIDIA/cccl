@@ -12,8 +12,11 @@
 //! \brief Test resource management for graphs launched multiple times
 
 #include <cuda/experimental/__stf/internal/context.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <atomic>
+#include <memory>
 
 using namespace cuda::experimental::stf;
 
@@ -33,7 +36,7 @@ int main()
   };
 
   // Get reusable graph without finalizing context
-  ::std::shared_ptr<cudaGraph_t> graph = ctx.to_graph_ctx().finalize_as_graph();
+  const ::std::shared_ptr<cudaGraph_t> graph = ctx.to_graph_ctx().finalize_as_graph();
 
   // Instantiate the graph for multiple launches
   cudaGraphExec_t graphExec;

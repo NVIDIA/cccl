@@ -14,11 +14,12 @@
 #include <cuda/__driver/driver_api.h>
 #include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/devices>
-#include <cuda/std/memory>
+#include <cuda/std/__memory/unique_ptr.h> // IWYU pragma: keep
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <cuda.h>
 #include <testing.cuh>
 
 // Green contexts require CTK 12.5, so locality domains are only available from that version on.
@@ -75,12 +76,20 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
     return;
   }
 
+#  if _CCCL_CTK_AT_LEAST(13, 4)
+  // locality domains require CUDA 13.4 driver
+  if (test::cuda_driver_version() < 13040)
+  {
+    SUCCEED("Driver is too old for locality domain tests (requires CUDA 13.4 / R615 or later)");
+    return;
+  }
+#  endif // _CCCL_CTK_AT_LEAST(13, 4)
+
   SECTION("Returns at least one domain per device")
   {
     for (auto dev : cuda::devices)
     {
       auto domains = dev.__locality_domains();
-      REQUIRE(domains.size() >= 1);
       REQUIRE(!domains.empty());
       REQUIRE(domains.data() != nullptr);
     }
@@ -194,7 +203,7 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
     // observe it.
     for (auto dev : cuda::devices)
     {
-      cuda::device_ref other{dev.get()};
+      const cuda::device_ref other{dev.get()};
       REQUIRE(other.__locality_domains().data() == dev.__locality_domains().data());
     }
   }
@@ -227,7 +236,7 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
 
         // The fixture checks that the driver stack is empty at test exit, so the push must be undone
         // even if a check throws.
-        cuda::__ensure_current_context guard{domain};
+        const cuda::__ensure_current_context guard{domain};
         REQUIRE(cuda::__driver::__ctxGetCurrent() == ctx);
         REQUIRE(cuda::__driver::__ctxGetDevice() == expected_device);
       }

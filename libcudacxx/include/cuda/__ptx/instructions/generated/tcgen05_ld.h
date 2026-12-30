@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_TCGEN05_LD_H_
 #define _CUDA_PTX_GENERATED_TCGEN05_LD_H_
@@ -9,13 +9,13 @@
 /*
 // tcgen05.ld.sync.aligned.16x64b.x1.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b(
+__device__ void tcgen05_ld_16x64b(
   B32 (&out_var)[1],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[1], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b(_B32 (&__out_var)[1], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x64b.x1.b32 {%0}, [%1];" : "=r"(__out_var[0]) : "r"(__taddr) : "memory");
@@ -25,13 +25,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[1], ::cuda::
 /*
 // tcgen05.ld.sync.aligned.16x64b.x1.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b_pack_16b(
+__device__ void tcgen05_ld_16x64b_pack_16b(
   B32 (&out_var)[1],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[1], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[1], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x64b.x1.pack::16b.b32 {%0}, [%1];" : "=r"(__out_var[0]) : "r"(__taddr) : "memory");
@@ -41,13 +41,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[1],
 /*
 // tcgen05.ld.sync.aligned.16x64b.x2.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b(
+__device__ void tcgen05_ld_16x64b(
   B32 (&out_var)[2],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x64b.x2.b32 {%0, %1}, [%2];"
@@ -60,13 +60,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[2], ::cuda::
 /*
 // tcgen05.ld.sync.aligned.16x64b.x2.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b_pack_16b(
+__device__ void tcgen05_ld_16x64b_pack_16b(
   B32 (&out_var)[2],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x64b.x2.pack::16b.b32 {%0, %1}, [%2];"
@@ -79,13 +79,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[2],
 /*
 // tcgen05.ld.sync.aligned.16x64b.x4.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b(
+__device__ void tcgen05_ld_16x64b(
   B32 (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x64b.x4.b32 {%0, %1, %2, %3}, [%4];"
@@ -98,13 +98,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[4], ::cuda::
 /*
 // tcgen05.ld.sync.aligned.16x64b.x4.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b_pack_16b(
+__device__ void tcgen05_ld_16x64b_pack_16b(
   B32 (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x64b.x4.pack::16b.b32 {%0, %1, %2, %3}, [%4];"
@@ -117,13 +117,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[4],
 /*
 // tcgen05.ld.sync.aligned.16x64b.x8.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b(
+__device__ void tcgen05_ld_16x64b(
   B32 (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x64b.x8.b32 {%0, %1, %2, %3, %4, %5, %6, %7}, [%8];"
@@ -143,13 +143,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[8], ::cuda::
 /*
 // tcgen05.ld.sync.aligned.16x64b.x8.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b_pack_16b(
+__device__ void tcgen05_ld_16x64b_pack_16b(
   B32 (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x64b.x8.pack::16b.b32 {%0, %1, %2, %3, %4, %5, %6, %7}, [%8];"
@@ -169,13 +169,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[8],
 /*
 // tcgen05.ld.sync.aligned.16x64b.x16.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b(
+__device__ void tcgen05_ld_16x64b(
   B32 (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x64b.x16.b32 {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, %14, %15}, "
@@ -204,13 +204,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[16], ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x64b.x16.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b_pack_16b(
+__device__ void tcgen05_ld_16x64b_pack_16b(
   B32 (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x64b.x16.pack::16b.b32 {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -239,13 +239,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[16]
 /*
 // tcgen05.ld.sync.aligned.16x64b.x32.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b(
+__device__ void tcgen05_ld_16x64b(
   B32 (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -291,13 +291,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[32], ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x64b.x32.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b_pack_16b(
+__device__ void tcgen05_ld_16x64b_pack_16b(
   B32 (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -343,13 +343,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[32]
 /*
 // tcgen05.ld.sync.aligned.16x64b.x64.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b(
+__device__ void tcgen05_ld_16x64b(
   B32 (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -429,13 +429,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[64], ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x64b.x64.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b_pack_16b(
+__device__ void tcgen05_ld_16x64b_pack_16b(
   B32 (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -515,13 +515,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[64]
 /*
 // tcgen05.ld.sync.aligned.16x64b.x128.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b(
+__device__ void tcgen05_ld_16x64b(
   B32 (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -668,13 +668,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b(_B32 (&__out_var)[128], ::cuda
 /*
 // tcgen05.ld.sync.aligned.16x64b.x128.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x64b_pack_16b(
+__device__ void tcgen05_ld_16x64b_pack_16b(
   B32 (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -821,13 +821,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x64b_pack_16b(_B32 (&__out_var)[128
 /*
 // tcgen05.ld.sync.aligned.16x128b.x1.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b(
+__device__ void tcgen05_ld_16x128b(
   B32 (&out_var)[2],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x128b.x1.b32 {%0, %1}, [%2];"
@@ -840,13 +840,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[2], ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x128b.x1.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b_pack_16b(
+__device__ void tcgen05_ld_16x128b_pack_16b(
   B32 (&out_var)[2],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x128b.x1.pack::16b.b32 {%0, %1}, [%2];"
@@ -859,13 +859,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[2]
 /*
 // tcgen05.ld.sync.aligned.16x128b.x2.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b(
+__device__ void tcgen05_ld_16x128b(
   B32 (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x128b.x2.b32 {%0, %1, %2, %3}, [%4];"
@@ -878,13 +878,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[4], ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x128b.x2.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b_pack_16b(
+__device__ void tcgen05_ld_16x128b_pack_16b(
   B32 (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x128b.x2.pack::16b.b32 {%0, %1, %2, %3}, [%4];"
@@ -897,13 +897,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[4]
 /*
 // tcgen05.ld.sync.aligned.16x128b.x4.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b(
+__device__ void tcgen05_ld_16x128b(
   B32 (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x128b.x4.b32 {%0, %1, %2, %3, %4, %5, %6, %7}, [%8];"
@@ -923,13 +923,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[8], ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x128b.x4.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b_pack_16b(
+__device__ void tcgen05_ld_16x128b_pack_16b(
   B32 (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x128b.x4.pack::16b.b32 {%0, %1, %2, %3, %4, %5, %6, %7}, [%8];"
@@ -949,13 +949,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[8]
 /*
 // tcgen05.ld.sync.aligned.16x128b.x8.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b(
+__device__ void tcgen05_ld_16x128b(
   B32 (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x128b.x8.b32 {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, %14, %15}, "
@@ -984,13 +984,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[16], ::cuda
 /*
 // tcgen05.ld.sync.aligned.16x128b.x8.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b_pack_16b(
+__device__ void tcgen05_ld_16x128b_pack_16b(
   B32 (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x128b.x8.pack::16b.b32 {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -1019,13 +1019,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[16
 /*
 // tcgen05.ld.sync.aligned.16x128b.x16.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b(
+__device__ void tcgen05_ld_16x128b(
   B32 (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -1071,13 +1071,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[32], ::cuda
 /*
 // tcgen05.ld.sync.aligned.16x128b.x16.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b_pack_16b(
+__device__ void tcgen05_ld_16x128b_pack_16b(
   B32 (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -1123,13 +1123,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[32
 /*
 // tcgen05.ld.sync.aligned.16x128b.x32.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b(
+__device__ void tcgen05_ld_16x128b(
   B32 (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -1209,13 +1209,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[64], ::cuda
 /*
 // tcgen05.ld.sync.aligned.16x128b.x32.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b_pack_16b(
+__device__ void tcgen05_ld_16x128b_pack_16b(
   B32 (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -1295,13 +1295,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[64
 /*
 // tcgen05.ld.sync.aligned.16x128b.x64.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b(
+__device__ void tcgen05_ld_16x128b(
   B32 (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -1448,13 +1448,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b(_B32 (&__out_var)[128], ::cud
 /*
 // tcgen05.ld.sync.aligned.16x128b.x64.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x128b_pack_16b(
+__device__ void tcgen05_ld_16x128b_pack_16b(
   B32 (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -1601,13 +1601,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x128b_pack_16b(_B32 (&__out_var)[12
 /*
 // tcgen05.ld.sync.aligned.16x256b.x1.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b(
+__device__ void tcgen05_ld_16x256b(
   B32 (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x256b.x1.b32 {%0, %1, %2, %3}, [%4];"
@@ -1620,13 +1620,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[4], ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x256b.x1.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b_pack_16b(
+__device__ void tcgen05_ld_16x256b_pack_16b(
   B32 (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x256b.x1.pack::16b.b32 {%0, %1, %2, %3}, [%4];"
@@ -1639,13 +1639,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[4]
 /*
 // tcgen05.ld.sync.aligned.16x256b.x2.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b(
+__device__ void tcgen05_ld_16x256b(
   B32 (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x256b.x2.b32 {%0, %1, %2, %3, %4, %5, %6, %7}, [%8];"
@@ -1665,13 +1665,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[8], ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x256b.x2.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b_pack_16b(
+__device__ void tcgen05_ld_16x256b_pack_16b(
   B32 (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x256b.x2.pack::16b.b32 {%0, %1, %2, %3, %4, %5, %6, %7}, [%8];"
@@ -1691,13 +1691,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[8]
 /*
 // tcgen05.ld.sync.aligned.16x256b.x4.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b(
+__device__ void tcgen05_ld_16x256b(
   B32 (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x256b.x4.b32 {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, %14, %15}, "
@@ -1726,13 +1726,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[16], ::cuda
 /*
 // tcgen05.ld.sync.aligned.16x256b.x4.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b_pack_16b(
+__device__ void tcgen05_ld_16x256b_pack_16b(
   B32 (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x256b.x4.pack::16b.b32 {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -1761,13 +1761,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[16
 /*
 // tcgen05.ld.sync.aligned.16x256b.x8.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b(
+__device__ void tcgen05_ld_16x256b(
   B32 (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -1813,13 +1813,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[32], ::cuda
 /*
 // tcgen05.ld.sync.aligned.16x256b.x8.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b_pack_16b(
+__device__ void tcgen05_ld_16x256b_pack_16b(
   B32 (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -1865,13 +1865,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[32
 /*
 // tcgen05.ld.sync.aligned.16x256b.x16.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b(
+__device__ void tcgen05_ld_16x256b(
   B32 (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -1951,13 +1951,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[64], ::cuda
 /*
 // tcgen05.ld.sync.aligned.16x256b.x16.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b_pack_16b(
+__device__ void tcgen05_ld_16x256b_pack_16b(
   B32 (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -2037,13 +2037,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[64
 /*
 // tcgen05.ld.sync.aligned.16x256b.x32.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b(
+__device__ void tcgen05_ld_16x256b(
   B32 (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -2190,13 +2190,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b(_B32 (&__out_var)[128], ::cud
 /*
 // tcgen05.ld.sync.aligned.16x256b.x32.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_16x256b_pack_16b(
+__device__ void tcgen05_ld_16x256b_pack_16b(
   B32 (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -2343,13 +2343,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x256b_pack_16b(_B32 (&__out_var)[12
 /*
 // tcgen05.ld.sync.aligned.32x32b.x1.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b(
+__device__ void tcgen05_ld_32x32b(
   B32 (&out_var)[1],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[1], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b(_B32 (&__out_var)[1], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.32x32b.x1.b32 {%0}, [%1];" : "=r"(__out_var[0]) : "r"(__taddr) : "memory");
@@ -2359,13 +2359,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[1], ::cuda::
 /*
 // tcgen05.ld.sync.aligned.32x32b.x1.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b_pack_16b(
+__device__ void tcgen05_ld_32x32b_pack_16b(
   B32 (&out_var)[1],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[1], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[1], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.32x32b.x1.pack::16b.b32 {%0}, [%1];" : "=r"(__out_var[0]) : "r"(__taddr) : "memory");
@@ -2375,13 +2375,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[1],
 /*
 // tcgen05.ld.sync.aligned.32x32b.x2.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b(
+__device__ void tcgen05_ld_32x32b(
   B32 (&out_var)[2],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.32x32b.x2.b32 {%0, %1}, [%2];"
@@ -2394,13 +2394,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[2], ::cuda::
 /*
 // tcgen05.ld.sync.aligned.32x32b.x2.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b_pack_16b(
+__device__ void tcgen05_ld_32x32b_pack_16b(
   B32 (&out_var)[2],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.32x32b.x2.pack::16b.b32 {%0, %1}, [%2];"
@@ -2413,13 +2413,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[2],
 /*
 // tcgen05.ld.sync.aligned.32x32b.x4.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b(
+__device__ void tcgen05_ld_32x32b(
   B32 (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.32x32b.x4.b32 {%0, %1, %2, %3}, [%4];"
@@ -2432,13 +2432,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[4], ::cuda::
 /*
 // tcgen05.ld.sync.aligned.32x32b.x4.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b_pack_16b(
+__device__ void tcgen05_ld_32x32b_pack_16b(
   B32 (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.32x32b.x4.pack::16b.b32 {%0, %1, %2, %3}, [%4];"
@@ -2451,13 +2451,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[4],
 /*
 // tcgen05.ld.sync.aligned.32x32b.x8.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b(
+__device__ void tcgen05_ld_32x32b(
   B32 (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.32x32b.x8.b32 {%0, %1, %2, %3, %4, %5, %6, %7}, [%8];"
@@ -2477,13 +2477,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[8], ::cuda::
 /*
 // tcgen05.ld.sync.aligned.32x32b.x8.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b_pack_16b(
+__device__ void tcgen05_ld_32x32b_pack_16b(
   B32 (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.32x32b.x8.pack::16b.b32 {%0, %1, %2, %3, %4, %5, %6, %7}, [%8];"
@@ -2503,13 +2503,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[8],
 /*
 // tcgen05.ld.sync.aligned.32x32b.x16.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b(
+__device__ void tcgen05_ld_32x32b(
   B32 (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.32x32b.x16.b32 {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, %14, %15}, "
@@ -2538,13 +2538,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[16], ::cuda:
 /*
 // tcgen05.ld.sync.aligned.32x32b.x16.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b_pack_16b(
+__device__ void tcgen05_ld_32x32b_pack_16b(
   B32 (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.32x32b.x16.pack::16b.b32 {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -2573,13 +2573,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[16]
 /*
 // tcgen05.ld.sync.aligned.32x32b.x32.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b(
+__device__ void tcgen05_ld_32x32b(
   B32 (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -2625,13 +2625,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[32], ::cuda:
 /*
 // tcgen05.ld.sync.aligned.32x32b.x32.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b_pack_16b(
+__device__ void tcgen05_ld_32x32b_pack_16b(
   B32 (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -2677,13 +2677,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[32]
 /*
 // tcgen05.ld.sync.aligned.32x32b.x64.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b(
+__device__ void tcgen05_ld_32x32b(
   B32 (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -2763,13 +2763,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[64], ::cuda:
 /*
 // tcgen05.ld.sync.aligned.32x32b.x64.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f,
 SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b_pack_16b(
+__device__ void tcgen05_ld_32x32b_pack_16b(
   B32 (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -2849,13 +2849,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[64]
 /*
 // tcgen05.ld.sync.aligned.32x32b.x128.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
 SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b(
+__device__ void tcgen05_ld_32x32b(
   B32 (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -3002,13 +3002,13 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b(_B32 (&__out_var)[128], ::cuda
 /*
 // tcgen05.ld.sync.aligned.32x32b.x128.pack::16b.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void tcgen05_ld_32x32b_pack_16b(
+__device__ void tcgen05_ld_32x32b_pack_16b(
   B32 (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 860
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
+_CCCL_DEVICE_API void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -3154,16 +3154,19 @@ _CCCL_DEVICE static inline void tcgen05_ld_32x32b_pack_16b(_B32 (&__out_var)[128
 
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x1.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
-SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32>
-__device__ static inline void tcgen05_ld_16x32bx2(
+SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32
+= 0>
+__device__ void tcgen05_ld_16x32bx2(
   B32 (&out_var)[1],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void
-tcgen05_ld_16x32bx2(_B32 (&__out_var)[1], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2(
+  _B32 (&__out_var)[1],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x32bx2.x1.b32 {%0}, [%1], %2;"
@@ -3176,16 +3179,18 @@ tcgen05_ld_16x32bx2(_B32 (&__out_var)[1], ::cuda::std::uint32_t __taddr, ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x1.pack::16b.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f,
 SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true,
-int N32>
-__device__ static inline void tcgen05_ld_16x32bx2_pack_16b(
+int N32 = 0>
+__device__ void tcgen05_ld_16x32bx2_pack_16b(
   B32 (&out_var)[1],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
-  _B32 (&__out_var)[1], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2_pack_16b(
+  _B32 (&__out_var)[1],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x32bx2.x1.pack::16b.b32 {%0}, [%1], %2;"
@@ -3197,16 +3202,19 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
 
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x2.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
-SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32>
-__device__ static inline void tcgen05_ld_16x32bx2(
+SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32
+= 0>
+__device__ void tcgen05_ld_16x32bx2(
   B32 (&out_var)[2],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void
-tcgen05_ld_16x32bx2(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2(
+  _B32 (&__out_var)[2],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x32bx2.x2.b32 {%0, %1}, [%2], %3;"
@@ -3219,16 +3227,18 @@ tcgen05_ld_16x32bx2(_B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr, ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x2.pack::16b.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f,
 SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true,
-int N32>
-__device__ static inline void tcgen05_ld_16x32bx2_pack_16b(
+int N32 = 0>
+__device__ void tcgen05_ld_16x32bx2_pack_16b(
   B32 (&out_var)[2],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
-  _B32 (&__out_var)[2], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2_pack_16b(
+  _B32 (&__out_var)[2],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x32bx2.x2.pack::16b.b32 {%0, %1}, [%2], %3;"
@@ -3240,16 +3250,19 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
 
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x4.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
-SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32>
-__device__ static inline void tcgen05_ld_16x32bx2(
+SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32
+= 0>
+__device__ void tcgen05_ld_16x32bx2(
   B32 (&out_var)[4],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void
-tcgen05_ld_16x32bx2(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2(
+  _B32 (&__out_var)[4],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x32bx2.x4.b32 {%0, %1, %2, %3}, [%4], %5;"
@@ -3262,16 +3275,18 @@ tcgen05_ld_16x32bx2(_B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr, ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x4.pack::16b.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f,
 SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true,
-int N32>
-__device__ static inline void tcgen05_ld_16x32bx2_pack_16b(
+int N32 = 0>
+__device__ void tcgen05_ld_16x32bx2_pack_16b(
   B32 (&out_var)[4],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
-  _B32 (&__out_var)[4], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2_pack_16b(
+  _B32 (&__out_var)[4],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x32bx2.x4.pack::16b.b32 {%0, %1, %2, %3}, [%4], %5;"
@@ -3283,16 +3298,19 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
 
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x8.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
-SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32>
-__device__ static inline void tcgen05_ld_16x32bx2(
+SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32
+= 0>
+__device__ void tcgen05_ld_16x32bx2(
   B32 (&out_var)[8],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void
-tcgen05_ld_16x32bx2(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2(
+  _B32 (&__out_var)[8],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x32bx2.x8.b32 {%0, %1, %2, %3, %4, %5, %6, %7}, [%8], %9;"
@@ -3312,16 +3330,18 @@ tcgen05_ld_16x32bx2(_B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr, ::cuda:
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x8.pack::16b.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f,
 SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true,
-int N32>
-__device__ static inline void tcgen05_ld_16x32bx2_pack_16b(
+int N32 = 0>
+__device__ void tcgen05_ld_16x32bx2_pack_16b(
   B32 (&out_var)[8],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
-  _B32 (&__out_var)[8], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2_pack_16b(
+  _B32 (&__out_var)[8],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x32bx2.x8.pack::16b.b32 {%0, %1, %2, %3, %4, %5, %6, %7}, [%8], %9;"
@@ -3340,16 +3360,19 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
 
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x16.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
-SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32>
-__device__ static inline void tcgen05_ld_16x32bx2(
+SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32
+= 0>
+__device__ void tcgen05_ld_16x32bx2(
   B32 (&out_var)[16],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void
-tcgen05_ld_16x32bx2(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2(
+  _B32 (&__out_var)[16],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x32bx2.x16.b32 {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, %14, "
@@ -3378,16 +3401,18 @@ tcgen05_ld_16x32bx2(_B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr, ::cuda
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x16.pack::16b.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a,
 SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4,
-bool> = true, int N32>
-__device__ static inline void tcgen05_ld_16x32bx2_pack_16b(
+bool> = true, int N32 = 0>
+__device__ void tcgen05_ld_16x32bx2_pack_16b(
   B32 (&out_var)[16],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
-  _B32 (&__out_var)[16], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2_pack_16b(
+  _B32 (&__out_var)[16],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm("tcgen05.ld.sync.aligned.16x32bx2.x16.pack::16b.b32 {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -3415,16 +3440,19 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
 
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x32.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
-SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32>
-__device__ static inline void tcgen05_ld_16x32bx2(
+SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32
+= 0>
+__device__ void tcgen05_ld_16x32bx2(
   B32 (&out_var)[32],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void
-tcgen05_ld_16x32bx2(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2(
+  _B32 (&__out_var)[32],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -3470,16 +3498,18 @@ tcgen05_ld_16x32bx2(_B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr, ::cuda
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x32.pack::16b.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a,
 SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4,
-bool> = true, int N32>
-__device__ static inline void tcgen05_ld_16x32bx2_pack_16b(
+bool> = true, int N32 = 0>
+__device__ void tcgen05_ld_16x32bx2_pack_16b(
   B32 (&out_var)[32],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
-  _B32 (&__out_var)[32], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2_pack_16b(
+  _B32 (&__out_var)[32],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -3524,16 +3554,19 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
 
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x64.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f, SM_103a,
-SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32>
-__device__ static inline void tcgen05_ld_16x32bx2(
+SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, int N32
+= 0>
+__device__ void tcgen05_ld_16x32bx2(
   B32 (&out_var)[64],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void
-tcgen05_ld_16x32bx2(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2(
+  _B32 (&__out_var)[64],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -3613,16 +3646,18 @@ tcgen05_ld_16x32bx2(_B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr, ::cuda
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x64.pack::16b.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a,
 SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4,
-bool> = true, int N32>
-__device__ static inline void tcgen05_ld_16x32bx2_pack_16b(
+bool> = true, int N32 = 0>
+__device__ void tcgen05_ld_16x32bx2_pack_16b(
   B32 (&out_var)[64],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
-  _B32 (&__out_var)[64], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2_pack_16b(
+  _B32 (&__out_var)[64],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -3702,16 +3737,18 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x128.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a, SM_100f,
 SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true,
-int N32>
-__device__ static inline void tcgen05_ld_16x32bx2(
+int N32 = 0>
+__device__ void tcgen05_ld_16x32bx2(
   B32 (&out_var)[128],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void
-tcgen05_ld_16x32bx2(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2(
+  _B32 (&__out_var)[128],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -3858,16 +3895,18 @@ tcgen05_ld_16x32bx2(_B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr, ::cud
 /*
 // tcgen05.ld.sync.aligned.16x32bx2.x128.pack::16b.b32 out_var, [taddr], immHalfSplitoff; // PTX ISA 86, SM_100a,
 SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f template <typename B32, enable_if_t<sizeof(B32) == 4,
-bool> = true, int N32>
-__device__ static inline void tcgen05_ld_16x32bx2_pack_16b(
+bool> = true, int N32 = 0>
+__device__ void tcgen05_ld_16x32bx2_pack_16b(
   B32 (&out_var)[128],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 860
-template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32>
-_CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
-  _B32 (&__out_var)[128], ::cuda::std::uint32_t __taddr, ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true, int _N32 = 0>
+_CCCL_DEVICE_API void tcgen05_ld_16x32bx2_pack_16b(
+  _B32 (&__out_var)[128],
+  ::cuda::std::uint32_t __taddr,
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(sizeof(_B32) == 4, "");
   asm(
@@ -4016,14 +4055,14 @@ _CCCL_DEVICE static inline void tcgen05_ld_16x32bx2_pack_16b(
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_32x32b(
+__device__ uint32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[2],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t
+_CCCL_DEVICE_API ::cuda::std::uint32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4051,14 +4090,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_32x32b(
+__device__ int32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[2],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t
+_CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4086,14 +4125,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b_abs(
+__device__ float tcgen05_ld_red_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[2],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4121,14 +4160,14 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[2], ::
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b(
+__device__ float tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[2],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4156,14 +4195,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[2], ::cuda
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_32x32b(
+__device__ uint32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t
+_CCCL_DEVICE_API ::cuda::std::uint32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4191,14 +4230,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_32x32b(
+__device__ int32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t
+_CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4226,14 +4265,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b_abs(
+__device__ float tcgen05_ld_red_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4261,14 +4300,14 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[4], ::
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b(
+__device__ float tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[4],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4296,14 +4335,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[4], ::cuda
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_32x32b(
+__device__ uint32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t
+_CCCL_DEVICE_API ::cuda::std::uint32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4347,14 +4386,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_32x32b(
+__device__ int32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t
+_CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4398,14 +4437,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b_abs(
+__device__ float tcgen05_ld_red_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4449,14 +4488,14 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[8], ::
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b(
+__device__ float tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[8],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4500,14 +4539,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[8], ::cuda
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_32x32b(
+__device__ uint32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
+_CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4569,14 +4608,14 @@ _CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_32x32b(
+__device__ int32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t
+_CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4638,14 +4677,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b_abs(
+__device__ float tcgen05_ld_red_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4707,14 +4746,14 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[16], :
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b(
+__device__ float tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[16],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4776,14 +4815,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[16], ::cud
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_32x32b(
+__device__ uint32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
+_CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4879,14 +4918,14 @@ _CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_32x32b(
+__device__ int32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t
+_CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -4982,14 +5021,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b_abs(
+__device__ float tcgen05_ld_red_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -5085,14 +5124,14 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[32], :
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b(
+__device__ float tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[32],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -5188,14 +5227,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[32], ::cud
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_32x32b(
+__device__ uint32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
+_CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -5359,14 +5398,14 @@ _CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_32x32b(
+__device__ int32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t
+_CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -5530,14 +5569,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b_abs(
+__device__ float tcgen05_ld_red_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -5701,14 +5740,14 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[64], :
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b(
+__device__ float tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[64],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -5872,14 +5911,14 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[64], ::cud
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_32x32b(
+__device__ uint32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
+_CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -6177,14 +6216,14 @@ _CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_32x32b(
+__device__ int32_t tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_32x32b(
+_CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -6482,14 +6521,14 @@ _CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_32x32b(
 SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b_abs(
+__device__ float tcgen05_ld_red_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -6787,14 +6826,14 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[128], 
 SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_32x32b(
+__device__ float tcgen05_ld_red_32x32b(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[128],
   uint32_t taddr);
 */
 #if __cccl_ptx_isa >= 880
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float
+_CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -7091,20 +7130,20 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[128], ::cu
 // tcgen05.ld.red.sync.aligned.16x32bx2.x2.u32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ uint32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[2],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::uint32_t (&__out_var)[2],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::uint32_t __redval;
@@ -7130,20 +7169,20 @@ _CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x2.s32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ int32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[2],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::int32_t (&__out_var)[2],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::int32_t __redval;
@@ -7169,20 +7208,20 @@ _CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x2.f32.op.abs out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[2],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[2],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -7208,20 +7247,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x2.f32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[2],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[2],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -7247,20 +7286,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x4.u32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ uint32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[4],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::uint32_t (&__out_var)[4],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::uint32_t __redval;
@@ -7286,20 +7325,20 @@ _CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x4.s32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ int32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[4],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::int32_t (&__out_var)[4],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::int32_t __redval;
@@ -7325,20 +7364,20 @@ _CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x4.f32.op.abs out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[4],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[4],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -7364,20 +7403,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x4.f32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[4],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[4],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -7403,20 +7442,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x8.u32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ uint32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[8],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::uint32_t (&__out_var)[8],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::uint32_t __redval;
@@ -7458,20 +7497,20 @@ _CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x8.s32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ int32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[8],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::int32_t (&__out_var)[8],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::int32_t __redval;
@@ -7513,20 +7552,20 @@ _CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x8.f32.op.abs out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[8],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[8],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -7568,20 +7607,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x8.f32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[8],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[8],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -7623,20 +7662,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x16.u32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ uint32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[16],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::uint32_t (&__out_var)[16],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::uint32_t __redval;
@@ -7696,20 +7735,20 @@ _CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x16.s32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ int32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[16],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::int32_t (&__out_var)[16],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::int32_t __redval;
@@ -7769,20 +7808,20 @@ _CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x16.f32.op.abs out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88,
 SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[16],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[16],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -7842,20 +7881,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x16.f32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[16],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[16],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -7915,20 +7954,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x32.u32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ uint32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[32],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::uint32_t (&__out_var)[32],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::uint32_t __redval;
@@ -8022,20 +8061,20 @@ _CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x32.s32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ int32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[32],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::int32_t (&__out_var)[32],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::int32_t __redval;
@@ -8129,20 +8168,20 @@ _CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x32.f32.op.abs out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88,
 SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[32],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[32],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -8236,20 +8275,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x32.f32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[32],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[32],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -8343,20 +8382,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x64.u32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ uint32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[64],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::uint32_t (&__out_var)[64],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::uint32_t __redval;
@@ -8518,20 +8557,20 @@ _CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x64.s32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ int32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[64],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::int32_t (&__out_var)[64],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::int32_t __redval;
@@ -8693,20 +8732,20 @@ _CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x64.f32.op.abs out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88,
 SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[64],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[64],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -8868,20 +8907,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x64.f32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[64],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[64],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -9043,20 +9082,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x128.u32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline uint32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ uint32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   uint32_t (&out_var)[128],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::uint32_t (&__out_var)[128],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::uint32_t __redval;
@@ -9352,20 +9391,20 @@ _CCCL_DEVICE static inline ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x128.s32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline int32_t tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ int32_t tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   int32_t (&out_var)[128],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   ::cuda::std::int32_t (&__out_var)[128],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   ::cuda::std::int32_t __redval;
@@ -9661,20 +9700,20 @@ _CCCL_DEVICE static inline ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x128.f32.op.abs out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88,
 SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2_abs(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[128],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[128],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -9970,20 +10009,20 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2_abs(
 // tcgen05.ld.red.sync.aligned.16x32bx2.x128.f32.op out_var, redval, [taddr], immHalfSplitoff; // PTX ISA 88, SM_103a,
 SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .op        = { .min, .max }
-template <int N32, cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_16x32bx2(
+template <int N32 = 0, cuda::ptx::dot_op Op>
+__device__ float tcgen05_ld_red_16x32bx2(
   cuda::ptx::op_t<Op> op,
   float (&out_var)[128],
   uint32_t taddr,
-  cuda::ptx::n32_t<N32> immHalfSplitoff);
+  cuda::ptx::n32_t<N32> immHalfSplitoff = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 880
-template <int _N32, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
+template <int _N32 = 0, ::cuda::ptx::dot_op _Op>
+_CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::ptx::op_t<_Op> __op,
   float (&__out_var)[128],
   ::cuda::std::uint32_t __taddr,
-  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff)
+  ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
   static_assert(__op == op_min || __op == op_max, "");
   float __redval;
@@ -10280,7 +10319,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_16x32bx2(
 SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+__device__ float tcgen05_ld_red_spcompress_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[1],
   float (&cdata)[2],
@@ -10288,7 +10327,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -10316,7 +10355,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b(
+__device__ float tcgen05_ld_red_spcompress_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[1],
   float (&cdata)[2],
@@ -10324,7 +10363,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[2], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -10352,7 +10391,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
 SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+__device__ float tcgen05_ld_red_spcompress_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[1],
   float (&cdata)[4],
@@ -10360,7 +10399,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -10388,7 +10427,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b(
+__device__ float tcgen05_ld_red_spcompress_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[1],
   float (&cdata)[4],
@@ -10396,7 +10435,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[4], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -10424,7 +10463,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
 SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+__device__ float tcgen05_ld_red_spcompress_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[1],
   float (&cdata)[8],
@@ -10432,7 +10471,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -10480,7 +10519,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b(
+__device__ float tcgen05_ld_red_spcompress_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[1],
   float (&cdata)[8],
@@ -10488,7 +10527,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[8], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -10536,7 +10575,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
 SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+__device__ float tcgen05_ld_red_spcompress_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[1],
   float (&cdata)[16],
@@ -10544,7 +10583,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -10608,7 +10647,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b(
+__device__ float tcgen05_ld_red_spcompress_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[1],
   float (&cdata)[16],
@@ -10616,7 +10655,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[16], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -10680,7 +10719,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
 SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+__device__ float tcgen05_ld_red_spcompress_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[2],
   float (&cdata)[32],
@@ -10688,7 +10727,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[2], float (&__cdata)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -10790,7 +10829,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b(
+__device__ float tcgen05_ld_red_spcompress_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[2],
   float (&cdata)[32],
@@ -10798,7 +10837,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[2], float (&__cdata)[32], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -10900,7 +10939,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
 94, SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+__device__ float tcgen05_ld_red_spcompress_32x32b_abs(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[4],
   float (&cdata)[64],
@@ -10908,7 +10947,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[4], float (&__cdata)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -11080,7 +11119,7 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b_abs(
 SM_107a
 // .op        = { .min, .max }
 template <cuda::ptx::dot_op Op>
-__device__ static inline float tcgen05_ld_red_spcompress_32x32b(
+__device__ float tcgen05_ld_red_spcompress_32x32b(
   cuda::ptx::op_t<Op> op,
   uint32_t (&mdata)[4],
   float (&cdata)[64],
@@ -11088,7 +11127,7 @@ __device__ static inline float tcgen05_ld_red_spcompress_32x32b(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
+_CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[4], float (&__cdata)[64], ::cuda::std::uint32_t __taddr)
 {
   static_assert(__op == op_min || __op == op_max, "");
@@ -11255,6 +11294,6 @@ _CCCL_DEVICE static inline float tcgen05_ld_red_spcompress_32x32b(
 }
 #endif // __cccl_ptx_isa >= 940
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_TCGEN05_LD_H_

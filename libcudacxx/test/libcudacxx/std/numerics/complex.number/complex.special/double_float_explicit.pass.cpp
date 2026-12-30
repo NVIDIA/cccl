@@ -15,7 +15,7 @@
 //     constexpr complex(const complex<float>&);
 // };
 
-#if defined(__clang__)
+#ifdef __clang__
 #  define _CCCL_IMPLICIT_SYSTEM_HEADER_CLANG
 #elif defined(_MSC_VER)
 #  define _CCCL_IMPLICIT_SYSTEM_HEADER_MSVC
@@ -25,8 +25,6 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {

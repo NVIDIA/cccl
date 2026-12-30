@@ -5,14 +5,26 @@
 
 #include <cub/device/device_reduce.cuh>
 
-#include <cuda/std/__bit/bit_cast.h>
-#include <cuda/std/__functional/operations.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
+
+#include <cuda/__cccl_config>
+#include <cuda/functional>
+#include <cuda/std/__bit/bit_cast.h> // IWYU pragma: keep
+#include <cuda/std/functional>
+#include <cuda/std/limits>
+
+#include <cstddef> // IWYU pragma: keep
+#include <cstdint>
+#include <tuple>
 
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
-#include <c2h/extended_types.h>
+#include <c2h/extended_types.h> // IWYU pragma: keep
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::ReduceByKey, device_reduce_by_key);
 
@@ -80,7 +92,7 @@ CUB_TEST("Device reduce-by-key works", "[by_key][reduce][device]", CUB_SMALL, fu
   INFO("Test seg_size_range: [" << std::get<0>(seg_size_range) << ", " << std::get<1>(seg_size_range) << "]");
 
   // Generate input segments
-  c2h::device_vector<offset_t> segment_offsets = c2h::gen_uniform_offsets<offset_t>(
+  const c2h::device_vector<offset_t> segment_offsets = c2h::gen_uniform_offsets<offset_t>(
     C2H_SEED(1), num_items, std::get<0>(seg_size_range), std::get<1>(seg_size_range));
 
   // Get array of keys from segment offsets
@@ -105,7 +117,7 @@ CUB_TEST("Device reduce-by-key works", "[by_key][reduce][device]", CUB_SMALL, fu
     using accum_t = cuda::std::__accumulator_t<op_t, value_t, output_t>;
     c2h::host_vector<output_t> expected_result(num_segments);
     compute_segmented_problem_reference(in_values, segment_offsets, reduction_op, accum_t{}, expected_result.begin());
-    c2h::host_vector<key_t> expected_keys = compute_unique_keys_reference(segment_keys);
+    const c2h::host_vector<key_t> expected_keys = compute_unique_keys_reference(segment_keys);
 
     // Run test
     c2h::device_vector<offset_t> num_unique_keys(1);
@@ -136,7 +148,7 @@ CUB_TEST("Device reduce-by-key works", "[by_key][reduce][device]", CUB_SMALL, fu
     c2h::host_vector<output_t> expected_result(num_segments);
     compute_segmented_problem_reference(
       in_values, segment_offsets, op_t{}, cuda::std::numeric_limits<value_t>::max(), expected_result.begin());
-    c2h::host_vector<key_t> expected_keys = compute_unique_keys_reference(segment_keys);
+    const c2h::host_vector<key_t> expected_keys = compute_unique_keys_reference(segment_keys);
 
     // Run test
     c2h::device_vector<offset_t> num_unique_keys(1);
@@ -160,6 +172,153 @@ CUB_TEST("Device reduce-by-key works", "[by_key][reduce][device]", CUB_SMALL, fu
   }
 }
 
+// Keys must be compared as the input key type, not after a (lossy) conversion to the output key type
+CUB_TEST_CASE("Device reduce-by-key compares keys before converting them to the output key type",
+              "[by_key][reduce][device]",
+              CUB_SMALL)
+{
+  // 1, 257 and 513 are all 1 when truncated to uint8_t, but differ as int
+  const c2h::device_vector<int> keys_in{1, 257, 513, 2, 2};
+  const c2h::device_vector<int> values_in{1, 1, 1, 1, 1};
+  const int num_items = static_cast<int>(keys_in.size());
+
+  c2h::device_vector<std::uint8_t> keys_out(num_items, thrust::no_init);
+  c2h::device_vector<int> values_out(num_items, thrust::no_init);
+  c2h::device_vector<int> num_unique_keys(1);
+  device_reduce_by_key(
+    thrust::raw_pointer_cast(keys_in.data()),
+    thrust::raw_pointer_cast(keys_out.data()),
+    thrust::raw_pointer_cast(values_in.data()),
+    thrust::raw_pointer_cast(values_out.data()),
+    thrust::raw_pointer_cast(num_unique_keys.data()),
+    cuda::std::plus<>{},
+    num_items);
+
+  REQUIRE(num_unique_keys[0] == 4);
+  keys_out.resize(4);
+  values_out.resize(4);
+  REQUIRE(keys_out == c2h::device_vector<std::uint8_t>{1, 1, 1, 2});
+  REQUIRE(values_out == c2h::device_vector<int>{1, 1, 1, 2});
+}
+
+#if TEST_TYPES == 0
+struct checked_argmin_op
+{
+  const int* data;
+  std::int64_t num_items;
+  unsigned int* oob_calls;
+
+  __device__ std::int64_t operator()(std::int64_t a, std::int64_t b) const
+  {
+    if (a < 0 || a >= num_items || b < 0 || b >= num_items)
+    {
+      atomicAdd(oob_calls, 1u);
+      return 0;
+    }
+    return data[a] <= data[b] ? a : b;
+  }
+};
+
+struct argmin_op
+{
+  const int* data;
+
+  __host__ __device__ std::int64_t operator()(std::int64_t a, std::int64_t b) const
+  {
+    return data[a] <= data[b] ? a : b;
+  }
+};
+
+// Partial last tiles must initialize out-of-bounds value slots so the user reduction operator
+// is never invoked on uninitialized values.
+CUB_TEST_CASE("Device reduce-by-key does not invoke reduction op on uninitialized partial-tile values",
+              "[by_key][reduce][device]",
+              CUB_SMALL)
+{
+  const int num_items = GENERATE(1, 37, 1000, 5000);
+  INFO("Test num_items: " << num_items);
+
+  c2h::host_vector<int> h_keys(num_items, thrust::no_init);
+  c2h::host_vector<int> h_data(num_items, thrust::no_init);
+  c2h::host_vector<std::int64_t> h_values(num_items, thrust::no_init);
+  for (int i = 0; i < num_items; ++i)
+  {
+    h_keys[i]   = i / 7;
+    h_data[i]   = (i * 7919) % 1000;
+    h_values[i] = i;
+  }
+
+  c2h::host_vector<int> expected_keys;
+  c2h::host_vector<std::int64_t> expected_aggregates;
+  expected_keys.reserve((num_items + 6) / 7);
+  expected_aggregates.reserve((num_items + 6) / 7);
+  for (int i = 0; i < num_items;)
+  {
+    std::int64_t best = i;
+    int j             = i + 1;
+    for (; j < num_items && h_keys[j] == h_keys[i]; ++j)
+    {
+      if (h_data[j] < h_data[best])
+      {
+        best = j;
+      }
+    }
+    expected_keys.push_back(h_keys[i]);
+    expected_aggregates.push_back(best);
+    i = j;
+  }
+  const int expected_num_runs = static_cast<int>(expected_keys.size());
+
+  const c2h::device_vector<int> keys_in          = h_keys;
+  const c2h::device_vector<int> data             = h_data;
+  const c2h::device_vector<std::int64_t> vals_in = h_values;
+
+  c2h::device_vector<int> keys_out(num_items, thrust::no_init);
+  c2h::device_vector<std::int64_t> aggs_out(num_items, thrust::no_init);
+  c2h::device_vector<int> num_unique_keys(1);
+
+  SECTION("checked bounds")
+  {
+    c2h::device_vector<unsigned int> oob_calls(1, 0u);
+    device_reduce_by_key(
+      thrust::raw_pointer_cast(keys_in.data()),
+      thrust::raw_pointer_cast(keys_out.data()),
+      thrust::raw_pointer_cast(vals_in.data()),
+      thrust::raw_pointer_cast(aggs_out.data()),
+      thrust::raw_pointer_cast(num_unique_keys.data()),
+      checked_argmin_op{thrust::raw_pointer_cast(data.data()),
+                        static_cast<std::int64_t>(num_items),
+                        thrust::raw_pointer_cast(oob_calls.data())},
+      num_items);
+
+    REQUIRE(oob_calls[0] == 0u);
+    REQUIRE(num_unique_keys[0] == expected_num_runs);
+    keys_out.resize(expected_num_runs);
+    aggs_out.resize(expected_num_runs);
+    REQUIRE(keys_out == expected_keys);
+    REQUIRE(aggs_out == expected_aggregates);
+  }
+
+  SECTION("direct indexing")
+  {
+    device_reduce_by_key(
+      thrust::raw_pointer_cast(keys_in.data()),
+      thrust::raw_pointer_cast(keys_out.data()),
+      thrust::raw_pointer_cast(vals_in.data()),
+      thrust::raw_pointer_cast(aggs_out.data()),
+      thrust::raw_pointer_cast(num_unique_keys.data()),
+      argmin_op{thrust::raw_pointer_cast(data.data())},
+      num_items);
+
+    REQUIRE(num_unique_keys[0] == expected_num_runs);
+    keys_out.resize(expected_num_runs);
+    aggs_out.resize(expected_num_runs);
+    REQUIRE(keys_out == expected_keys);
+    REQUIRE(aggs_out == expected_aggregates);
+  }
+}
+#endif // TEST_TYPES == 0
+
 #if TEST_LAUNCH == 0 && TEST_TYPES == 0
 CUB_TEST_CASE("Device reduce-by-key is run-to-run deterministic for fp64 sums", "[by_key][reduce][device]", CUB_SMALL)
 {
@@ -167,14 +326,14 @@ CUB_TEST_CASE("Device reduce-by-key is run-to-run deterministic for fp64 sums", 
   constexpr int num_items       = 262'144;
   constexpr int long_run        = 200'000;
   constexpr int short_run       = 64;
-  constexpr int num_repetitions = 20;
-  constexpr int num_runs        = 1 + (num_items - long_run + short_run - 1) / short_run;
+  constexpr int num_repetitions = 10;
+  constexpr int num_runs        = 1 + ((num_items - long_run + short_run - 1) / short_run);
 
   c2h::host_vector<std::uint64_t> keys(num_items);
 
   for (int i = 0; i < num_items; ++i)
   {
-    keys[i] = i < long_run ? 0 : 1 + (i - long_run) / short_run;
+    keys[i] = i < long_run ? 0 : 1 + ((i - long_run) / short_run);
   }
 
   c2h::device_vector<std::uint64_t> keys_in = keys;

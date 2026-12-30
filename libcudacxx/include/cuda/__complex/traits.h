@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,7 +25,6 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__fwd/complex.h>
 #include <cuda/std/__tuple_dir/tuple_element.h>
-#include <cuda/std/__tuple_dir/tuple_like.h>
 #include <cuda/std/__tuple_dir/tuple_size.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
@@ -36,11 +35,11 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 
 // __is_complex_compatible_tuple_like
 
-template <class _Tp>
-_CCCL_CONCEPT __is_complex_compatible_tuple_like = _CCCL_REQUIRES_EXPR(
-  (_Tp))(requires(::cuda::std::tuple_size<_Tp>::value == 2),
-         requires(::cuda::std::is_same_v<::cuda::std::remove_cvref_t<::cuda::std::tuple_element_t<0, _Tp>>,
-                                         ::cuda::std::remove_cvref_t<::cuda::std::tuple_element_t<1, _Tp>>>));
+template <class _Tuple>
+_CCCL_CONCEPT __is_complex_compatible_tuple_like = _CCCL_REQUIRES_EXPR((_Tuple))(
+  requires(::cuda::std::tuple_size<_Tuple>::value == 2),
+  requires(::cuda::std::is_same_v<::cuda::std::remove_cvref_t<::cuda::std::tuple_element_t<0, _Tuple>>,
+                                  ::cuda::std::remove_cvref_t<::cuda::std::tuple_element_t<1, _Tuple>>>));
 
 // __complex_tuple_like_value_type
 

@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_MBARRIER_ARRIVE_EXPECT_TX_H_
 #define _CUDA_PTX_GENERATED_MBARRIER_ARRIVE_EXPECT_TX_H_
@@ -21,7 +21,7 @@ __device__ static inline uint64_t mbarrier_arrive_expect_tx(
 */
 #if __cccl_ptx_isa >= 800
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline ::cuda::std::uint64_t mbarrier_arrive_expect_tx(
+_CCCL_DEVICE_API ::cuda::std::uint64_t mbarrier_arrive_expect_tx(
   ::cuda::ptx::sem_release_t,
   ::cuda::ptx::scope_t<_Scope> __scope,
   ::cuda::ptx::space_shared_t,
@@ -36,14 +36,14 @@ _CCCL_DEVICE static inline ::cuda::std::uint64_t mbarrier_arrive_expect_tx(
   {
     asm("mbarrier.arrive.expect_tx.release.cta.shared::cta.b64 %0, [%1], %2; // 8. "
         : "=l"(__state)
-        : "r"(__as_ptr_smem(__addr)), "r"(__tx_count)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "r"(__tx_count)
         : "memory");
   }
   else if constexpr (__scope == scope_cluster)
   {
     asm("mbarrier.arrive.expect_tx.release.cluster.shared::cta.b64 %0, [%1], %2; // 8. "
         : "=l"(__state)
-        : "r"(__as_ptr_smem(__addr)), "r"(__tx_count)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "r"(__tx_count)
         : "memory");
   }
   return __state;
@@ -65,7 +65,7 @@ __device__ static inline void mbarrier_arrive_expect_tx(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void mbarrier_arrive_expect_tx(
+_CCCL_DEVICE_API void mbarrier_arrive_expect_tx(
   ::cuda::ptx::sem_release_t,
   ::cuda::ptx::scope_cluster_t,
   ::cuda::ptx::space_cluster_t,
@@ -77,7 +77,7 @@ _CCCL_DEVICE static inline void mbarrier_arrive_expect_tx(
   // __space == space_cluster (due to parameter type constraint)
   asm("mbarrier.arrive.expect_tx.release.cluster.shared::cluster.b64   _, [%0], %1; // 9. "
       :
-      : "r"(__as_ptr_remote_dsmem(__addr)), "r"(__tx_count)
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__addr)), "r"(__tx_count)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 800
@@ -97,7 +97,7 @@ __device__ static inline uint64_t mbarrier_arrive_expect_tx(
 */
 #if __cccl_ptx_isa >= 860
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline ::cuda::std::uint64_t mbarrier_arrive_expect_tx(
+_CCCL_DEVICE_API ::cuda::std::uint64_t mbarrier_arrive_expect_tx(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_t<_Scope> __scope,
   ::cuda::ptx::space_shared_t,
@@ -112,14 +112,14 @@ _CCCL_DEVICE static inline ::cuda::std::uint64_t mbarrier_arrive_expect_tx(
   {
     asm("mbarrier.arrive.expect_tx.relaxed.cta.shared::cta.b64 %0, [%1], %2;"
         : "=l"(__state)
-        : "r"(__as_ptr_dsmem(__addr)), "r"(__txCount)
+        : "r"(::cuda::ptx::__as_ptr_dsmem(__addr)), "r"(__txCount)
         : "memory");
   }
   else if constexpr (__scope == scope_cluster)
   {
     asm("mbarrier.arrive.expect_tx.relaxed.cluster.shared::cta.b64 %0, [%1], %2;"
         : "=l"(__state)
-        : "r"(__as_ptr_dsmem(__addr)), "r"(__txCount)
+        : "r"(::cuda::ptx::__as_ptr_dsmem(__addr)), "r"(__txCount)
         : "memory");
   }
   return __state;
@@ -141,7 +141,7 @@ __device__ static inline void mbarrier_arrive_expect_tx(
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void mbarrier_arrive_expect_tx(
+_CCCL_DEVICE_API void mbarrier_arrive_expect_tx(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_cluster_t,
   ::cuda::ptx::space_cluster_t,
@@ -153,11 +153,11 @@ _CCCL_DEVICE static inline void mbarrier_arrive_expect_tx(
   // __space == space_cluster (due to parameter type constraint)
   asm("mbarrier.arrive.expect_tx.relaxed.cluster.shared::cluster.b64 _, [%0], %1;"
       :
-      : "r"(__as_ptr_dsmem(__addr)), "r"(__txCount)
+      : "r"(::cuda::ptx::__as_ptr_dsmem(__addr)), "r"(__txCount)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 860
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_MBARRIER_ARRIVE_EXPECT_TX_H_

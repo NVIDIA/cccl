@@ -1,14 +1,23 @@
-#include <thrust/detail/seq.h>
-#include <thrust/system/cpp/detail/execution_policy.h>
+#include <thrust/detail/config.h>
+
+#include <thrust/detail/execute_with_allocator_fwd.h>
+#include <thrust/execution_policy.h>
+#include <thrust/mr/allocator.h>
+#include <thrust/mr/memory_resource.h>
+#include <thrust/system/cpp/execution_policy.h>
+#include <thrust/system/detail/sequential/execution_policy.h>
 #include <thrust/system/omp/detail/execution_policy.h>
 #include <thrust/system/tbb/detail/execution_policy.h>
 
 #include <cuda/std/cstddef>
 
+#include <cstddef>
+#include <memory>
+
 #include <unittest/unittest.h>
 
 #if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
-#  include <thrust/system/cuda/detail/execution_policy.h>
+#  include <thrust/system/cuda/execution_policy.h>
 #endif
 
 template <typename T>
@@ -27,7 +36,7 @@ struct test_memory_resource_t final : thrust::mr::memory_resource<>
 
   void do_deallocate(void* ptr, std::size_t size, std::size_t) override
   {
-    ASSERT_EQUAL(ptr, reinterpret_cast<void*>(size)); // NOLINT(performance-no-int-to-ptr)
+    REQUIRE(ptr == reinterpret_cast<void*>(size)); // NOLINT(performance-no-int-to-ptr)
   }
 } test_memory_resource;
 
@@ -39,7 +48,7 @@ struct policy_info
   template <template <typename, template <typename> class> class Template, typename Argument>
   struct apply_base_second
   {
-    using type = Template<Argument, CRTPBase>;
+    using type _CCCL_NODEBUG = Template<Argument, CRTPBase>;
   };
 };
 
@@ -49,22 +58,18 @@ struct TestAllocatorAttachment
   template <typename Expected, typename T>
   static void assert_correct(T)
   {
-    ASSERT_EQUAL(
-      (::cuda::std::is_same<
-        T,
-        typename PolicyInfo::template apply_base_second<thrust::detail::execute_with_allocator, Expected>::type>::value),
-      true);
+    REQUIRE(::cuda::std::is_same_v<
+            T,
+            typename PolicyInfo::template apply_base_second<thrust::detail::execute_with_allocator, Expected>::type>);
   }
 
   template <typename ExpectedResource, typename T>
   static void assert_npa_correct(T)
   {
-    ASSERT_EQUAL(
-      (::cuda::std::is_same<T,
-                            typename PolicyInfo::template apply_base_second<
-                              thrust::detail::execute_with_allocator,
-                              thrust::mr::allocator<cuda::std::max_align_t, ExpectedResource>>::type>::value),
-      true);
+    REQUIRE(::cuda::std::is_same_v<T,
+                                   typename PolicyInfo::template apply_base_second<
+                                     thrust::detail::execute_with_allocator,
+                                     thrust::mr::allocator<cuda::std::max_align_t, ExpectedResource>>::type>);
   }
 
   template <typename Policy>
@@ -77,7 +82,7 @@ struct TestAllocatorAttachment
 
   void operator()()
   {
-    typename PolicyInfo::policy policy;
+    typename PolicyInfo::policy policy; // NOLINT(misc-const-correctness)
 
     // test correctness of attachment
     assert_correct<test_allocator_t<int>>(policy(test_allocator_t<int>()));
@@ -107,12 +112,12 @@ using tbb_par_info    = policy_info<thrust::system::tbb::detail::par_t, thrust::
 using cuda_par_info = policy_info<thrust::system::cuda::detail::par_t, thrust::cuda_cub::execute_on_stream_base>;
 #endif
 
-SimpleUnitTest<TestAllocatorAttachment,
-               unittest::type_list<sequential_info,
+using test_types =
+  unittest::type_list<sequential_info,
 #if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
-                                   cuda_par_info,
+                      cuda_par_info,
 #endif
-                                   cpp_par_info,
-                                   omp_par_info,
-                                   tbb_par_info>>
-  TestAllocatorAttachmentInstance;
+                      cpp_par_info,
+                      omp_par_info,
+                      tbb_par_info>;
+DECLARE_GENERIC_UNITTEST_WITH_TYPES(TestAllocatorAttachment, test_types);

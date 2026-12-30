@@ -3,24 +3,39 @@
 
 #pragma once
 
+#include <cub/detail/double_buffer.cuh>
 #include <cub/device/device_copy.cuh>
 #include <cub/device/device_segmented_radix_sort.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh> // topk::select::{min, max}
 #include <cub/device/dispatch/tuning/tuning_batched_topk.cuh> // make_baseline_policy
 #include <cub/util_device.cuh> // cub::PtxVersion
 
-#include <thrust/detail/raw_pointer_cast.h>
+#include <thrust/copy.h>
+#include <thrust/device_vector.h>
+#include <thrust/equal.h>
+#include <thrust/find.h>
+#include <thrust/functional.h>
+#include <thrust/memory.h>
 #include <thrust/remove.h>
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/tie_break.h>
+#include <cuda/cmath>
+#include <cuda/devices>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.tie_break.h>
 #include <cuda/iterator>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+#include <cuda/std/functional>
 #include <cuda/std/limits>
+#include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 
+#include <cstddef>
+#include <ostream>
+
 #include <c2h/catch2_test_helper.h>
+#include <c2h/generator_common.h>
+#include <c2h/vector_generators.h>
 
 // Low-level predicate: true when a request that must use the SM90+ cluster backend has no cluster-capable target in the
 // build. With `CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT` defined (as the top-k test sources do), such a request
@@ -107,12 +122,15 @@ void expect_batched_topk_unsupported_and_skip(DispatchFn&& dispatch)
 //                                `num_stream_stages` <, ==, > `prologue` stage-schedule trichotomy.
 //   * `MinChunksPerBlock`     -- raise the chunks-per-block divisor to collapse the logical cluster below the
 //                                physical width (idle-rank early-out).
+//   * `BitsPerPass`           -- pin the radix digit width, for tests whose keys are built around a specific
+//                                pass/bucket structure.
 template <int MaxBlocksPerCluster,
           int MaxChunkSlotsPerBlock = 0,
           int SingleBlockMaxSegSize = -1,
           int ChunkBytes            = 0,
           int PipelineStages        = 0,
-          int MinChunksPerBlock     = 0>
+          int MinChunksPerBlock     = 0,
+          int BitsPerPass           = 0>
 struct cluster_tuning_selector
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability) const
@@ -139,6 +157,10 @@ struct cluster_tuning_selector
     if constexpr (MinChunksPerBlock != 0)
     {
       cluster.min_chunks_per_block = MinChunksPerBlock;
+    }
+    if constexpr (BitsPerPass != 0)
+    {
+      cluster.bits_per_pass = BitsPerPass;
     }
     return cub::detail::batched_topk::topk_policy{
       cub::detail::batched_topk::topk_algorithm::cluster, cub::detail::batched_topk::make_baseline_policy(), cluster};
@@ -303,7 +325,7 @@ struct set_bit_flag_for_write_op
   static constexpr auto bits_per_element = 8 * sizeof(std::uint32_t);
 
   template <typename OffsetT>
-  __host__ __device__ void set_bit_flag(std::uint32_t* d_flags, OffsetT index)
+  __host__ __device__ void set_bit_flag(std::uint32_t* d_flags, OffsetT index) // NOLINT(readability-non-const-parameter)
   {
     // Set the n-th bit from a given flags array
     OffsetT uint_index     = index / static_cast<OffsetT>(bits_per_element);
@@ -314,7 +336,7 @@ struct set_bit_flag_for_write_op
   template <typename OffsetT, typename T>
   __host__ __device__ void operator()(OffsetT index, T val)
   {
-    static_assert(cuda::std::is_integral<T>::value, "set_bit_for_element_op requires values to be of integral type");
+    static_assert(cuda::std::is_integral_v<T>, "set_bit_for_element_op requires values to be of integral type");
     set_bit_flag(d_element_flags, static_cast<OffsetT>(val));
     set_bit_flag(d_index_flags, index);
   }
@@ -334,7 +356,7 @@ class check_unordered_output_helper
   std::size_t num_elements;
 
   // Checks whether all results have been written correctly
-  void check_bit_flags(const c2h::device_vector<std::uint32_t>& flag_vector)
+  void check_bit_flags(const c2h::device_vector<std::uint32_t>& flag_vector) const
   {
     auto correctness_flags_end = flag_vector.cbegin() + static_cast<std::ptrdiff_t>(num_elements / bits_per_element);
     const bool all_correct =
@@ -357,7 +379,7 @@ class check_unordered_output_helper
           break;
         }
       }
-      const auto wrong_element_index = (mismatch_it - flag_vector.cbegin()) * bits_per_element + bit_index;
+      const auto wrong_element_index = ((mismatch_it - flag_vector.cbegin()) * bits_per_element) + bit_index;
       FAIL("First wrong output index: " << wrong_element_index);
     }
     if (num_elements % bits_per_element != 0)
@@ -365,7 +387,7 @@ class check_unordered_output_helper
       auto const last_element_flags = flag_vector[num_elements / bits_per_element];
       for (std::uint32_t i = 0; i < (num_elements % bits_per_element); ++i)
       {
-        const auto element_index = (num_elements / bits_per_element) * bits_per_element + i;
+        const auto element_index = ((num_elements / bits_per_element) * bits_per_element) + i;
         INFO("First wrong output index: " << element_index);
         REQUIRE(((last_element_flags >> i) & 0x01u) == 0x01u);
       }

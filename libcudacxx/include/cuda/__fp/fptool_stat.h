@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
 //
-// Part of CUDA Experimental in CUDA C++ Core Libraries,
+// Part of libcu++, the C++ Standard Library for your entire system,
 // under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,21 +29,24 @@
 //! observes them, so swapping `fp32mp2` for `fp32mp2_stat` never changes what a program
 //! computes.
 //!
+//! ## Example
+//!
+//! - Code:        https://github.com/NVIDIA/cccl/blob/main/examples/cudax/fp/fptool_stat.cu
+//! - Walkthrough: https://github.com/NVIDIA/cccl/blob/main/examples/cudax/fp/README_fptool_stat.md
+//!
 //! ## Quick Start
 //!
 //! ```cpp
 //! #include <cuda/fptool>
 //!
-//! using namespace cuda::experimental;
-//!
-//! using Real = fp32mp2_stat; // instead of fp32mp2
+//! using Real = cuda::fp32mp2_stat; // instead of cuda::fp32mp2
 //!
 //! cuda::stream_ref stream = ...;
 //!
-//! fpmp2_stat_reset_device_data(stream);          // clear the counters
+//! cuda::fpmp2_stat_reset_device_data(stream);    // clear the counters
 //! my_kernel<<<blocks, threads, 0, stream.get()>>>(); // run the region of interest
 //!
-//! const fpmp2_stat_data stats = fpmp2_stat_read_device_data(stream);
+//! const cuda::fpmp2_stat_data stats = cuda::fpmp2_stat_read_device_data(stream);
 //! printf("%llu adds, %llu muls\n", stats.add_count, stats.mul_count);
 //! ```
 //!
@@ -111,7 +114,7 @@
 //!
 //! Partial cancellation is measured as `max(ilogb of the operands) - ilogb of the result`,
 //! the number of leading bits that cancelled, against a threshold of half the significand:
-//! 23 bits of 46 for `fp32mp2`, 52 of 104 for `fp64mp2`. It is invisible in
+//! 24 bits of 48 for `fp32mp2`, 53 of 106 for `fp64mp2`. It is invisible in
 //! `full_cancel_count`, the result not being zero. What it measures is the drop in
 //! magnitude, which is not the same as bits gone from the representation: a cancellation
 //! this deep usually leaves fewer surviving bits than a single limb holds, so the result
@@ -268,31 +271,48 @@
 //! meant for analysis runs rather than production ones.
 
 #include <cuda/__fp/fpmp.h>
-#include <cuda/__fp/fpmp_limits.h>
+#include <cuda/__fp/fpmp_limits.h> // IWYU pragma: keep
+#include <cuda/__fp/fptool_common.h>
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__bit/countl.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__limits/numeric_limits.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
+#include <cuda/std/__type_traits/is_assignable.h>
+#include <cuda/std/__type_traits/is_constructible.h>
+#include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_integer.h>
-#include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/void_t.h>
+#include <cuda/std/__utility/declval.h>
 #include <cuda/std/cstdint>
-#include <cuda/std/limits>
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 // The host side of the record: a stream-ordered copy to and from the device global
+#  include <cuda/__algorithm/copy.h>
 #  include <cuda/__memory/get_device_address.h>
-#  include <cuda/__runtime/api_wrapper.h>
 #  include <cuda/__stream/stream_ref.h>
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#  include <cuda/std/span>
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include <nv/target>
 
 #include <cuda/std/__cccl/prologue.h>
 
-namespace cuda::experimental
-{
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
+
+_CCCL_BEGIN_NAMESPACE_CUDA
 // === collected record ===
 
 //! @brief Summary of the fpmp2 values that passed through one operand or result slot
@@ -402,9 +422,9 @@ enum class __fpmp2_stat_binop
   fpmp2_stat_data __data{};
   for (int __i = 0; __i < 3; ++__i)
   {
-    __data.arg[__i] = __fpmp2_stat_cleared_value();
+    __data.arg[__i] = ::cuda::__fpmp2_stat_cleared_value();
   }
-  __data.result = __fpmp2_stat_cleared_value();
+  __data.result = ::cuda::__fpmp2_stat_cleared_value();
   return __data;
 }
 
@@ -417,10 +437,10 @@ enum class __fpmp2_stat_binop
 // The dummy parameter exists only to make it a template; the counters are deliberately
 // shared by all instantiations of fpmp2_stat.
 template <class _Void = void>
-_CCCL_DEVICE fpmp2_stat_data __fpmp2_stat_device_data = __fpmp2_stat_cleared_data();
+_CCCL_DEVICE fpmp2_stat_data __fpmp2_stat_device_data = ::cuda::__fpmp2_stat_cleared_data();
 #endif // _CCCL_CUDA_COMPILATION()
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 //! @brief Clear the device record and arm its range sentinels
 //!
@@ -432,18 +452,16 @@ _CCCL_DEVICE fpmp2_stat_data __fpmp2_stat_device_data = __fpmp2_stat_cleared_dat
 //! @throws cuda::cuda_error if the copy cannot be enqueued
 _CCCL_HOST_API inline void fpmp2_stat_reset_device_data(::cuda::stream_ref __stream)
 {
-  // A pageable host-to-device copy consumes its source before returning, so the cleared
-  // record does not have to outlive the call.
-  const fpmp2_stat_data __cleared = __fpmp2_stat_cleared_data();
+  const fpmp2_stat_data __cleared = ::cuda::__fpmp2_stat_cleared_data();
   fpmp2_stat_data* __data_ptr     = ::cuda::get_device_address(__fpmp2_stat_device_data<>, __stream.device());
-  _CCCL_TRY_CUDA_API(
-    ::cudaMemcpyAsync,
-    "failed to clear the fpmp2_stat device record",
-    __data_ptr,
-    &__cleared,
-    sizeof(fpmp2_stat_data),
-    ::cudaMemcpyHostToDevice,
-    __stream.get());
+  // The copy has to consume the cleared record before returning rather than at a later
+  // point of its own choosing, so that the record does not have to outlive the call.
+  ::cuda::copy_configuration __config;
+  __config.src_access_order = ::cuda::source_access_order::during_api_call;
+  ::cuda::copy_bytes(__stream,
+                     ::cuda::std::span<const fpmp2_stat_data, 1>{&__cleared, 1},
+                     ::cuda::std::span<fpmp2_stat_data, 1>{__data_ptr, 1},
+                     __config);
 }
 
 //! @brief Copy the device record to the host
@@ -458,19 +476,14 @@ _CCCL_HOST_API inline void fpmp2_stat_reset_device_data(::cuda::stream_ref __str
 {
   fpmp2_stat_data __dst{};
   const fpmp2_stat_data* __data_ptr = ::cuda::get_device_address(__fpmp2_stat_device_data<>, __stream.device());
-  _CCCL_TRY_CUDA_API(
-    ::cudaMemcpyAsync,
-    "failed to read the fpmp2_stat device record",
-    &__dst,
-    __data_ptr,
-    sizeof(fpmp2_stat_data),
-    ::cudaMemcpyDeviceToHost,
-    __stream.get());
+  ::cuda::copy_bytes(__stream,
+                     ::cuda::std::span<const fpmp2_stat_data, 1>{__data_ptr, 1},
+                     ::cuda::std::span<fpmp2_stat_data, 1>{&__dst, 1});
   __stream.sync();
   return __dst;
 }
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 // === value inspection ===
 
@@ -552,8 +565,8 @@ template <class _FpType>
 _CCCL_DEVICE_API inline __fpmp2_stat_summary
 __fpmp2_stat_accumulate(fpmp2_stat_value* __slot, _FpType __hi, _FpType __lo) noexcept
 {
-  const __fpmp2_stat_parts __p_hi = __fpmp2_stat_split(__hi);
-  const __fpmp2_stat_parts __p_lo = __fpmp2_stat_split(__lo);
+  const __fpmp2_stat_parts __p_hi = ::cuda::__fpmp2_stat_split(__hi);
+  const __fpmp2_stat_parts __p_lo = ::cuda::__fpmp2_stat_split(__lo);
 
   constexpr int __exp_min = 1 - ::cuda::std::numeric_limits<_FpType>::max_exponent;
 
@@ -679,9 +692,9 @@ _CCCL_DEVICE_API inline void __fpmp2_stat_note_binop(
     ::atomicAdd(&__data.div_count, 1ull);
   }
 
-  const __fpmp2_stat_summary __s_x = __fpmp2_stat_accumulate(&__data.arg[0], __x.hi(), __x.lo());
-  const __fpmp2_stat_summary __s_y = __fpmp2_stat_accumulate(&__data.arg[1], __y.hi(), __y.lo());
-  const __fpmp2_stat_summary __s_r = __fpmp2_stat_accumulate(&__data.result, __r.hi(), __r.lo());
+  const __fpmp2_stat_summary __s_x = ::cuda::__fpmp2_stat_accumulate(&__data.arg[0], __x.hi(), __x.lo());
+  const __fpmp2_stat_summary __s_y = ::cuda::__fpmp2_stat_accumulate(&__data.arg[1], __y.hi(), __y.lo());
+  const __fpmp2_stat_summary __s_r = ::cuda::__fpmp2_stat_accumulate(&__data.result, __r.hi(), __r.lo());
 
   // Cancellation, underflow and overflow are only meaningful where both operands were
   // ordinary values: otherwise a zero or a non-finite result may just be an operand passing
@@ -733,6 +746,49 @@ _CCCL_DEVICE_API inline void __fpmp2_stat_note_binop(
 
 // === main class definition ===
 
+// Whether `fpmp2` accepts `x op= c` for a scalar c, so that fpmp2_stat offers the same set and
+// forwards c unconverted: a scalar that needs both limbs must not be narrowed to one first.
+template <class _Base, class _Tp, class = void>
+inline constexpr bool __fpmp2_stat_add_assignable_v = false;
+template <class _Base, class _Tp>
+inline constexpr bool __fpmp2_stat_add_assignable_v<
+  _Base,
+  _Tp,
+  ::cuda::std::void_t<decltype(::cuda::std::declval<_Base&>() += ::cuda::std::declval<const _Tp&>())>> = true;
+template <class _Base, class _Tp, class = void>
+inline constexpr bool __fpmp2_stat_sub_assignable_v = false;
+template <class _Base, class _Tp>
+inline constexpr bool __fpmp2_stat_sub_assignable_v<
+  _Base,
+  _Tp,
+  ::cuda::std::void_t<decltype(::cuda::std::declval<_Base&>() -= ::cuda::std::declval<const _Tp&>())>> = true;
+template <class _Base, class _Tp, class = void>
+inline constexpr bool __fpmp2_stat_mul_assignable_v = false;
+template <class _Base, class _Tp>
+inline constexpr bool __fpmp2_stat_mul_assignable_v<
+  _Base,
+  _Tp,
+  ::cuda::std::void_t<decltype(::cuda::std::declval<_Base&>() *= ::cuda::std::declval<const _Tp&>())>> = true;
+template <class _Base, class _Tp, class = void>
+inline constexpr bool __fpmp2_stat_div_assignable_v = false;
+template <class _Base, class _Tp>
+inline constexpr bool __fpmp2_stat_div_assignable_v<
+  _Base,
+  _Tp,
+  ::cuda::std::void_t<decltype(::cuda::std::declval<_Base&>() /= ::cuda::std::declval<const _Tp&>())>> = true;
+
+// Does fpmp2<_FpType> take the scalar _Tp by a deduced parameter? It takes a double into a
+// float pair, and binary128, by a fixed parameter type instead; fpmp2_stat declares those
+// constructors separately, and keeping them out of its deduced ones leaves one candidate
+// per source.
+template <class _Tp, class _FpType>
+inline constexpr bool __fpmp2_stat_deduced_scalar_v =
+  ::cuda::std::is_arithmetic_v<_Tp> && !(::cuda::std::is_same_v<_Tp, double> && __fpmp2_is_fp32_v<_FpType>)
+#if _CCCL_FPMP_FP128_ENABLE == 1
+  && !::cuda::std::is_same_v<_Tp, __fpmp_fp128>
+#endif // _CCCL_FPMP_FP128_ENABLE == 1
+  ;
+
 //! @brief Statistics-collecting drop-in replacement for `fpmp2`
 //!
 //! Wraps an `fpmp2<_FpType, _TypeAcc>` and mirrors its arithmetic, comparison and
@@ -772,7 +828,7 @@ private:
           [[maybe_unused]] const base_type& __y,
           [[maybe_unused]] const base_type& __r) noexcept
   {
-    NV_IF_TARGET(NV_IS_DEVICE, (__fpmp2_stat_note_binop<_Kind>(__x, __y, __r);))
+    NV_IF_TARGET(NV_IS_DEVICE, (::cuda::__fpmp2_stat_note_binop<_Kind>(__x, __y, __r);))
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr fpmp2_stat __from_base(const base_type& __v) noexcept
@@ -877,9 +933,29 @@ public:
       : __stat_v_{base_type{__other.as_fpmp2()}}
   {}
 
-  //! @brief Implicit conversion from a single limb, leaving `lo` zero
-  _CCCL_HOST_DEVICE_API constexpr fpmp2_stat(_FpType __f) noexcept
-      : __stat_v_{__f}
+  // Scalars convert as they convert into the wrapped type: implicitly where `fpmp2` converts
+  // implicitly, explicitly where it is only constructible. The parameter is deduced where
+  // `fpmp2` deduces it, because a limb-typed parameter would admit every arithmetic type
+  // through a standard conversion (double -> float, long long -> double) and drop the low
+  // limb of a source that needs both. The sources `fpmp2` takes by a fixed parameter type
+  // have a constructor of the same shape below, so that a class type converting to one of
+  // them constructs the wrapper wherever it constructs `fpmp2`. The wrapped value is
+  // initialized with parentheses, as the constraints test it: braces would reject a source
+  // that reaches a constructor of `fpmp2` through a narrowing conversion.
+
+  //! @brief Implicit conversion from a scalar that `fpmp2` converts from implicitly
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(__fpmp2_stat_deduced_scalar_v<_Tp, _FpType> _CCCL_AND ::cuda::std::is_convertible_v<_Tp, base_type>)
+  _CCCL_HOST_DEVICE_API constexpr fpmp2_stat(_Tp __v) noexcept
+      : __stat_v_(__v)
+  {}
+
+  //! @brief Explicit conversion from a scalar that `fpmp2` is constructible from only explicitly
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(__fpmp2_stat_deduced_scalar_v<_Tp, _FpType> _CCCL_AND(!::cuda::std::is_convertible_v<_Tp, base_type>)
+                   _CCCL_AND ::cuda::std::is_constructible_v<base_type, _Tp>)
+  _CCCL_HOST_DEVICE_API constexpr explicit fpmp2_stat(_Tp __v) noexcept
+      : __stat_v_(__v)
   {}
 
   //! @brief Construct a double-float from a double, splitting it into the two limbs
@@ -888,6 +964,34 @@ public:
   _CCCL_HOST_DEVICE_API constexpr _CCCL_FPMP_EXPLICIT fpmp2_stat(double __d) noexcept
       : __stat_v_{__d}
   {}
+
+#if _CCCL_FPMP_CONSTANT_CASTS == 1
+  //! @brief Implicit conversion from a double constant under `CCCL_FPMP_IMPLICIT_CONSTANTS`, as
+  //! for `fpmp2`
+  _CCCL_TEMPLATE(class _Tp, class _Up = _FpType)
+  _CCCL_REQUIRES(::cuda::std::is_same_v<_Tp, double> _CCCL_AND __fpmp2_is_fp32_v<_Up>)
+  _CCCL_HOST_DEVICE_API _CCCL_FPMP_CONSTANT_CTOR fpmp2_stat(_Tp __d) noexcept
+      : __stat_v_{::cuda::__fpmp2_constant_double(__d)}
+  {}
+#endif // _CCCL_FPMP_CONSTANT_CASTS == 1
+
+  //! @brief Assignment from a scalar, through the wrapped type's own assignment
+  //!
+  //! Under `CCCL_FPMP_IMPLICIT_CONSTANTS` a `double` assigned to a float pair is left to the
+  //! converting constructor above, as in `fpmp2`: the parameter of this operator is not a constant.
+  _CCCL_TEMPLATE(class _Tp)
+#if _CCCL_FPMP_CONSTANT_CASTS == 1
+  _CCCL_REQUIRES(
+    ::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND(!(::cuda::std::is_same_v<_Tp, double> && __fpmp2_is_fp32_v<_FpType>) )
+      _CCCL_AND ::cuda::std::is_assignable_v<base_type&, _Tp>)
+#else // ^^^ _CCCL_FPMP_CONSTANT_CASTS == 1 ^^^ / vvv _CCCL_FPMP_CONSTANT_CASTS == 0 vvv
+  _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND ::cuda::std::is_assignable_v<base_type&, _Tp>)
+#endif // _CCCL_FPMP_CONSTANT_CASTS == 0
+  _CCCL_HOST_DEVICE_API constexpr fpmp2_stat& operator=(_Tp __v) noexcept
+  {
+    __stat_v_ = __v;
+    return *this;
+  }
 
 #if _CCCL_FPMP_FP128_ENABLE == 1
   //! @brief Construct a double-double from a binary128 value
@@ -911,22 +1015,27 @@ public:
   _CCCL_TEMPLATE(class _Up = _FpType)
   _CCCL_REQUIRES(__fpmp2_is_fp32_v<_Up>)
   _CCCL_FPMP_FP128_API explicit operator __fpmp_fp128() const = delete;
+
+#  if _CCCL_FPMP_HAS_IEC_FLOAT128 == 1
+  _CCCL_TEMPLATE(class _Up = _FpType)
+  _CCCL_REQUIRES(__fpmp2_is_fp64_v<_Up> _CCCL_AND(!::cuda::std::is_same_v<_Float128, __fpmp_fp128>))
+  _CCCL_FPMP_FP128_API constexpr _CCCL_FPMP_EXPLICIT fpmp2_stat(_Float128 __d) noexcept
+      : __stat_v_(__d)
+  {}
+  _CCCL_TEMPLATE(class _Up = _FpType)
+  _CCCL_REQUIRES(__fpmp2_is_fp64_v<_Up> _CCCL_AND(!::cuda::std::is_same_v<_Float128, __fpmp_fp128>))
+  [[nodiscard]] _CCCL_FPMP_FP128_API explicit operator _Float128() const noexcept
+  {
+    return static_cast<_Float128>(__stat_v_);
+  }
+  _CCCL_TEMPLATE(class _Up = _FpType)
+  _CCCL_REQUIRES(__fpmp2_is_fp32_v<_Up> _CCCL_AND(!::cuda::std::is_same_v<_Float128, __fpmp_fp128>))
+  _CCCL_FPMP_FP128_API _CCCL_FPMP_EXPLICIT fpmp2_stat(_Float128) = delete;
+  _CCCL_TEMPLATE(class _Up = _FpType)
+  _CCCL_REQUIRES(__fpmp2_is_fp32_v<_Up> _CCCL_AND(!::cuda::std::is_same_v<_Float128, __fpmp_fp128>))
+  _CCCL_FPMP_FP128_API explicit operator _Float128() const = delete;
+#  endif // _CCCL_FPMP_HAS_IEC_FLOAT128 == 1
 #endif // _CCCL_FPMP_FP128_ENABLE == 1
-
-  //! @brief Construct from any standard integer type
-  _CCCL_TEMPLATE(class _Tp)
-  _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp>)
-  _CCCL_HOST_DEVICE_API _CCCL_FPMP_EXPLICIT fpmp2_stat(_Tp __i) noexcept
-      : __stat_v_{__i}
-  {}
-
-  //! @brief Construct from `bool` or a character type, which `__cccl_is_integer_v`
-  //! excludes but `double` accepts
-  _CCCL_TEMPLATE(class _Tp)
-  _CCCL_REQUIRES(::cuda::std::is_integral_v<_Tp> _CCCL_AND(!::cuda::std::__cccl_is_integer_v<_Tp>))
-  _CCCL_HOST_DEVICE_API _CCCL_FPMP_EXPLICIT fpmp2_stat(_Tp __i) noexcept
-      : __stat_v_{__i}
-  {}
 
 #if _CCCL_HAS_INT128()
   // Deleted for the same reason as in fpmp2: a 128-bit integer would silently truncate.
@@ -1017,11 +1126,8 @@ public:
 
   // === arithmetic ===
 
-  //! @brief Renormalize the pair, which is not an instrumented operation
-  [[nodiscard]] _CCCL_HOST_DEVICE_API friend fpmp2_stat renormalize(const fpmp2_stat& __x) noexcept
-  {
-    return __from_base(renormalize(__x.__stat_v_));
-  }
+  // renormalize mirrors the wrapped type: a plain free function at namespace scope, with
+  // the other standard-named ones further down this header.
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend fpmp2_stat operator+(const fpmp2_stat& __x, const fpmp2_stat& __y) noexcept
   {
@@ -1125,30 +1231,68 @@ public:
     return *this;
   }
 
-  //! @brief Add a single limb, mirroring the `fpmp2` overload that skips building a pair
-  _CCCL_HOST_DEVICE_API fpmp2_stat& operator+=(const _FpType __c) noexcept
+  //! @brief Add a scalar through the wrapped type's own overload, which converts it exactly as `fpmp2` does
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND __fpmp2_stat_add_assignable_v<base_type, _Tp>)
+  _CCCL_HOST_DEVICE_API fpmp2_stat& operator+=(const _Tp& __c) noexcept
   {
     const base_type __x = __stat_v_;
     __stat_v_ += __c;
-    __trace<__fpmp2_stat_binop::__add>(__x, base_type{__c}, __stat_v_);
+    __trace<__fpmp2_stat_binop::__add>(__x, __as_base(__c), __stat_v_);
     return *this;
   }
-  //! @brief Subtract a single limb
-  _CCCL_HOST_DEVICE_API fpmp2_stat& operator-=(const _FpType __c) noexcept
+  // A scalar the wrapped type rejects is refused here, by name, rather than by a failed
+  // conversion to the operator+=(const fpmp2_stat&) argument.
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND(!__fpmp2_stat_add_assignable_v<base_type, _Tp>))
+  _CCCL_HOST_DEVICE_API fpmp2_stat& operator+=(const _Tp&) = delete;
+  //! @brief Subtract a scalar, as for `operator+=`
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND __fpmp2_stat_sub_assignable_v<base_type, _Tp>)
+  _CCCL_HOST_DEVICE_API fpmp2_stat& operator-=(const _Tp& __c) noexcept
   {
     const base_type __x = __stat_v_;
     __stat_v_ -= __c;
-    __trace<__fpmp2_stat_binop::__sub>(__x, base_type{__c}, __stat_v_);
+    __trace<__fpmp2_stat_binop::__sub>(__x, __as_base(__c), __stat_v_);
     return *this;
   }
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND(!__fpmp2_stat_sub_assignable_v<base_type, _Tp>))
+  _CCCL_HOST_DEVICE_API fpmp2_stat& operator-=(const _Tp&) = delete;
+  //! @brief Multiply by a scalar, as for `operator+=`
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND __fpmp2_stat_mul_assignable_v<base_type, _Tp>)
+  _CCCL_HOST_DEVICE_API fpmp2_stat& operator*=(const _Tp& __c) noexcept
+  {
+    const base_type __x = __stat_v_;
+    __stat_v_ *= __c;
+    __trace<__fpmp2_stat_binop::__mul>(__x, __as_base(__c), __stat_v_);
+    return *this;
+  }
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND(!__fpmp2_stat_mul_assignable_v<base_type, _Tp>))
+  _CCCL_HOST_DEVICE_API fpmp2_stat& operator*=(const _Tp&) = delete;
+  //! @brief Divide by a scalar, as for `operator+=`
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND __fpmp2_stat_div_assignable_v<base_type, _Tp>)
+  _CCCL_HOST_DEVICE_API fpmp2_stat& operator/=(const _Tp& __c) noexcept
+  {
+    const base_type __x = __stat_v_;
+    __stat_v_ /= __c;
+    __trace<__fpmp2_stat_binop::__div>(__x, __as_base(__c), __stat_v_);
+    return *this;
+  }
+  _CCCL_TEMPLATE(class _Tp)
+  _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND(!__fpmp2_stat_div_assignable_v<base_type, _Tp>))
+  _CCCL_HOST_DEVICE_API fpmp2_stat& operator/=(const _Tp&) = delete;
 
   _CCCL_HOST_DEVICE_API fpmp2_stat& operator++() noexcept
   {
-    return *this += _FpType(1);
+    return *this += _FpType{1};
   }
   _CCCL_HOST_DEVICE_API fpmp2_stat& operator--() noexcept
   {
-    return *this -= _FpType(1);
+    return *this -= _FpType{1};
   }
   _CCCL_HOST_DEVICE_API fpmp2_stat operator++(int) noexcept
   {
@@ -1242,36 +1386,62 @@ public:
   }
 
   // === mixed arithmetic with built-in scalars ===
-  // Same shape as the fpmp2 overloads: the scalar is promoted to the pair type, so
-  // `2.0f * x` and `x / 3` behave as they would for the wrapped type, instrumented.
+  // The arithmetic is the wrapped type's own mixed overload, so `2.0f * x` and `x / 3` give
+  // the same bits as on the wrapped type; the trace sees the scalar converted to the pair.
+  template <class _Tp>
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static const _Tp& __unwrap(const _Tp& __v) noexcept
+  {
+    return __v;
+  }
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static const base_type& __unwrap(const fpmp2_stat& __v) noexcept
+  {
+    return __v.__stat_v_;
+  }
+  template <class _Tp>
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static base_type __as_base(const _Tp& __v) noexcept
+  {
+    return fpmp2_stat(__v).__stat_v_;
+  }
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static const base_type& __as_base(const fpmp2_stat& __v) noexcept
+  {
+    return __v.__stat_v_;
+  }
 
   _CCCL_TEMPLATE(class _T1, class _T2)
   _CCCL_REQUIRES(((::cuda::std::is_same_v<_T1, fpmp2_stat> || ::cuda::std::is_same_v<_T2, fpmp2_stat>)
                   && (::cuda::std::is_arithmetic_v<_T1> || ::cuda::std::is_arithmetic_v<_T2>) ))
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend fpmp2_stat operator+(const _T1& __x, const _T2& __y) noexcept
   {
-    return fpmp2_stat(__x) + fpmp2_stat(__y);
+    const base_type __r = __unwrap(__x) + __unwrap(__y);
+    __trace<__fpmp2_stat_binop::__add>(__as_base(__x), __as_base(__y), __r);
+    return __from_base(__r);
   }
   _CCCL_TEMPLATE(class _T1, class _T2)
   _CCCL_REQUIRES(((::cuda::std::is_same_v<_T1, fpmp2_stat> || ::cuda::std::is_same_v<_T2, fpmp2_stat>)
                   && (::cuda::std::is_arithmetic_v<_T1> || ::cuda::std::is_arithmetic_v<_T2>) ))
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend fpmp2_stat operator-(const _T1& __x, const _T2& __y) noexcept
   {
-    return fpmp2_stat(__x) - fpmp2_stat(__y);
+    const base_type __r = __unwrap(__x) - __unwrap(__y);
+    __trace<__fpmp2_stat_binop::__sub>(__as_base(__x), __as_base(__y), __r);
+    return __from_base(__r);
   }
   _CCCL_TEMPLATE(class _T1, class _T2)
   _CCCL_REQUIRES(((::cuda::std::is_same_v<_T1, fpmp2_stat> || ::cuda::std::is_same_v<_T2, fpmp2_stat>)
                   && (::cuda::std::is_arithmetic_v<_T1> || ::cuda::std::is_arithmetic_v<_T2>) ))
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend fpmp2_stat operator*(const _T1& __x, const _T2& __y) noexcept
   {
-    return fpmp2_stat(__x) * fpmp2_stat(__y);
+    const base_type __r = __unwrap(__x) * __unwrap(__y);
+    __trace<__fpmp2_stat_binop::__mul>(__as_base(__x), __as_base(__y), __r);
+    return __from_base(__r);
   }
   _CCCL_TEMPLATE(class _T1, class _T2)
   _CCCL_REQUIRES(((::cuda::std::is_same_v<_T1, fpmp2_stat> || ::cuda::std::is_same_v<_T2, fpmp2_stat>)
                   && (::cuda::std::is_arithmetic_v<_T1> || ::cuda::std::is_arithmetic_v<_T2>) ))
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend fpmp2_stat operator/(const _T1& __x, const _T2& __y) noexcept
   {
-    return fpmp2_stat(__x) / fpmp2_stat(__y);
+    const base_type __r = __unwrap(__x) / __unwrap(__y);
+    __trace<__fpmp2_stat_binop::__div>(__as_base(__x), __as_base(__y), __r);
+    return __from_base(__r);
   }
 
   _CCCL_TEMPLATE(class _T1, class _T2)
@@ -1328,6 +1498,16 @@ inline constexpr bool __fpmp_is_fpmp2_stat_v<fpmp2_stat<_FpType, _TypeAcc>> = tr
 // === math free functions mirroring the fpmp2 ones ===
 // None of these are instrumented: they are composites, and counting the operations
 // inside them would drown the counters of the surrounding algorithm.
+// At namespace scope rather than hidden friends, as in <cuda/__fp/fpmp.h>, so that the
+// whole public surface can be called qualified and not only through ADL.
+
+//! @brief Renormalize the pair, which is not an instrumented operation
+template <class _FpType, fpmp2_accuracy _TypeAcc>
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline fpmp2_stat<_FpType, _TypeAcc>
+renormalize(const fpmp2_stat<_FpType, _TypeAcc>& __x) noexcept
+{
+  return fpmp2_stat<_FpType, _TypeAcc>(renormalize(__x.as_fpmp2()));
+}
 
 //! @brief Square root
 template <class _FpType, fpmp2_accuracy _TypeAcc>
@@ -1403,7 +1583,7 @@ _CCCL_DEVICE_API inline fpmp2_stat<_FpType, _TypeAcc>
 atomicAdd(fpmp2_stat<_FpType, _TypeAcc>* __address, const fpmp2_stat<_FpType, _TypeAcc>& __val) noexcept
 {
   const fpmp2<_FpType, _TypeAcc> __old = atomicAdd(&__address->as_fpmp2(), __val.as_fpmp2());
-  __fpmp2_stat_note_binop<__fpmp2_stat_binop::__add>(__old, __val.as_fpmp2(), __old + __val.as_fpmp2());
+  ::cuda::__fpmp2_stat_note_binop<__fpmp2_stat_binop::__add>(__old, __val.as_fpmp2(), __old + __val.as_fpmp2());
   return fpmp2_stat<_FpType, _TypeAcc>(__old);
 }
 
@@ -1412,7 +1592,7 @@ _CCCL_DEVICE_API inline fpmp2_stat<_FpType, _TypeAcc>
 atomicSub(fpmp2_stat<_FpType, _TypeAcc>* __address, const fpmp2_stat<_FpType, _TypeAcc>& __val) noexcept
 {
   const fpmp2<_FpType, _TypeAcc> __old = atomicSub(&__address->as_fpmp2(), __val.as_fpmp2());
-  __fpmp2_stat_note_binop<__fpmp2_stat_binop::__sub>(__old, __val.as_fpmp2(), __old - __val.as_fpmp2());
+  ::cuda::__fpmp2_stat_note_binop<__fpmp2_stat_binop::__sub>(__old, __val.as_fpmp2(), __old - __val.as_fpmp2());
   return fpmp2_stat<_FpType, _TypeAcc>(__old);
 }
 
@@ -1425,28 +1605,28 @@ template <class _FpType, fpmp2_accuracy _TypeAcc>
 [[nodiscard]] _CCCL_DEVICE_API inline fpmp2_stat<_FpType, _TypeAcc>
 __shfl_sync(unsigned mask, const fpmp2_stat<_FpType, _TypeAcc>& var, int srcLane, int width = warpSize) noexcept
 {
-  return fpmp2_stat<_FpType, _TypeAcc>(__shfl_sync(mask, var.as_fpmp2(), srcLane, width));
+  return fpmp2_stat<_FpType, _TypeAcc>(::cuda::__shfl_sync(mask, var.as_fpmp2(), srcLane, width));
 }
 
 template <class _FpType, fpmp2_accuracy _TypeAcc>
 [[nodiscard]] _CCCL_DEVICE_API inline fpmp2_stat<_FpType, _TypeAcc>
 __shfl_xor_sync(unsigned mask, const fpmp2_stat<_FpType, _TypeAcc>& var, int laneMask, int width = warpSize) noexcept
 {
-  return fpmp2_stat<_FpType, _TypeAcc>(__shfl_xor_sync(mask, var.as_fpmp2(), laneMask, width));
+  return fpmp2_stat<_FpType, _TypeAcc>(::cuda::__shfl_xor_sync(mask, var.as_fpmp2(), laneMask, width));
 }
 
 template <class _FpType, fpmp2_accuracy _TypeAcc>
 [[nodiscard]] _CCCL_DEVICE_API inline fpmp2_stat<_FpType, _TypeAcc> __shfl_down_sync(
   unsigned mask, const fpmp2_stat<_FpType, _TypeAcc>& var, unsigned int delta, int width = warpSize) noexcept
 {
-  return fpmp2_stat<_FpType, _TypeAcc>(__shfl_down_sync(mask, var.as_fpmp2(), delta, width));
+  return fpmp2_stat<_FpType, _TypeAcc>(::cuda::__shfl_down_sync(mask, var.as_fpmp2(), delta, width));
 }
 
 template <class _FpType, fpmp2_accuracy _TypeAcc>
 [[nodiscard]] _CCCL_DEVICE_API inline fpmp2_stat<_FpType, _TypeAcc> __shfl_up_sync(
   unsigned mask, const fpmp2_stat<_FpType, _TypeAcc>& var, unsigned int delta, int width = warpSize) noexcept
 {
-  return fpmp2_stat<_FpType, _TypeAcc>(__shfl_up_sync(mask, var.as_fpmp2(), delta, width));
+  return fpmp2_stat<_FpType, _TypeAcc>(::cuda::__shfl_up_sync(mask, var.as_fpmp2(), delta, width));
 }
 #endif // _CCCL_CUDA_COMPILATION()
 
@@ -1476,7 +1656,7 @@ static_assert(sizeof(fp32mp2_stat) == sizeof(fp32mp2) && alignof(fp32mp2_stat) =
 static_assert(sizeof(fp64mp2_stat) == sizeof(fp64mp2) && alignof(fp64mp2_stat) == alignof(fp64mp2));
 static_assert(::cuda::std::is_trivially_copyable_v<fp32mp2_stat>);
 static_assert(::cuda::std::is_trivially_copyable_v<fp64mp2_stat>);
-} // namespace cuda::experimental
+_CCCL_END_NAMESPACE_CUDA
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -1485,15 +1665,14 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 //! Inherits every characteristic from the wrapped type's specialization and only
 //! rewraps the values it hands out, so `numeric_limits<fp32mp2_stat>::epsilon()` reports
 //! the same number as `numeric_limits<fp32mp2>::epsilon()`.
-template <class _FpType, ::cuda::experimental::fpmp2_accuracy _TypeAcc>
-class numeric_limits<::cuda::experimental::fpmp2_stat<_FpType, _TypeAcc>>
-    : public numeric_limits<::cuda::experimental::fpmp2<_FpType, _TypeAcc>>
+template <class _FpType, ::cuda::fpmp2_accuracy _TypeAcc>
+class numeric_limits<::cuda::fpmp2_stat<_FpType, _TypeAcc>> : public numeric_limits<::cuda::fpmp2<_FpType, _TypeAcc>>
 {
 private:
-  using __base = numeric_limits<::cuda::experimental::fpmp2<_FpType, _TypeAcc>>;
+  using __base = numeric_limits<::cuda::fpmp2<_FpType, _TypeAcc>>;
 
 public:
-  using type = ::cuda::experimental::fpmp2_stat<_FpType, _TypeAcc>;
+  using type = ::cuda::fpmp2_stat<_FpType, _TypeAcc>;
 
   _CCCL_HOST_DEVICE_API static constexpr type min() noexcept
   {
@@ -1534,6 +1713,15 @@ public:
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

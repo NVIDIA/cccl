@@ -5,18 +5,20 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
-#include <thrust/detail/type_traits.h>
+#include <thrust/detail/execution_policy.h>
+#include <thrust/iterator/iterator_traits.h>
 #include <thrust/iterator/transform_iterator.h>
 #include <thrust/scan.h>
 #include <thrust/system/detail/generic/transform_scan.h>
 
+#include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 
 THRUST_NAMESPACE_BEGIN
@@ -27,7 +29,7 @@ template <typename ExecutionPolicy,
           typename OutputIterator,
           typename UnaryFunction,
           typename BinaryFunction>
-_CCCL_HOST_DEVICE OutputIterator transform_inclusive_scan(
+_CCCL_HOST_DEVICE_API OutputIterator transform_inclusive_scan(
   thrust::execution_policy<ExecutionPolicy>& exec,
   InputIterator first,
   InputIterator last,
@@ -37,11 +39,11 @@ _CCCL_HOST_DEVICE OutputIterator transform_inclusive_scan(
 {
   // Use the input iterator's value type per https://wg21.link/P0571
   using InputType  = thrust::detail::it_value_t<InputIterator>;
-  using ResultType = thrust::detail::invoke_result_t<UnaryFunction, InputType>;
+  using ResultType = ::cuda::std::invoke_result_t<UnaryFunction, InputType>;
   using ValueType  = ::cuda::std::remove_cvref_t<ResultType>;
 
-  thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _first(first, unary_op);
-  thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _last(last, unary_op);
+  const thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _first(first, unary_op);
+  const thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _last(last, unary_op);
 
   return thrust::inclusive_scan(exec, _first, _last, result, binary_op);
 } // end transform_inclusive_scan()
@@ -52,7 +54,7 @@ template <typename ExecutionPolicy,
           typename UnaryFunction,
           typename InitialValueType,
           typename BinaryFunction>
-_CCCL_HOST_DEVICE OutputIterator transform_inclusive_scan(
+_CCCL_HOST_DEVICE_API OutputIterator transform_inclusive_scan(
   thrust::execution_policy<ExecutionPolicy>& exec,
   InputIterator first,
   InputIterator last,
@@ -62,11 +64,11 @@ _CCCL_HOST_DEVICE OutputIterator transform_inclusive_scan(
   BinaryFunction binary_op)
 {
   using InputType  = thrust::detail::it_value_t<InputIterator>;
-  using ResultType = thrust::detail::invoke_result_t<UnaryFunction, InputType>;
+  using ResultType = ::cuda::std::invoke_result_t<UnaryFunction, InputType>;
   using ValueType  = ::cuda::std::remove_cvref_t<ResultType>;
 
-  thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _first(first, unary_op);
-  thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _last(last, unary_op);
+  const thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _first(first, unary_op);
+  const thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _last(last, unary_op);
 
   return thrust::inclusive_scan(exec, _first, _last, result, init, binary_op);
 } // end transform_inclusive_scan()
@@ -77,7 +79,7 @@ template <typename ExecutionPolicy,
           typename UnaryFunction,
           typename InitialValueType,
           typename AssociativeOperator>
-_CCCL_HOST_DEVICE OutputIterator transform_exclusive_scan(
+_CCCL_HOST_DEVICE_API OutputIterator transform_exclusive_scan(
   thrust::execution_policy<ExecutionPolicy>& exec,
   InputIterator first,
   InputIterator last,
@@ -89,8 +91,8 @@ _CCCL_HOST_DEVICE OutputIterator transform_exclusive_scan(
   // Use the initial value type per https://wg21.link/P0571
   using ValueType = ::cuda::std::remove_cvref_t<InitialValueType>;
 
-  thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _first(first, unary_op);
-  thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _last(last, unary_op);
+  const thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _first(first, unary_op);
+  const thrust::transform_iterator<UnaryFunction, InputIterator, ValueType> _last(last, unary_op);
 
   return thrust::exclusive_scan(exec, _first, _last, result, init, binary_op);
 } // end transform_exclusive_scan()

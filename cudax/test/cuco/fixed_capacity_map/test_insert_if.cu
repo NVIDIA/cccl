@@ -9,23 +9,27 @@
 //===----------------------------------------------------------------------===//
 
 // Temporary nvcc workaround for a cuda::buffer destructor conflict
-#if defined(__CUDACC__)
+#ifdef __CUDACC__
 #  pragma nv_diag_suppress 20011
 #endif // defined(__CUDACC__)
 
-#include <cuda/__cccl_config>
 #include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
+#include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <testing.cuh>
 
@@ -99,7 +103,7 @@ C2H_TEST("fixed_capacity_map insert_if", "[container]", key_types, cg_sizes, buc
   constexpr int num_keys                = 400;
   constexpr key_type empty_key_sentinel = key_type{-1};
 
-  ::cuda::stream stream{::cuda::device_ref{0}};
+  const ::cuda::stream stream{::cuda::device_ref{0}};
   auto mr           = ::cuda::device_default_memory_pool(stream.device());
   const auto policy = ::cuda::execution::gpu.with(::cuda::get_stream, stream).with(::cuda::mr::get_memory_resource, mr);
 

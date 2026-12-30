@@ -4,7 +4,17 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
+
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
+#  pragma GCC system_header
+#elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
+#  pragma clang system_header
+#elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
+#  pragma system_header
+#endif // no system header
+
+#include <cub/util_namespace.cuh>
 
 CUB_NAMESPACE_BEGIN
 
@@ -17,11 +27,11 @@ namespace detail
  * configurations of a given policy.
  */
 // TODO(bgruber): this should be called something like "override_policy"
-template <typename PolicyT, int BLOCK_THREADS_, int ITEMS_PER_THREAD_ = PolicyT::ITEMS_PER_THREAD>
+template <typename PolicyT, int BlockThreads, int ItemsPerThread = PolicyT::ITEMS_PER_THREAD>
 struct policy_wrapper_t : PolicyT
 {
-  static constexpr int ITEMS_PER_THREAD = ITEMS_PER_THREAD_;
-  static constexpr int BLOCK_THREADS    = BLOCK_THREADS_;
+  static constexpr int ITEMS_PER_THREAD = ItemsPerThread;
+  static constexpr int BLOCK_THREADS    = BlockThreads;
   static constexpr int ITEMS_PER_TILE   = BLOCK_THREADS * ITEMS_PER_THREAD;
 };
 } // namespace detail

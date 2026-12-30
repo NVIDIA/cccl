@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,9 +21,9 @@
 #endif // no system header
 
 #include <cuda/std/__type_traits/integral_constant.h>
-#include <cuda/std/__type_traits/is_convertible.h>
-#include <cuda/std/__type_traits/is_enum.h>
-#include <cuda/std/__type_traits/underlying_type.h>
+#include <cuda/std/__type_traits/is_convertible.h> // IWYU pragma: keep
+#include <cuda/std/__type_traits/is_enum.h> // IWYU pragma: keep
+#include <cuda/std/__type_traits/underlying_type.h> // IWYU pragma: keep
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -33,7 +33,7 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-#if defined(_CCCL_BUILTIN_IS_SCOPED_ENUM)
+#ifdef _CCCL_BUILTIN_IS_SCOPED_ENUM
 
 template <class _Tp>
 inline constexpr bool is_scoped_enum_v = _CCCL_BUILTIN_IS_SCOPED_ENUM(_Tp);

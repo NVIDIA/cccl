@@ -10,15 +10,17 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cub/util_namespace.cuh>
 
 CUB_NAMESPACE_BEGIN
 
@@ -30,7 +32,7 @@ CUB_NAMESPACE_BEGIN
  * \brief cub::GridMappingStrategy enumerates alternative strategies for mapping constant-sized tiles of device-wide
  * data onto a grid of CUDA thread blocks.
  */
-enum GridMappingStrategy
+enum GridMappingStrategy // NOLINT(cppcoreguidelines-use-enum-class)
 {
   /**
    * \brief An a "raking" access pattern in which each thread block is

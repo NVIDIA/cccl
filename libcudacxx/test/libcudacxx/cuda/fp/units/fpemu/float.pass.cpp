@@ -20,6 +20,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// fpemu helpers are host/device functions and are not supported in tile mode.
+
 #include <cuda/fpemu>
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
@@ -27,17 +30,17 @@
 #include <cuda/std/random>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
+#include <nv/target>
 
-namespace cudax = cuda::experimental; // FP SDK lives in cuda::experimental (later cuda::)
+#include "test_macros.h"
 
 #if _CCCL_HAS_FLOAT128()
 // __float128 -> double is a lossy narrowing (and otherwise makes construction
 // ambiguous with the float/double ctors), so quad construction is deliberately
 // deleted for the single-double emulated types, mirroring the deleted 128-bit
 // integer ctors. (fp64mp2's double-double CAN hold a quad and keeps its ctor.)
-static_assert(!cuda::std::is_constructible_v<cudax::fpemu<double>, __float128>);
-static_assert(!cuda::std::is_constructible_v<cudax::fpemu_unpacked<double>, __float128>);
+static_assert(!cuda::std::is_constructible_v<cuda::fpemu<double>, __float128>);
+static_assert(!cuda::std::is_constructible_v<cuda::fpemu_unpacked<double>, __float128>);
 #endif // _CCCL_HAS_FLOAT128()
 
 // Bit-reinterpret helpers (host + device via cuda::std::bit_cast).
@@ -79,20 +82,35 @@ TEST_HOST_DEVICE_FUNC constexpr bool relax_nan_payload()
 // float -> fp64emu -> double (widening, exact).
 TEST_HOST_DEVICE_FUNC bool f2d_ok(float v)
 {
-  cudax::fp64emu e(v);
+  // Fast math: the native cast flushes subnormals and canonicalizes NaNs.
+  bool fast_math_reference = false;
+  NV_IF_TARGET(NV_IS_DEVICE, (fast_math_reference = TEST_HAS_CUDA_FAST_MATH;))
+  const uint32_t bits = f_bits(v);
+  if (fast_math_reference && (bits & 0x7F800000u) == 0 && (bits & 0x007FFFFFu) != 0)
+  {
+    return true;
+  }
+  cuda::fp64emu e(v);
   const uint64_t be = d_bits((double) e);
   const uint64_t br = d_bits((double) v);
   if (be == br)
   {
     return true;
   }
-  return relax_nan_payload() && is_nan_d(be) && is_nan_d(br);
+  return (relax_nan_payload() || fast_math_reference) && is_nan_d(be) && is_nan_d(br);
 }
 
 // double -> fp64emu -> float (narrowing, round-to-nearest-even).
 TEST_HOST_DEVICE_FUNC bool d2f_ok(double v)
 {
-  cudax::fp64emu e(v);
+  // Fast math: the native cast flushes subnormal results.
+  bool fast_math_reference = false;
+  NV_IF_TARGET(NV_IS_DEVICE, (fast_math_reference = TEST_HAS_CUDA_FAST_MATH;))
+  if (fast_math_reference && (d_bits(v) & 0x7FFFFFFFFFFFFFFFull) < 0x3810000000000000ull)
+  {
+    return true;
+  }
+  cuda::fp64emu e(v);
   const uint32_t be = f_bits((float) e);
   const uint32_t br = f_bits((float) v);
   if (be == br)
@@ -103,7 +121,7 @@ TEST_HOST_DEVICE_FUNC bool d2f_ok(double v)
 }
 
 // float -> double widening over every value class (incl. subnormals / NaN / Inf).
-TEST_FUNC void test_f2d()
+TEST_HOST_DEVICE_FUNC void test_f2d()
 {
   const float vals[] = {
     0.0f,
@@ -155,7 +173,7 @@ TEST_FUNC void test_f2d()
 }
 
 // double -> float narrowing (round-to-nearest-even) over every value class.
-TEST_FUNC void test_d2f()
+TEST_HOST_DEVICE_FUNC void test_d2f()
 {
   const double vals[] = {
     0.0,

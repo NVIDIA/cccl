@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,8 +21,12 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__device/device_ref.h>
+#include <cuda/__driver/driver_api.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__utility/exchange.h>
 
+#include <cuda/experimental/__detail/utility.cuh>
 #include <cuda/experimental/__driver/driver_api.cuh>
 #include <cuda/experimental/__graph/graph_builder_ref.cuh>
 
@@ -166,8 +170,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT graph_builder : graph_builder_ref
   {
     if (auto __graph = ::cuda::std::exchange(__graph_, nullptr))
     {
-      [[maybe_unused]] auto __status = ::cuda::experimental::__driver::__graphDestroyNoThrow(__graph);
-      _CCCL_ASSERT(__status == cudaSuccess, "cuGraphDestroy failed");
+      _CCCL_ASSERT_DRIVER_API(::cuda::experimental::__driver::__graphDestroyNoThrow, "Failed to destroy graph", __graph);
     }
   }
 

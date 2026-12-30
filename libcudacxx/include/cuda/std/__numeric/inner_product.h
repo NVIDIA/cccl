@@ -14,7 +14,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -35,7 +35,7 @@ inner_product(_InputIterator1 __first1, _InputIterator1 __last1, _InputIterator2
 {
   for (; __first1 != __last1; ++__first1, (void) ++__first2)
   {
-    __init = ::cuda::std::move(__init) + *__first1 * *__first2;
+    __init = ::cuda::std::move(__init) + (*__first1 * *__first2);
   }
   return __init;
 }

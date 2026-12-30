@@ -17,6 +17,8 @@
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "../MinimalElementType.h"
 #include "test_macros.h"
 

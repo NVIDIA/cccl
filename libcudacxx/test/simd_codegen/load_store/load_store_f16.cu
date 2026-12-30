@@ -1,7 +1,10 @@
 #include <cuda/std/__simd/load.h>
 #include <cuda/std/__simd/store.h>
+#include <cuda/std/simd>
 
 #if _CCCL_HAS_NVFP16()
+
+#  include <cuda_fp16.h>
 
 namespace simd = cuda::std::simd;
 

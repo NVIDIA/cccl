@@ -1,9 +1,8 @@
 #include <thrust/device_vector.h>
 #include <thrust/extrema.h>
+#include <thrust/host_vector.h>
 #include <thrust/random.h>
-#include <thrust/transform_reduce.h>
-
-#include <cuda/std/utility>
+#include <thrust/reduce.h>
 
 #include <iostream>
 
@@ -60,10 +59,10 @@ struct bbox_union
   __host__ __device__ bbox operator()(bbox a, bbox b)
   {
     // lower left corner
-    point2d ll(thrust::min(a.lower_left.x, b.lower_left.x), thrust::min(a.lower_left.y, b.lower_left.y));
+    const point2d ll(thrust::min(a.lower_left.x, b.lower_left.x), thrust::min(a.lower_left.y, b.lower_left.y));
 
     // upper right corner
-    point2d ur(thrust::max(a.upper_right.x, b.upper_right.x), thrust::max(a.upper_right.y, b.upper_right.y));
+    const point2d ur(thrust::max(a.upper_right.x, b.upper_right.x), thrust::max(a.upper_right.y, b.upper_right.y));
 
     return bbox(ll, ur);
   }
@@ -71,26 +70,22 @@ struct bbox_union
 
 int main()
 {
-  const size_t N = 40;
-
-  // allocate storage for points
-  thrust::device_vector<point2d> points(N);
-
-  // generate some random points in the unit square
+  // generate the points on the host and copy them to the device in one batch
+  thrust::host_vector<point2d> host_points(40);
   thrust::default_random_engine rng;
   thrust::uniform_real_distribution<float> u01(0.0f, 1.0f);
-  for (size_t i = 0; i < N; i++)
+  for (auto& point : host_points)
   {
-    float x   = u01(rng);
-    float y   = u01(rng);
-    points[i] = point2d(x, y);
+    point = point2d{u01(rng), u01(rng)};
   }
 
-  // initial bounding box contains first point
-  bbox init(points[0], points[0]);
+  const thrust::device_vector<point2d> points(host_points);
+
+  // initialize the bounding box without reading back from the device
+  const bbox init{host_points.front()};
 
   // compute the bounding box for the point set
-  bbox result = thrust::reduce(points.begin(), points.end(), init, bbox_union{});
+  const bbox result = thrust::reduce(points.begin(), points.end(), init, bbox_union{});
 
   // print output
   std::cout << "bounding box " << std::fixed;

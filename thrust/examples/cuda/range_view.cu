@@ -2,9 +2,11 @@
 #include <thrust/execution_policy.h>
 #include <thrust/for_each.h>
 #include <thrust/iterator/counting_iterator.h>
+#include <thrust/iterator/transform_iterator.h>
 
 #include <cuda/std/iterator>
 
+#include <cstddef>
 #include <iostream>
 
 // This example demonstrates the use of a view: a non-owning wrapper for an
@@ -148,7 +150,7 @@ struct saxpy_functor
 
   __host__ __device__ void operator()(int i)
   {
-    z[i] = a * x[i] + y[i];
+    z[i] = (a * x[i]) + y[i];
   }
 };
 
@@ -182,7 +184,7 @@ int main()
   float y[4] = {1.0, 2.0, 3.0, 4.0};
   float z[4] = {0.0};
 
-  thrust::device_vector<float> X(x, x + 4);
+  const thrust::device_vector<float> X(x, x + 4);
   thrust::device_vector<float> Y(y, y + 4);
   thrust::device_vector<float> Z(z, z + 4);
 

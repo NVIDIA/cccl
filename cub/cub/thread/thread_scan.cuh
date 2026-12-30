@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -19,7 +19,13 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/thread/thread_operators.cuh>
+#include <cub/detail/constant.cuh>
+#include <cub/detail/type_traits.cuh>
+#include <cub/util_namespace.cuh>
+
+#include <cuda/std/__functional/invoke.h>
+#include <cuda/std/__iterator/readable_traits.h>
+#include <cuda/std/__type_traits/is_callable.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -42,7 +48,7 @@ namespace detail
  *   Binary scan operator
  */
 template <int LENGTH, typename T, typename ScanOp>
-_CCCL_DEVICE _CCCL_FORCEINLINE T ThreadScanExclusive(
+_CCCL_DEVICE_API _CCCL_FORCEINLINE T ThreadScanExclusive(
   T inclusive, T exclusive, T* input, T* output, ScanOp scan_op, detail::constant_t<LENGTH> /*length*/)
 {
   _CCCL_PRAGMA_UNROLL_FULL()
@@ -88,7 +94,7 @@ _CCCL_DEVICE _CCCL_FORCEINLINE T ThreadScanExclusive(
  *   (Handy for preventing thread-0 from applying a prefix.)
  */
 template <int LENGTH, typename T, typename ScanOp>
-_CCCL_DEVICE _CCCL_FORCEINLINE T
+_CCCL_DEVICE_API _CCCL_FORCEINLINE T
 ThreadScanExclusive(T* input, T* output, ScanOp scan_op, T prefix, bool apply_prefix = true)
 {
   T inclusive = input[0];
@@ -99,7 +105,8 @@ ThreadScanExclusive(T* input, T* output, ScanOp scan_op, T prefix, bool apply_pr
   output[0]   = prefix;
   T exclusive = inclusive;
 
-  return ThreadScanExclusive(inclusive, exclusive, input + 1, output + 1, scan_op, detail::constant_v<LENGTH - 1>);
+  return _CUB::detail::ThreadScanExclusive(
+    inclusive, exclusive, input + 1, output + 1, scan_op, detail::constant_v<LENGTH - 1>);
 }
 
 /**
@@ -133,10 +140,10 @@ ThreadScanExclusive(T* input, T* output, ScanOp scan_op, T prefix, bool apply_pr
  *   (Handy for preventing thread-0 from applying a prefix.)
  */
 template <int LENGTH, typename T, typename ScanOp>
-_CCCL_DEVICE _CCCL_FORCEINLINE T
+_CCCL_DEVICE_API _CCCL_FORCEINLINE T
 ThreadScanExclusive(T (&input)[LENGTH], T (&output)[LENGTH], ScanOp scan_op, T prefix, bool apply_prefix = true)
 {
-  return ThreadScanExclusive<LENGTH>((T*) input, (T*) output, scan_op, prefix, apply_prefix);
+  return _CUB::detail::ThreadScanExclusive<LENGTH>((T*) input, (T*) output, scan_op, prefix, apply_prefix);
 }
 
 /**
@@ -184,14 +191,14 @@ template <typename Input,
           typename PrefixT,
           typename ValueT = ::cuda::std::iter_value_t<Input>,
           typename AccumT = ::cuda::std::__accumulator_t<ScanOp, ValueT, PrefixT>>
-_CCCL_DEVICE _CCCL_FORCEINLINE void ThreadScanExclusivePartial(
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void ThreadScanExclusivePartial(
   Input& input, Output& output, ScanOp scan_op, int valid_items, PrefixT prefix, bool apply_prefix = true)
 {
   static_assert(is_fixed_size_random_access_range_v<Input>,
                 "Input must support the subscript operator[] and have a compile-time size");
   static_assert(is_fixed_size_random_access_range_v<Output>,
                 "Output must support the subscript operator[] and have a compile-time size");
-  static_assert(has_binary_call_operator<ScanOp, ValueT>::value,
+  static_assert(::cuda::std::__is_callable_v<ScanOp, ValueT, ValueT>,
                 "ScanOp must have the binary call operator: operator(ValueT, ValueT)");
   constexpr auto length = static_size_v<Input>;
   static_assert(static_size_v<Output> == length);
@@ -230,7 +237,7 @@ _CCCL_DEVICE _CCCL_FORCEINLINE void ThreadScanExclusivePartial(
  *   Binary scan operator
  */
 template <int LENGTH, typename T, typename ScanOp>
-_CCCL_DEVICE _CCCL_FORCEINLINE T
+_CCCL_DEVICE_API _CCCL_FORCEINLINE T
 ThreadScanInclusive(T inclusive, T* input, T* output, ScanOp scan_op, detail::constant_t<LENGTH> /*length*/)
 {
   _CCCL_PRAGMA_UNROLL_FULL()
@@ -267,13 +274,13 @@ ThreadScanInclusive(T inclusive, T* input, T* output, ScanOp scan_op, detail::co
  *   Binary scan operator
  */
 template <int LENGTH, typename T, typename ScanOp>
-_CCCL_DEVICE _CCCL_FORCEINLINE T ThreadScanInclusive(T* input, T* output, ScanOp scan_op)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE T ThreadScanInclusive(T* input, T* output, ScanOp scan_op)
 {
   T inclusive = input[0];
   output[0]   = inclusive;
 
   // Continue scan
-  return ThreadScanInclusive(inclusive, input + 1, output + 1, scan_op, detail::constant_v<LENGTH - 1>);
+  return _CUB::detail::ThreadScanInclusive(inclusive, input + 1, output + 1, scan_op, detail::constant_v<LENGTH - 1>);
 }
 
 /**
@@ -300,9 +307,9 @@ _CCCL_DEVICE _CCCL_FORCEINLINE T ThreadScanInclusive(T* input, T* output, ScanOp
  *   Binary scan operator
  */
 template <int LENGTH, typename T, typename ScanOp>
-_CCCL_DEVICE _CCCL_FORCEINLINE T ThreadScanInclusive(T (&input)[LENGTH], T (&output)[LENGTH], ScanOp scan_op)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE T ThreadScanInclusive(T (&input)[LENGTH], T (&output)[LENGTH], ScanOp scan_op)
 {
-  return ThreadScanInclusive<LENGTH>((T*) input, (T*) output, scan_op);
+  return _CUB::detail::ThreadScanInclusive<LENGTH>((T*) input, (T*) output, scan_op);
 }
 
 /**
@@ -337,7 +344,7 @@ _CCCL_DEVICE _CCCL_FORCEINLINE T ThreadScanInclusive(T (&input)[LENGTH], T (&out
  *   (Handy for preventing thread-0 from applying a prefix.)
  */
 template <int LENGTH, typename T, typename ScanOp>
-_CCCL_DEVICE _CCCL_FORCEINLINE T
+_CCCL_DEVICE_API _CCCL_FORCEINLINE T
 ThreadScanInclusive(T* input, T* output, ScanOp scan_op, T prefix, bool apply_prefix = true)
 {
   T inclusive = input[0];
@@ -348,7 +355,7 @@ ThreadScanInclusive(T* input, T* output, ScanOp scan_op, T prefix, bool apply_pr
   output[0] = inclusive;
 
   // Continue scan
-  return ThreadScanInclusive(inclusive, input + 1, output + 1, scan_op, detail::constant_v<LENGTH - 1>);
+  return _CUB::detail::ThreadScanInclusive(inclusive, input + 1, output + 1, scan_op, detail::constant_v<LENGTH - 1>);
 }
 
 /**
@@ -383,10 +390,10 @@ ThreadScanInclusive(T* input, T* output, ScanOp scan_op, T prefix, bool apply_pr
  *   (Handy for preventing thread-0 from applying a prefix.)
  */
 template <int LENGTH, typename T, typename ScanOp>
-_CCCL_DEVICE _CCCL_FORCEINLINE T
+_CCCL_DEVICE_API _CCCL_FORCEINLINE T
 ThreadScanInclusive(T (&input)[LENGTH], T (&output)[LENGTH], ScanOp scan_op, T prefix, bool apply_prefix = true)
 {
-  return ThreadScanInclusive<LENGTH>((T*) input, (T*) output, scan_op, prefix, apply_prefix);
+  return _CUB::detail::ThreadScanInclusive<LENGTH>((T*) input, (T*) output, scan_op, prefix, apply_prefix);
 }
 
 /**
@@ -434,14 +441,14 @@ template <typename Input,
           typename PrefixT,
           typename ValueT = ::cuda::std::iter_value_t<Input>,
           typename AccumT = ::cuda::std::__accumulator_t<ScanOp, ValueT, PrefixT>>
-_CCCL_DEVICE _CCCL_FORCEINLINE void ThreadScanInclusivePartial(
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void ThreadScanInclusivePartial(
   Input& input, Output& output, ScanOp scan_op, int valid_items, PrefixT prefix, bool apply_prefix = true)
 {
   static_assert(is_fixed_size_random_access_range_v<Input>,
                 "Input must support the subscript operator[] and have a compile-time size");
   static_assert(is_fixed_size_random_access_range_v<Output>,
                 "Output must support the subscript operator[] and have a compile-time size");
-  static_assert(has_binary_call_operator<ScanOp, ValueT>::value,
+  static_assert(::cuda::std::__is_callable_v<ScanOp, ValueT, ValueT>,
                 "ScanOp must have the binary call operator: operator(ValueT, ValueT)");
   constexpr auto length = static_size_v<Input>;
   static_assert(static_size_v<Output> == length);

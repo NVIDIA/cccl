@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -37,7 +37,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 // incomplete class type. In places where that matters, use __declfn_t<_Tp&&> instead of
 // __declfn_t<_Tp>.
 template <class _Tp, bool _Noexcept = true>
-using __declfn_t _CCCL_NODEBUG_ALIAS = _Tp (*)() noexcept(_Noexcept);
+using __declfn_t _CCCL_NODEBUG = _Tp (*)() noexcept(_Noexcept);
 #endif // _CCCL_DOXYGEN_INVOKED
 
 // When variable templates and noexcept function types are available, a faster
@@ -45,7 +45,7 @@ using __declfn_t _CCCL_NODEBUG_ALIAS = _Tp (*)() noexcept(_Noexcept);
 // than the fallback. NOTE: this implementation causes nvcc < 12.4 to ICE and
 // MSVC < 19.39 to miscompile so we use the fallback instead. The use of the
 // `__declfn_t` alias is help MSVC parse the declaration correctly.
-#if !_CCCL_CUDA_COMPILER(NVCC, <, 12, 4) && !_CCCL_COMPILER(MSVC, <, 19, 39) && !_CCCL_TILE_COMPILATION()
+#if !_CCCL_CUDA_COMPILER(NVCC, <, 12, 4) && !_CCCL_COMPILER(MSVC, <, 19, 39)
 
 template <class _Tp, class = void>
 extern __declfn_t<void> declval;

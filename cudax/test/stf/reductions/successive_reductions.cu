@@ -8,8 +8,14 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/stream/interfaces/slice.cuh>
 #include <cuda/experimental/__stf/stream/interfaces/slice_reduction_ops.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+
+#include <cassert>
+#include <memory>
 
 using namespace cuda::experimental::stf;
 
@@ -58,7 +64,7 @@ int main()
 
     // Check that we have the expected value, and reset it so that we can perform another reduction
     ctx.task(var_handle.rw())->*[=](cudaStream_t stream, auto d_var) {
-      int expected = (N * (N - 1)) / 2;
+      const int expected = (N * (N - 1)) / 2;
       check_value_and_reset<<<1, 1, 0, stream>>>(d_var.data_handle(), expected, 0);
     };
   }

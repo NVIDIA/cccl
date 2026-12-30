@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,9 +20,11 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__fwd/variant.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__memory/construct_at.h>
+#include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/fold.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_nothrow_constructible.h>
@@ -46,7 +48,7 @@ namespace __variant_detail
 template <size_t _Index, class _Tp>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT __alt
 {
-  using __value_type = _Tp;
+  using __value_type _CCCL_NODEBUG = _Tp;
 
   _CCCL_EXEC_CHECK_DISABLE
   template <class... _Args>
@@ -54,16 +56,16 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __alt
       : __value(::cuda::std::forward<_Args>(__args)...)
   {}
   _CCCL_EXEC_CHECK_DISABLE
-  constexpr __alt(const __alt&) = default;
+  _CCCL_HIDE_FROM_ABI constexpr __alt(const __alt&) = default;
   _CCCL_EXEC_CHECK_DISABLE
-  constexpr __alt(__alt&&) = default;
+  _CCCL_HIDE_FROM_ABI constexpr __alt(__alt&&) = default;
   _CCCL_EXEC_CHECK_DISABLE
-  constexpr __alt& operator=(const __alt&) = default;
+  _CCCL_HIDE_FROM_ABI constexpr __alt& operator=(const __alt&) = default;
   _CCCL_EXEC_CHECK_DISABLE
-  constexpr __alt& operator=(__alt&&) = default;
+  _CCCL_HIDE_FROM_ABI constexpr __alt& operator=(__alt&&) = default;
 
   _CCCL_EXEC_CHECK_DISABLE
-  ~__alt() = default;
+  _CCCL_HIDE_FROM_ABI ~__alt() = default;
 
   __value_type __value;
 };
@@ -131,7 +133,7 @@ template <_Trait _DestructibleTrait, class... _Types>
 class _CCCL_TYPE_VISIBILITY_DEFAULT __base
 {
 public:
-  using __index_t = __variant_index_t<sizeof...(_Types)>;
+  using __index_t _CCCL_NODEBUG = __variant_index_t<sizeof...(_Types)>;
 
   _CCCL_API explicit constexpr __base(__valueless_t __tag) noexcept
       : __data_(__tag)
@@ -180,8 +182,8 @@ protected:
     return sizeof...(_Types);
   }
 
-  __union<_DestructibleTrait, 0, _Types...> __data_;
-  __index_t __index_;
+  __union<_DestructibleTrait, 0, _Types...> __data_; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
+  __index_t __index_; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 
   friend struct __access::__base;
 };
@@ -189,17 +191,17 @@ protected:
 template <class _Traits, _Trait = _Traits::__destructible_trait>
 class _CCCL_TYPE_VISIBILITY_DEFAULT __dtor;
 
-#define _LIBCUDACXX_VARIANT_DESTRUCTOR_BODY(destructible_trait)   \
-  using __base_type = __base<destructible_trait, _Types...>;      \
-  using __index_t   = typename __base_type::__index_t;            \
-                                                                  \
-public:                                                           \
-  using __base_type::__base_type;                                 \
-  using __base_type::operator=;                                   \
-                                                                  \
-  _CCCL_HIDE_FROM_ABI __dtor(const __dtor&)            = default; \
-  _CCCL_HIDE_FROM_ABI __dtor(__dtor&&)                 = default; \
-  _CCCL_HIDE_FROM_ABI __dtor& operator=(const __dtor&) = default; \
+#define _LIBCUDACXX_VARIANT_DESTRUCTOR_BODY(destructible_trait)            \
+  using __base_type _CCCL_NODEBUG = __base<destructible_trait, _Types...>; \
+  using __index_t _CCCL_NODEBUG   = typename __base_type::__index_t;       \
+                                                                           \
+public:                                                                    \
+  using __base_type::__base_type;                                          \
+  using __base_type::operator=;                                            \
+                                                                           \
+  _CCCL_HIDE_FROM_ABI __dtor(const __dtor&)            = default;          \
+  _CCCL_HIDE_FROM_ABI __dtor(__dtor&&)                 = default;          \
+  _CCCL_HIDE_FROM_ABI __dtor& operator=(const __dtor&) = default;          \
   _CCCL_HIDE_FROM_ABI __dtor& operator=(__dtor&&)      = default;
 
 template <class... _Types>
@@ -243,7 +245,7 @@ protected:
   {
     if (!this->valueless_by_exception())
     {
-      constexpr size_t __np = remove_cvref_t<__dtor>::__size();
+      constexpr size_t __np = ::cuda::std::remove_cvref_t<__dtor>::__size();
       __destroy(integral_constant<size_t, __np - 1>{}, this->__index_);
     }
     this->__index_ = __variant_npos<__index_t>;
@@ -255,8 +257,9 @@ private:
   {
     if (__index_ == _CurrentIndex)
     {
-      using __alt_type = remove_cvref_t<decltype(__access::__base::__get_alt<_CurrentIndex>(this->__as_base()))>;
-      __access::__base::__get_alt<_CurrentIndex>(this->__as_base()).~__alt_type();
+      using __alt_type = remove_cvref_t<
+        decltype(::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(this->__as_base()))>;
+      ::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(this->__as_base()).~__alt_type();
       return;
     }
     __destroy(integral_constant<size_t, _CurrentIndex - 1>{}, __index_);
@@ -265,8 +268,9 @@ private:
   {
     if (__index_ == 0)
     {
-      using __alt_type = remove_cvref_t<decltype(__access::__base::__get_alt<0>(this->__as_base()))>;
-      __access::__base::__get_alt<0>(this->__as_base()).~__alt_type();
+      using __alt_type =
+        remove_cvref_t<decltype(::cuda::std::__variant_detail::__access::__base::__get_alt<0>(this->__as_base()))>;
+      ::cuda::std::__variant_detail::__access::__base::__get_alt<0>(this->__as_base()).~__alt_type();
       return;
     }
     // We already checked that every variant has a value, so we should never reach this line
@@ -282,7 +286,8 @@ __dtor<__traits<_Types...>, _Trait::_Unavailable> : public __base<_Trait::_Unava
   _CCCL_API ~__dtor() = delete;
 
 protected:
-  _CCCL_API void __destroy() noexcept = delete;
+  // clang-tidy requests public access, but that would make this function part of the API.
+  _CCCL_API void __destroy() noexcept = delete; // NOLINT(modernize-use-equals-delete)
 };
 
 #undef _LIBCUDACXX_VARIANT_DESTRUCTOR_BODY
@@ -290,7 +295,7 @@ protected:
 template <class _Traits>
 class _CCCL_TYPE_VISIBILITY_DEFAULT __ctor : public __dtor<_Traits>
 {
-  using __base_type = __dtor<_Traits>;
+  using __base_type _CCCL_NODEBUG = __dtor<_Traits>;
 
   template <size_t _CurrentIndex, class _Rhs>
   _CCCL_API static constexpr void
@@ -299,9 +304,12 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __ctor : public __dtor<_Traits>
     if (__index_ == _CurrentIndex)
     {
       ::cuda::std::__construct_at(
-        ::cuda::std::addressof(__access::__base::__get_alt<_CurrentIndex>(__lhs.__as_base())),
+        ::cuda::std::addressof(
+          ::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(__lhs.__as_base())),
         in_place_t{},
-        __access::__base::__get_alt<_CurrentIndex>(::cuda::std::forward<_Rhs>(__rhs).__as_base()).__value);
+        ::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(
+          ::cuda::std::forward<_Rhs>(__rhs).__as_base())
+          .__value);
       return;
     }
     __generic_construct_impl(
@@ -315,9 +323,10 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __ctor : public __dtor<_Traits>
     if (__index_ == 0)
     {
       ::cuda::std::__construct_at(
-        ::cuda::std::addressof(__access::__base::__get_alt<0>(__lhs.__as_base())),
+        ::cuda::std::addressof(::cuda::std::__variant_detail::__access::__base::__get_alt<0>(__lhs.__as_base())),
         in_place_t{},
-        __access::__base::__get_alt<0>(::cuda::std::forward<_Rhs>(__rhs).__as_base()).__value);
+        ::cuda::std::__variant_detail::__access::__base::__get_alt<0>(::cuda::std::forward<_Rhs>(__rhs).__as_base())
+          .__value);
       return;
     }
     // We already checked that every variant has a value, so we should never reach this line
@@ -342,10 +351,10 @@ protected:
     __lhs.__destroy();
     if (!__rhs.valueless_by_exception())
     {
-      constexpr size_t __np = remove_cvref_t<__ctor>::__size();
-      __generic_construct_impl(
-        integral_constant<size_t, __np - 1>{}, __rhs.index(), __lhs, ::cuda::std::forward<_Rhs>(__rhs));
-      __lhs.__index_ = static_cast<decltype(__lhs.__index_)>(__rhs.index());
+      constexpr size_t __np = ::cuda::std::remove_cvref_t<__ctor>::__size();
+      const auto __index    = __rhs.index();
+      __generic_construct_impl(integral_constant<size_t, __np - 1>{}, __index, __lhs, ::cuda::std::forward<_Rhs>(__rhs));
+      __lhs.__index_ = static_cast<decltype(__lhs.__index_)>(__index);
     }
   }
 };
@@ -358,7 +367,7 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __move_constructor;
   class _CCCL_TYPE_VISIBILITY_DEFAULT                                                                    \
   __move_constructor<__traits<_Types...>, move_constructible_trait> : public __ctor<__traits<_Types...>> \
   {                                                                                                      \
-    using __base_type = __ctor<__traits<_Types...>>;                                                     \
+    using __base_type _CCCL_NODEBUG = __ctor<__traits<_Types...>>;                                       \
                                                                                                          \
   public:                                                                                                \
     using __base_type::__base_type;                                                                      \
@@ -393,7 +402,7 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __copy_constructor;
   class _CCCL_TYPE_VISIBILITY_DEFAULT                                                                                \
   __copy_constructor<__traits<_Types...>, copy_constructible_trait> : public __move_constructor<__traits<_Types...>> \
   {                                                                                                                  \
-    using __base_type = __move_constructor<__traits<_Types...>>;                                                     \
+    using __base_type _CCCL_NODEBUG = __move_constructor<__traits<_Types...>>;                                       \
                                                                                                                      \
   public:                                                                                                            \
     using __base_type::__base_type;                                                                                  \
@@ -422,7 +431,7 @@ _LIBCUDACXX_VARIANT_COPY_CONSTRUCTOR(_Trait::_Unavailable, __copy_constructor(co
 template <class _Traits>
 class _CCCL_TYPE_VISIBILITY_DEFAULT __assignment : public __copy_constructor<_Traits>
 {
-  using __base_type = __copy_constructor<_Traits>;
+  using __base_type _CCCL_NODEBUG = __copy_constructor<_Traits>;
 
   template <size_t _CurrentIndex, class _Other>
   _CCCL_API constexpr void
@@ -430,9 +439,10 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __assignment : public __copy_constructor<_Tr
   {
     if (__index_ == _CurrentIndex)
     {
-      this->__assign_alt(
-        __access::__base::__get_alt<_CurrentIndex>(this->__as_base()),
-        __access::__base::__get_alt<_CurrentIndex>(::cuda::std::forward<_Other>(__rhs).__as_base()).__value);
+      this->__assign_alt(::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(this->__as_base()),
+                         ::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(
+                           ::cuda::std::forward<_Other>(__rhs).__as_base())
+                           .__value);
       return;
     }
     this->__generic_assign(
@@ -444,8 +454,10 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __assignment : public __copy_constructor<_Tr
   {
     if (__index_ == 0)
     {
-      this->__assign_alt(__access::__base::__get_alt<0>(this->__as_base()),
-                         __access::__base::__get_alt<0>(::cuda::std::forward<_Other>(__rhs).__as_base()).__value);
+      this->__assign_alt(
+        ::cuda::std::__variant_detail::__access::__base::__get_alt<0>(this->__as_base()),
+        ::cuda::std::__variant_detail::__access::__base::__get_alt<0>(::cuda::std::forward<_Other>(__rhs).__as_base())
+          .__value);
       return;
     }
     // We already checked that every variant has a value, so we should never reach this line
@@ -460,8 +472,8 @@ public:
   _CCCL_API auto& __emplace(_Args&&... __args)
   {
     this->__destroy();
-    auto& __res =
-      this->__construct_alt(__access::__base::__get_alt<_Ip>(*this), ::cuda::std::forward<_Args>(__args)...);
+    auto& __res = this->__construct_alt(
+      ::cuda::std::__variant_detail::__access::__base::__get_alt<_Ip>(*this), ::cuda::std::forward<_Args>(__args)...);
     this->__index_ = _Ip;
     return __res;
   }
@@ -514,7 +526,7 @@ protected:
     }
     else
     {
-      constexpr size_t __np = remove_cvref_t<__assignment>::__size();
+      constexpr size_t __np = ::cuda::std::remove_cvref_t<__assignment>::__size();
       this->__generic_assign(integral_constant<size_t, __np - 1>{}, __that.index(), ::cuda::std::forward<_That>(__that));
     }
   }
@@ -528,7 +540,7 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __move_assignment;
   class _CCCL_TYPE_VISIBILITY_DEFAULT                                                                      \
   __move_assignment<__traits<_Types...>, move_assignable_trait> : public __assignment<__traits<_Types...>> \
   {                                                                                                        \
-    using __base_type = __assignment<__traits<_Types...>>;                                                 \
+    using __base_type _CCCL_NODEBUG = __assignment<__traits<_Types...>>;                                   \
                                                                                                            \
   public:                                                                                                  \
     using __base_type::__base_type;                                                                        \
@@ -565,7 +577,7 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __copy_assignment;
   class _CCCL_TYPE_VISIBILITY_DEFAULT                                                                           \
   __copy_assignment<__traits<_Types...>, copy_assignable_trait> : public __move_assignment<__traits<_Types...>> \
   {                                                                                                             \
-    using __base_type = __move_assignment<__traits<_Types...>>;                                                 \
+    using __base_type _CCCL_NODEBUG = __move_assignment<__traits<_Types...>>;                                   \
                                                                                                                 \
   public:                                                                                                       \
     using __base_type::__base_type;                                                                             \
@@ -596,7 +608,7 @@ _LIBCUDACXX_VARIANT_COPY_ASSIGNMENT(_Trait::_Unavailable,
 template <class... _Types>
 class _CCCL_TYPE_VISIBILITY_DEFAULT __impl : public __copy_assignment<__traits<_Types...>>
 {
-  using __base_type = __copy_assignment<__traits<_Types...>>;
+  using __base_type _CCCL_NODEBUG = __copy_assignment<__traits<_Types...>>;
 
   template <size_t _CurrentIndex>
   _CCCL_API static constexpr void
@@ -605,8 +617,8 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __impl : public __copy_assignment<__traits<_
     if (__index_ == _CurrentIndex)
     {
       using ::cuda::std::swap;
-      swap(__access::__base::__get_alt<_CurrentIndex>(__lhs.__as_base()).__value,
-           __access::__base::__get_alt<_CurrentIndex>(__rhs.__as_base()).__value);
+      swap(::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(__lhs.__as_base()).__value,
+           ::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(__rhs.__as_base()).__value);
       return;
     }
     __swap_value(integral_constant<size_t, _CurrentIndex - 1>{}, __index_, __lhs, __rhs);
@@ -618,8 +630,8 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __impl : public __copy_assignment<__traits<_
     if (__index_ == 0)
     {
       using ::cuda::std::swap;
-      swap(__access::__base::__get_alt<0>(__lhs.__as_base()).__value,
-           __access::__base::__get_alt<0>(__rhs.__as_base()).__value);
+      swap(::cuda::std::__variant_detail::__access::__base::__get_alt<0>(__lhs.__as_base()).__value,
+           ::cuda::std::__variant_detail::__access::__base::__get_alt<0>(__rhs.__as_base()).__value);
       return;
     }
     // We already checked that every variant has a value, so we should never reach this line
@@ -636,7 +648,8 @@ public:
   template <size_t _Ip, class _Arg>
   _CCCL_API void __assign(_Arg&& __arg)
   {
-    this->__assign_alt(__access::__base::__get_alt<_Ip>(*this), ::cuda::std::forward<_Arg>(__arg));
+    this->__assign_alt(::cuda::std::__variant_detail::__access::__base::__get_alt<_Ip>(*this),
+                       ::cuda::std::forward<_Arg>(__arg));
   }
 
   _CCCL_API void __swap(__impl& __that)
@@ -647,7 +660,7 @@ public:
     }
     else if (this->index() == __that.index())
     {
-      constexpr size_t __np = remove_cvref_t<__impl>::__size();
+      constexpr size_t __np = ::cuda::std::remove_cvref_t<__impl>::__size();
       __swap_value(integral_constant<size_t, __np - 1>{}, this->index(), *this, __that);
     }
     else

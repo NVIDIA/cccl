@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,9 +21,9 @@
 #endif // no system header
 
 #include <cuda/std/__algorithm/ranges_find_if.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__functional/invoke.h>
-#include <cuda/std/__functional/ranges_operations.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/projected.h>
 #include <cuda/std/__ranges/access.h>

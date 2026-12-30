@@ -23,13 +23,14 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// fpemu helpers are host/device functions and are not supported in tile mode.
+
 #include <cuda/fpemu>
 #include <cuda/std/cassert>
 #include <cuda/std/cmath>
 
 #include "test_macros.h"
-
-namespace cudax = cuda::experimental; // FP SDK lives in cuda::experimental (later cuda::)
 
 // Pi rounded to binary64. The Gauss-Legendre result is compared to this, so the
 // reference costs no precision the test could measure.
@@ -118,7 +119,7 @@ TEST_HOST_DEVICE_FUNC void check_pi(double one, int iters, double tol)
   assert(::cuda::std::fabs((got - kPi) / kPi) <= tol);
 }
 
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   // Every input below is derived from this seed, and a literal seed would make
   // the whole computation a constant expression: the host compiler would then be
@@ -137,15 +138,15 @@ TEST_FUNC void test()
 
   check_pi<double>(one, iters, tol); // control
 
-  check_pi<cudax::fp64emu>(one, iters, tol);
-  check_pi<cudax::fp64emu_high>(one, iters, tol);
-  check_pi<cudax::fp64emu_mid>(one, iters, tol);
-  check_pi<cudax::fp64emu_low>(one, iters, tol_low);
+  check_pi<cuda::fp64emu>(one, iters, tol);
+  check_pi<cuda::fp64emu_high>(one, iters, tol);
+  check_pi<cuda::fp64emu_mid>(one, iters, tol);
+  check_pi<cuda::fp64emu_low>(one, iters, tol_low);
 
-  check_pi<cudax::fp64emu_unpacked>(one, iters, tol);
-  check_pi<cudax::fp64emu_unpacked_high>(one, iters, tol);
-  check_pi<cudax::fp64emu_unpacked_mid>(one, iters, tol);
-  check_pi<cudax::fp64emu_unpacked_low>(one, iters, tol_low);
+  check_pi<cuda::fp64emu_unpacked>(one, iters, tol);
+  check_pi<cuda::fp64emu_unpacked_high>(one, iters, tol);
+  check_pi<cuda::fp64emu_unpacked_mid>(one, iters, tol);
+  check_pi<cuda::fp64emu_unpacked_low>(one, iters, tol_low);
 }
 
 int main(int, char**)

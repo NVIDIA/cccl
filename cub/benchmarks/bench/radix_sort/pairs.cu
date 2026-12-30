@@ -2,6 +2,14 @@
 // SPDX-License-Identifier: BSD-3
 
 #include <cub/device/device_radix_sort.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
+
+#include <thrust/device_vector.h>
+
+#include <cuda/__runtime/api_wrapper.h>
+
+#include <cstddef>
+#include <cstdint>
 
 #include <nvbench_helper.cuh>
 
@@ -52,7 +60,7 @@ void radix_sort_values(nvbench::state& state, nvbench::type_list<KeyT, ValueT, O
       cuda::execution::tune(policy_selector<KeyT, ValueT, OffsetT>{})
 #endif // !TUNE_BASE
     );
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       cub::DeviceRadixSort::SortPairs,
       "SortPairs failed",
       d_keys_in,

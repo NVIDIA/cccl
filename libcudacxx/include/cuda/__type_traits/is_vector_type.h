@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -45,7 +45,7 @@ using is_vector_type = ::cuda::std::bool_constant<is_vector_type_v<_Tp>>;
 template <class _Tp, class = void>
 inline constexpr bool is_extended_fp_vector_type_v = false;
 template <class _Tp>
-inline constexpr bool is_extended_fp_vector_type_v<_Tp, ::cuda::std::void_t<typename scalar_type<_Tp>::type>> =
+inline constexpr bool is_extended_fp_vector_type_v<_Tp, ::cuda::std::void_t<scalar_type_t<_Tp>>> =
   ::cuda::std::__is_ext_nv_fp_v<scalar_type_t<_Tp>>;
 
 template <class _Tp>

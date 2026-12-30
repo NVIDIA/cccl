@@ -1,7 +1,11 @@
 #include <thrust/copy.h>
-#include <thrust/execution_policy.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
+#include <thrust/execution_policy.h> // IWYU pragma: keep
+#include <thrust/host_vector.h> // IWYU pragma: keep
 
-#include <unittest/unittest.h>
+#include <cstddef> // IWYU pragma: keep
+
+#include <unittest/unittest.h> // IWYU pragma: keep
 
 #ifdef THRUST_TEST_DEVICE_SIDE
 template <typename ExecutionPolicy, typename Iterator1, typename Iterator2>
@@ -23,10 +27,10 @@ void TestCopyDevice(ExecutionPolicy exec, size_t n)
   copy_kernel<<<1, 1>>>(exec, d_src.begin(), d_src.end(), d_dst.begin());
   {
     cudaError_t const err = cudaDeviceSynchronize();
-    ASSERT_EQUAL(cudaSuccess, err);
+    REQUIRE(cudaSuccess == err);
   }
 
-  ASSERT_EQUAL(h_dst, d_dst);
+  REQUIRE(h_dst == d_dst);
 }
 
 template <typename T>
@@ -62,10 +66,10 @@ void TestCopyNDevice(ExecutionPolicy exec, size_t n)
   copy_n_kernel<<<1, 1>>>(exec, d_src.begin(), d_src.size(), d_dst.begin());
   {
     cudaError_t const err = cudaDeviceSynchronize();
-    ASSERT_EQUAL(cudaSuccess, err);
+    REQUIRE(cudaSuccess == err);
   }
 
-  ASSERT_EQUAL(h_dst, d_dst);
+  REQUIRE(h_dst == d_dst);
 }
 
 template <typename T>

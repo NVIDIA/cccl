@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -31,29 +31,36 @@
 #  include <cuda/__ptx/instructions/mbarrier_wait.h>
 #  include <cuda/__ptx/ptx_dot_variants.h>
 #  include <cuda/__ptx/ptx_helper_functions.h>
+#  include <cuda/std/__bit/popcount.h>
+#  include <cuda/std/__chrono/high_resolution_clock.h>
+
 #endif // _CCCL_CUDA_COMPILATION()
 #include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__barrier/barrier.h>
 #include <cuda/std/__barrier/empty_completion.h>
 #include <cuda/std/__barrier/poll_tester.h>
-#include <cuda/std/__bit/popcount.h>
 #include <cuda/std/__chrono/duration.h>
-#include <cuda/std/__chrono/high_resolution_clock.h>
 #include <cuda/std/__chrono/time_point.h>
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__host_stdlib/new>
-#include <cuda/std/__new/device_new.h>
+#include <cuda/std/__host_stdlib/new> // IWYU pragma: keep
+#include <cuda/std/__thread/poll.h>
 #include <cuda/std/cstdint>
 
 #include <nv/target>
 
-#if _CCCL_COMPILER(NVRTC)
-#  define _LIBCUDACXX_OFFSET_IS_ZERO(type, member) !(&(((type*) 0)->member))
-#else // ^^^ _CCCL_COMPILER(NVRTC) ^^^ / vvv !_CCCL_COMPILER(NVRTC) vvv
-#  define _LIBCUDACXX_OFFSET_IS_ZERO(type, member) !offsetof(type, member)
-#endif // _CCCL_COMPILER(NVRTC)
-
 #include <cuda/std/__cccl/prologue.h>
+
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::uint64_t* barrier_native_handle(barrier<thread_scope_block>& __b);
@@ -68,7 +75,7 @@ struct __block_scope_barrier_base
 template <>
 class barrier<thread_scope_block, ::cuda::std::__empty_completion> : public __block_scope_barrier_base
 {
-  using __barrier_base = ::cuda::std::__barrier_base<::cuda::std::__empty_completion, thread_scope_block>;
+  using __barrier_base _CCCL_NODEBUG = ::cuda::std::__barrier_base<::cuda::std::__empty_completion, thread_scope_block>;
   __barrier_base __barrier;
 
   _CCCL_DEVICE_API friend ::cuda::std::uint64_t* ::cuda::device::_LIBCUDACXX_ABI_NAMESPACE::barrier_native_handle(
@@ -76,6 +83,7 @@ class barrier<thread_scope_block, ::cuda::std::__empty_completion> : public __bl
 
   [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::uint64_t* __native_handle() const
   {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     return ::cuda::device::barrier_native_handle(const_cast<barrier&>(*this));
   }
 
@@ -85,7 +93,10 @@ class barrier<thread_scope_block, ::cuda::std::__empty_completion> : public __bl
   friend class ::cuda::std::__barrier_poll_tester_parity;
 
 public:
-  using arrival_token           = typename __barrier_base::arrival_token;
+  //! @brief The thread scope of the barrier.
+  static constexpr thread_scope scope = thread_scope_block;
+
+  using arrival_token           = __barrier_base::arrival_token;
   _CCCL_HIDE_FROM_ABI barrier() = default;
 
   barrier(const barrier&)            = delete;
@@ -94,8 +105,7 @@ public:
   _CCCL_HOST_DEVICE_API barrier(::cuda::std::ptrdiff_t __expected,
                                 ::cuda::std::__empty_completion __completion = ::cuda::std::__empty_completion())
   {
-    static_assert(_LIBCUDACXX_OFFSET_IS_ZERO(barrier<thread_scope_block>, __barrier),
-                  "fatal error: bad barrier layout");
+    static_assert(offsetof(barrier<thread_scope_block>, __barrier) == 0, "fatal error: bad barrier layout");
     init(this, __expected, __completion);
   }
 
@@ -167,13 +177,13 @@ private:
       return __barrier.arrive(__update);
     }
 
-    unsigned int __mask    = ::__activemask();
-    unsigned int __activeA = ::__match_any_sync(__mask, __update);
-    unsigned int __activeB = ::__match_any_sync(__mask, reinterpret_cast<::cuda::std::uintptr_t>(&__barrier));
-    unsigned int __active  = __activeA & __activeB;
-    int __inc              = static_cast<int>(::cuda::std::popcount(__active) * __update);
+    const unsigned int __mask    = ::__activemask();
+    const unsigned int __activeA = ::__match_any_sync(__mask, __update);
+    const unsigned int __activeB = ::__match_any_sync(__mask, reinterpret_cast<::cuda::std::uintptr_t>(&__barrier));
+    const unsigned int __active  = __activeA & __activeB;
+    const int __inc              = static_cast<int>(::cuda::std::popcount(__active) * __update);
 
-    int __leader = static_cast<int>(::__ffs(static_cast<int>(__active))) - 1;
+    const int __leader = ::__ffs(static_cast<int>(__active)) - 1;
     // All threads in mask synchronize here, establishing cummulativity to the __leader:
     ::__syncwarp(__mask);
     arrival_token __token = {};
@@ -440,52 +450,29 @@ public:
     wait(arrive());
   }
 
-private:
-#if _CCCL_CUDA_COMPILATION()
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void __arrive_and_drop_sm90()
-  {
-    if (::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::shared))
-    {
-      // TODO(bgruber): expose mbarrier.arrive_drop.shared in cuda::ptx
-      asm volatile("mbarrier.arrive_drop.shared.b64 _, [%0];" ::"r"(static_cast<::cuda::std::uint32_t>(
-        ::__cvta_generic_to_shared(&__barrier)))
-                   : "memory");
-      return;
-    }
-
-    _CCCL_ASSERT(!::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::cluster_shared),
-                 "barrier must be in cta shared or global memory, not other's block shared memory in the cluster");
-
-    __barrier.arrive_and_drop();
-  }
-
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void __arrive_and_drop_sm80()
-  {
-    // Fallback to slowpath on device
-    if (!::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::shared))
-    {
-      __barrier.arrive_and_drop();
-      return;
-    }
-
-    // TODO(bgruber): expose mbarrier.arrive_drop.shared in cuda::ptx
-    asm volatile("mbarrier.arrive_drop.shared.b64 _, [%0];" ::"r"(static_cast<::cuda::std::uint32_t>(
-      ::__cvta_generic_to_shared(&__barrier)))
-                 : "memory");
-  }
-#endif // _CCCL_CUDA_COMPILATION()
-
-public:
   _CCCL_HOST_DEVICE_API void arrive_and_drop()
   {
     NV_DISPATCH_TARGET(
       NV_PROVIDES_SM_90,
-      (__arrive_and_drop_sm90();),
+      (if (::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::shared)) {
+        (void) ::cuda::ptx::mbarrier_arrive_drop(
+          ::cuda::ptx::sem_release, ::cuda::ptx::scope_cta, ::cuda::ptx::space_shared, __native_handle(), 1);
+        return;
+      }),
       NV_PROVIDES_SM_80,
-      (__arrive_and_drop_sm80();),
-      // Fallback to slowpath on device
-      NV_ANY_TARGET,
-      (__barrier.arrive_and_drop();))
+      (if (::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::shared)) {
+        // TODO(bgruber): expose mbarrier.arrive_drop.shared in cuda::ptx
+        asm volatile("mbarrier.arrive_drop.shared.b64 _, [%0];" ::"r"(static_cast<::cuda::std::uint32_t>(
+          ::__cvta_generic_to_shared(&__barrier)))
+                     : "memory");
+        return;
+      }))
+    NV_IF_TARGET(
+      NV_PROVIDES_SM_90,
+      (_CCCL_ASSERT(!::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::cluster_shared),
+                    "barrier must be in cta shared or global memory, not other's block shared memory in the cluster");))
+    // fallback implementation
+    __barrier.arrive_and_drop();
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr ::cuda::std::ptrdiff_t max() noexcept
@@ -541,6 +528,15 @@ _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
   return reinterpret_cast<::cuda::std::uint64_t*>(&__b.__barrier);
 }
 _CCCL_END_NAMESPACE_CUDA_DEVICE
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

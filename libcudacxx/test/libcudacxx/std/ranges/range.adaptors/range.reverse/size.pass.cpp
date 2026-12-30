@@ -12,9 +12,11 @@
 // constexpr auto size() const requires sized_range<const V>;
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 #include <cuda/std/utility>
 
+#include "test_iterators.h"
 #include "test_macros.h"
 #include "types.h"
 

@@ -21,10 +21,16 @@
 #include <thrust/tabulate.h>
 #include <thrust/transform.h>
 
+#include <cuda/buffer>
+#include <cuda/std/cmath>
+#include <cuda/std/cstddef>
+#include <cuda/std/functional>
+
 #include <cuda/experimental/container.cuh>
 #include <cuda/experimental/memory_resource.cuh>
 #include <cuda/experimental/stream.cuh>
 
+#include <cstdlib>
 #include <iostream>
 
 namespace cudax = cuda::experimental;
@@ -50,7 +56,7 @@ struct generator
 int main()
 {
   // A CUDA stream on which to execute the vector addition kernel
-  cudax::stream stream{cuda::device_ref{0}};
+  const cudax::stream stream{cuda::device_ref{0}};
 
   // The execution policy we want to use to run all work on the same stream
   auto policy = thrust::cuda::par_nosync.on(stream.get());
@@ -81,7 +87,7 @@ int main()
 
   for (int i = 0; i < numElements; ++i)
   {
-    if (cuda::std::abs(h_A.get_unsynchronized(i) + h_B.get_unsynchronized(i) - h_C.get_unsynchronized(i)) > 1e-5)
+    if (cuda::std::abs(h_A.get_unsynchronized(i) + h_B.get_unsynchronized(i) - h_C.get_unsynchronized(i)) > 1e-5f)
     {
       std::cerr << "Result verification failed at element " << i << "\n";
       exit(EXIT_FAILURE);

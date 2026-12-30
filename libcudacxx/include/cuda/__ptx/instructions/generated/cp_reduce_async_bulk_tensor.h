@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_CP_REDUCE_ASYNC_BULK_TENSOR_H_
 #define _CUDA_PTX_GENERATED_CP_REDUCE_ASYNC_BULK_TENSOR_H_
@@ -22,7 +22,7 @@ __device__ static inline void cp_reduce_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -39,56 +39,56 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
   {
     asm("cp.reduce.async.bulk.tensor.1d.global.shared::cta.add.tile.bulk_group [%0, {%1}], [%2];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_min)
   {
     asm("cp.reduce.async.bulk.tensor.1d.global.shared::cta.min.tile.bulk_group [%0, {%1}], [%2];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_max)
   {
     asm("cp.reduce.async.bulk.tensor.1d.global.shared::cta.max.tile.bulk_group [%0, {%1}], [%2];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_inc)
   {
     asm("cp.reduce.async.bulk.tensor.1d.global.shared::cta.inc.tile.bulk_group [%0, {%1}], [%2];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_dec)
   {
     asm("cp.reduce.async.bulk.tensor.1d.global.shared::cta.dec.tile.bulk_group [%0, {%1}], [%2];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_and_op)
   {
     asm("cp.reduce.async.bulk.tensor.1d.global.shared::cta.and.tile.bulk_group [%0, {%1}], [%2];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_or_op)
   {
     asm("cp.reduce.async.bulk.tensor.1d.global.shared::cta.or.tile.bulk_group [%0, {%1}], [%2];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_xor_op)
   {
     asm("cp.reduce.async.bulk.tensor.1d.global.shared::cta.xor.tile.bulk_group [%0, {%1}], [%2];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
 }
@@ -110,7 +110,7 @@ __device__ static inline void cp_reduce_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -127,56 +127,56 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
   {
     asm("cp.reduce.async.bulk.tensor.2d.global.shared::cta.add.tile.bulk_group [%0, {%1, %2}], [%3];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_min)
   {
     asm("cp.reduce.async.bulk.tensor.2d.global.shared::cta.min.tile.bulk_group [%0, {%1, %2}], [%3];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_max)
   {
     asm("cp.reduce.async.bulk.tensor.2d.global.shared::cta.max.tile.bulk_group [%0, {%1, %2}], [%3];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_inc)
   {
     asm("cp.reduce.async.bulk.tensor.2d.global.shared::cta.inc.tile.bulk_group [%0, {%1, %2}], [%3];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_dec)
   {
     asm("cp.reduce.async.bulk.tensor.2d.global.shared::cta.dec.tile.bulk_group [%0, {%1, %2}], [%3];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_and_op)
   {
     asm("cp.reduce.async.bulk.tensor.2d.global.shared::cta.and.tile.bulk_group [%0, {%1, %2}], [%3];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_or_op)
   {
     asm("cp.reduce.async.bulk.tensor.2d.global.shared::cta.or.tile.bulk_group [%0, {%1, %2}], [%3];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_xor_op)
   {
     asm("cp.reduce.async.bulk.tensor.2d.global.shared::cta.xor.tile.bulk_group [%0, {%1, %2}], [%3];"
         :
-        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(__as_ptr_smem(__srcMem))
+        : "l"(__tensorMap), "r"(__tensorCoords[0]), "r"(__tensorCoords[1]), "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
 }
@@ -198,7 +198,7 @@ __device__ static inline void cp_reduce_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -219,7 +219,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_min)
@@ -230,7 +230,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_max)
@@ -241,7 +241,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_inc)
@@ -252,7 +252,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_dec)
@@ -263,7 +263,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_and_op)
@@ -274,7 +274,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_or_op)
@@ -285,7 +285,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_xor_op)
@@ -296,7 +296,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
 }
@@ -318,7 +318,7 @@ __device__ static inline void cp_reduce_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -340,7 +340,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_min)
@@ -352,7 +352,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_max)
@@ -364,7 +364,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_inc)
@@ -376,7 +376,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_dec)
@@ -388,7 +388,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_and_op)
@@ -400,7 +400,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_or_op)
@@ -412,7 +412,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_xor_op)
@@ -424,7 +424,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
 }
@@ -446,7 +446,7 @@ __device__ static inline void cp_reduce_async_bulk_tensor(
 */
 #if __cccl_ptx_isa >= 800
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -469,7 +469,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_min)
@@ -482,7 +482,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_max)
@@ -495,7 +495,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_inc)
@@ -508,7 +508,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_dec)
@@ -521,7 +521,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_and_op)
@@ -534,7 +534,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_or_op)
@@ -547,7 +547,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
   else if constexpr (__op == op_xor_op)
@@ -560,7 +560,7 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__srcMem))
+          "r"(::cuda::ptx::__as_ptr_smem(__srcMem))
         : "memory");
   }
 }
@@ -584,7 +584,7 @@ __device__ static inline void cp_reduce_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -684,7 +684,7 @@ __device__ static inline void cp_reduce_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <typename _B16, ::cuda::std::enable_if_t<sizeof(_B16) == 2, bool> = true, ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -817,7 +817,7 @@ __device__ static inline void cp_reduce_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -957,7 +957,7 @@ template <typename _B16,
           typename _B32,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true,
           ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -1126,7 +1126,7 @@ __device__ static inline void cp_reduce_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -1274,7 +1274,7 @@ template <typename _B16,
           typename _B32,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true,
           ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -1467,7 +1467,7 @@ __device__ static inline void cp_reduce_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -1623,7 +1623,7 @@ template <typename _B16,
           typename _B32,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true,
           ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -1840,7 +1840,7 @@ __device__ static inline void cp_reduce_async_bulk_tensor_override(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -2004,7 +2004,7 @@ template <typename _B16,
           typename _B32,
           ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true,
           ::cuda::ptx::dot_op _Op>
-_CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor_override(
+_CCCL_DEVICE_API void cp_reduce_async_bulk_tensor_override(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_t<_Op> __op,
@@ -2227,6 +2227,6 @@ _CCCL_DEVICE static inline void cp_reduce_async_bulk_tensor_override(
 }
 #endif // __cccl_ptx_isa >= 940
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_CP_REDUCE_ASYNC_BULK_TENSOR_H_

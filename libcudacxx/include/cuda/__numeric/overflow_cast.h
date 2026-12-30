@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,7 +24,6 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/is_integer.h>
-#include <cuda/std/__type_traits/is_signed.h>
 #include <cuda/std/__utility/cmp.h>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -33,8 +32,9 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 
 template <typename _From, typename _To>
 inline constexpr bool __is_integer_representable_v =
-  ::cuda::std::cmp_less_equal(::cuda::std::numeric_limits<_From>::max(), ::cuda::std::numeric_limits<_To>::max())
-  && ::cuda::std::cmp_greater_equal(::cuda::std::numeric_limits<_From>::min(), ::cuda::std::numeric_limits<_To>::min());
+  ::cuda::std::cmp_less_equal((::cuda::std::numeric_limits<_From>::max)(), (::cuda::std::numeric_limits<_To>::max)())
+  && ::cuda::std::cmp_greater_equal(
+    (::cuda::std::numeric_limits<_From>::min)(), (::cuda::std::numeric_limits<_To>::min)());
 
 //! @brief Casts a number \p __from to a number of type \p _To with overflow detection
 //! @param __from The number to cast
@@ -44,7 +44,7 @@ _CCCL_TEMPLATE(class _To, class _From)
 _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_To> _CCCL_AND ::cuda::std::__cccl_is_cv_integer_v<_From>)
 [[nodiscard]] _CCCL_API constexpr overflow_result<_To> overflow_cast(const _From& __from) noexcept
 {
-  bool __overflow = false;
+  bool __overflow = false; // NOLINT(misc-const-correctness)
   if constexpr (!__is_integer_representable_v<_From, _To>)
   {
     __overflow = !::cuda::std::in_range<_To>(__from);

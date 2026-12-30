@@ -16,13 +16,15 @@
 #include <cuda/__cccl_config>
 #include <cuda/std/__algorithm/max.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cuda/std/__cstddef/types.h>
 
 #include <algorithm>
 #include <vector>
@@ -60,7 +62,8 @@ public:
   {
     int old_size = static_cast<int>(parent.size());
     int new_size =
-      ::cuda::std::max(old_size + 1, static_cast<int>(old_size * growth_factor_numerator / growth_factor_denominator));
+      (::cuda::std::max) (old_size + 1,
+                          static_cast<int>(old_size * growth_factor_numerator / growth_factor_denominator));
     parent.resize(new_size);
     children.resize(new_size);
     for (int i = new_size - 1; i >= old_size; i--)

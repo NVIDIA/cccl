@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_RED_ASYNC_H_
 #define _CUDA_PTX_GENERATED_RED_ASYNC_H_
@@ -20,7 +20,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename = void>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_inc_t,
           ::cuda::std::uint32_t* __dest,
           const ::cuda::std::uint32_t& __value,
@@ -30,7 +30,9 @@ red_async(::cuda::ptx::op_inc_t,
   // __op == op_inc (due to parameter type constraint)
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.inc.u32  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)), "r"(__value), "r"(__as_ptr_remote_dsmem(__remote_bar))
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
+        "r"(__value),
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -49,7 +51,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename = void>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_dec_t,
           ::cuda::std::uint32_t* __dest,
           const ::cuda::std::uint32_t& __value,
@@ -59,7 +61,9 @@ red_async(::cuda::ptx::op_dec_t,
   // __op == op_dec (due to parameter type constraint)
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.dec.u32  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)), "r"(__value), "r"(__as_ptr_remote_dsmem(__remote_bar))
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
+        "r"(__value),
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -78,7 +82,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename = void>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_min_t,
           ::cuda::std::uint32_t* __dest,
           const ::cuda::std::uint32_t& __value,
@@ -88,7 +92,9 @@ red_async(::cuda::ptx::op_min_t,
   // __op == op_min (due to parameter type constraint)
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.min.u32  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)), "r"(__value), "r"(__as_ptr_remote_dsmem(__remote_bar))
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
+        "r"(__value),
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -107,7 +113,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename = void>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_max_t,
           ::cuda::std::uint32_t* __dest,
           const ::cuda::std::uint32_t& __value,
@@ -117,7 +123,9 @@ red_async(::cuda::ptx::op_max_t,
   // __op == op_max (due to parameter type constraint)
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.max.u32  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)), "r"(__value), "r"(__as_ptr_remote_dsmem(__remote_bar))
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
+        "r"(__value),
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -136,7 +144,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename = void>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_add_t,
           ::cuda::std::uint32_t* __dest,
           const ::cuda::std::uint32_t& __value,
@@ -146,7 +154,9 @@ red_async(::cuda::ptx::op_add_t,
   // __op == op_add (due to parameter type constraint)
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.add.u32  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)), "r"(__value), "r"(__as_ptr_remote_dsmem(__remote_bar))
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
+        "r"(__value),
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -165,7 +175,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename = void>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_min_t,
           ::cuda::std::int32_t* __dest,
           const ::cuda::std::int32_t& __value,
@@ -175,7 +185,9 @@ red_async(::cuda::ptx::op_min_t,
   // __op == op_min (due to parameter type constraint)
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.min.s32  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)), "r"(__value), "r"(__as_ptr_remote_dsmem(__remote_bar))
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
+        "r"(__value),
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -194,7 +206,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename = void>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_max_t,
           ::cuda::std::int32_t* __dest,
           const ::cuda::std::int32_t& __value,
@@ -204,7 +216,9 @@ red_async(::cuda::ptx::op_max_t,
   // __op == op_max (due to parameter type constraint)
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.max.s32  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)), "r"(__value), "r"(__as_ptr_remote_dsmem(__remote_bar))
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
+        "r"(__value),
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -223,7 +237,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename = void>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_add_t,
           ::cuda::std::int32_t* __dest,
           const ::cuda::std::int32_t& __value,
@@ -233,7 +247,9 @@ red_async(::cuda::ptx::op_add_t,
   // __op == op_add (due to parameter type constraint)
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.add.s32  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)), "r"(__value), "r"(__as_ptr_remote_dsmem(__remote_bar))
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
+        "r"(__value),
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -252,7 +268,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_and_op_t, _B32* __dest, const _B32& __value, ::cuda::std::uint64_t* __remote_bar)
 {
   // __type == type_b32 (due to parameter type constraint)
@@ -260,9 +276,9 @@ red_async(::cuda::ptx::op_and_op_t, _B32* __dest, const _B32& __value, ::cuda::s
   static_assert(sizeof(_B32) == 4, "");
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.and.b32  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)),
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
         "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__value)),
-        "r"(__as_ptr_remote_dsmem(__remote_bar))
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -281,7 +297,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_or_op_t, _B32* __dest, const _B32& __value, ::cuda::std::uint64_t* __remote_bar)
 {
   // __type == type_b32 (due to parameter type constraint)
@@ -289,9 +305,9 @@ red_async(::cuda::ptx::op_or_op_t, _B32* __dest, const _B32& __value, ::cuda::st
   static_assert(sizeof(_B32) == 4, "");
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.or.b32  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)),
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
         "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__value)),
-        "r"(__as_ptr_remote_dsmem(__remote_bar))
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -310,7 +326,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename _B32, ::cuda::std::enable_if_t<sizeof(_B32) == 4, bool> = true>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_xor_op_t, _B32* __dest, const _B32& __value, ::cuda::std::uint64_t* __remote_bar)
 {
   // __type == type_b32 (due to parameter type constraint)
@@ -318,9 +334,9 @@ red_async(::cuda::ptx::op_xor_op_t, _B32* __dest, const _B32& __value, ::cuda::s
   static_assert(sizeof(_B32) == 4, "");
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.xor.b32  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)),
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
         "r"(/*as_b32*/ *reinterpret_cast<const ::cuda::std::int32_t*>(&__value)),
-        "r"(__as_ptr_remote_dsmem(__remote_bar))
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -339,7 +355,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename = void>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_add_t,
           ::cuda::std::uint64_t* __dest,
           const ::cuda::std::uint64_t& __value,
@@ -349,7 +365,9 @@ red_async(::cuda::ptx::op_add_t,
   // __op == op_add (due to parameter type constraint)
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.add.u64  [%0], %1, [%2]; "
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)), "l"(__value), "r"(__as_ptr_remote_dsmem(__remote_bar))
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
+        "l"(__value),
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
@@ -367,7 +385,7 @@ __device__ static inline void red_async(
 */
 #if __cccl_ptx_isa >= 810
 template <typename = void>
-_CCCL_DEVICE static inline void
+_CCCL_DEVICE_API void
 red_async(::cuda::ptx::op_add_t,
           ::cuda::std::int64_t* __dest,
           const ::cuda::std::int64_t& __value,
@@ -377,11 +395,13 @@ red_async(::cuda::ptx::op_add_t,
   asm("red.async.relaxed.cluster.shared::cluster.mbarrier::complete_tx::bytes.add.u64  [%0], %1, [%2]; // .u64 "
       "intentional"
       :
-      : "r"(__as_ptr_remote_dsmem(__dest)), "l"(__value), "r"(__as_ptr_remote_dsmem(__remote_bar))
+      : "r"(::cuda::ptx::__as_ptr_remote_dsmem(__dest)),
+        "l"(__value),
+        "r"(::cuda::ptx::__as_ptr_remote_dsmem(__remote_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 810
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_RED_ASYNC_H_

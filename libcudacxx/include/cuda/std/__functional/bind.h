@@ -17,7 +17,7 @@
 
 #  include <cuda/std/detail/__config>
 
-#  if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#  ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #    pragma GCC system_header
 #  elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #    pragma clang system_header
@@ -41,10 +41,12 @@
 #  include <cuda/std/__type_traits/is_convertible.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/__type_traits/is_void.h>
+#  include <cuda/std/__type_traits/nat.h>
 #  include <cuda/std/__type_traits/remove_cv.h>
 #  include <cuda/std/__type_traits/remove_cvref.h>
 #  include <cuda/std/__type_traits/remove_reference.h>
 #  include <cuda/std/__utility/forward.h>
+#  include <cuda/std/__utility/integer_sequence.h>
 #  include <cuda/std/cstddef>
 #  include <cuda/std/tuple>
 
@@ -54,7 +56,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 template <class _Tp>
 struct is_bind_expression
-    : _If<is_same_v<_Tp, remove_cvref_t<_Tp>>, false_type, is_bind_expression<remove_cvref_t<_Tp>>>
+    : conditional_t<is_same_v<_Tp, remove_cvref_t<_Tp>>, false_type, is_bind_expression<remove_cvref_t<_Tp>>>
 {};
 
 template <class _Tp>
@@ -62,7 +64,7 @@ inline constexpr size_t is_bind_expression_v = is_bind_expression<_Tp>::value;
 
 template <class _Tp>
 struct is_placeholder
-    : _If<is_same_v<_Tp, remove_cvref_t<_Tp>>, integral_constant<int, 0>, is_placeholder<remove_cvref_t<_Tp>>>
+    : conditional_t<is_same_v<_Tp, remove_cvref_t<_Tp>>, integral_constant<int, 0>, is_placeholder<remove_cvref_t<_Tp>>>
 {};
 
 template <class _Tp>
@@ -110,7 +112,7 @@ __mu(_Ti& __ti, tuple<_Uj...>& __uj)
   return ::cuda::std::__mu_expand(__ti, __uj, __indices());
 }
 
-template <bool IsPh, class _Ti, class _Uj>
+template <bool _IsPh, class _Ti, class _Uj>
 struct __mu_return2
 {};
 
@@ -138,7 +140,7 @@ __mu(_Ti& __ti, _Uj&)
   return __ti;
 }
 
-template <class _Ti, bool IsReferenceWrapper, bool IsBindEx, bool IsPh, class _TupleUj>
+template <class _Ti, bool _IsReferenceWrapper, bool _IsBindEx, bool _IsPh, class _TupleUj>
 struct __mu_return_impl;
 
 template <bool _Invocable, class _Ti, class... _Uj>

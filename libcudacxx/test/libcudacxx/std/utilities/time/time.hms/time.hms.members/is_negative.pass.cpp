@@ -15,6 +15,7 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/chrono>
+#include <cuda/std/ratio>
 
 #include "test_macros.h"
 

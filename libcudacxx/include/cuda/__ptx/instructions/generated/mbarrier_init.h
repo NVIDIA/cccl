@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_MBARRIER_INIT_H_
 #define _CUDA_PTX_GENERATED_MBARRIER_INIT_H_
@@ -15,9 +15,9 @@ __device__ static inline void mbarrier_init(
 */
 #if __cccl_ptx_isa >= 700
 template <typename = void>
-_CCCL_DEVICE static inline void mbarrier_init(::cuda::std::uint64_t* __addr, const ::cuda::std::uint32_t& __count)
+_CCCL_DEVICE_API void mbarrier_init(::cuda::std::uint64_t* __addr, const ::cuda::std::uint32_t& __count)
 {
-  asm("mbarrier.init.shared.b64 [%0], %1;" : : "r"(__as_ptr_smem(__addr)), "r"(__count) : "memory");
+  asm("mbarrier.init.shared.b64 [%0], %1;" : : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "r"(__count) : "memory");
 }
 #endif // __cccl_ptx_isa >= 700
 
@@ -32,7 +32,7 @@ __device__ static inline void mbarrier_init(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_layout _Layout>
-_CCCL_DEVICE static inline void mbarrier_init(
+_CCCL_DEVICE_API void mbarrier_init(
   ::cuda::ptx::layout_t<_Layout> __layout, ::cuda::std::uint64_t* __addr, const ::cuda::std::uint32_t& __count)
 {
   static_assert(__layout == layout_v0 || __layout == layout_v1, "");
@@ -47,6 +47,6 @@ _CCCL_DEVICE static inline void mbarrier_init(
 }
 #endif // __cccl_ptx_isa >= 940
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_MBARRIER_INIT_H_

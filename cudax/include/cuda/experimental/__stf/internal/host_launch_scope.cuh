@@ -21,7 +21,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,31 +29,39 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+
 #include <cuda/experimental/__stf/internal/backend_ctx.cuh>
 #include <cuda/experimental/__stf/internal/ctx_resource.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/instance_id.cuh>
 #include <cuda/experimental/__stf/internal/logical_data.cuh>
 #include <cuda/experimental/__stf/internal/task_dep.cuh>
 #include <cuda/experimental/__stf/internal/task_statistics.cuh>
 #include <cuda/experimental/__stf/internal/thread_hierarchy.cuh>
 #include <cuda/experimental/__stf/internal/void_interface.cuh>
-#include <cuda/experimental/__stf/utility/scope_guard.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/exception_policy.cuh>
 
 #include <memory>
+#include <string>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
 class graph_ctx;
 class stream_ctx;
 
-namespace reserved
-{
 /**
  * @brief Opaque handle passed to untyped host_launch callbacks.
  *
  * Provides indexed access to dependency data and optional user data.
- * Used by the C/Python bindings and the C++ untyped dispatch path
- * (lambdas taking `host_launch_deps&`).
+ * For dependencies added with `add_deps()`, use a callback taking
+ * `cuda::experimental::stf::host_launch_deps&` and retrieve each instance
+ * by its index in the order the dependencies were added.
  */
 class host_launch_deps
 {
@@ -104,7 +112,7 @@ public:
 
 private:
   template <typename, bool, typename...>
-  friend class host_launch_scope;
+  friend class reserved::host_launch_scope;
 
   ::std::vector<logical_data_untyped> lds_;
   ::std::vector<instance_id_t> ids_;
@@ -112,32 +120,8 @@ private:
   void (*dtor_)(void*) = nullptr; // optional destructor for user_data_buf_ contents
 };
 
-//! \brief Resource wrapper for managing host callback arguments
-//!
-//! This manages the memory allocated for host callback arguments using the
-//! ctx_resource system instead of manual delete in each callback.
-template <typename WrapperType>
-class host_callback_args_resource : public ctx_resource
+namespace reserved
 {
-public:
-  explicit host_callback_args_resource(WrapperType* wrapper)
-      : wrapper_(wrapper)
-  {}
-
-  bool can_release_in_callback() const noexcept override
-  {
-    return true;
-  }
-
-  void release_in_callback() noexcept override
-  {
-    delete wrapper_;
-  }
-
-private:
-  WrapperType* wrapper_;
-};
-
 /**
  * @brief Result of `host_launch` (below)
  *
@@ -251,15 +235,22 @@ public:
 
     cudaEvent_t start_event = nullptr, end_event = nullptr;
 
+    // The timing events are released on every path. A failing destroy leaks that event and is
+    // reported; the guard is noexcept, so it cannot become a second exception. One policy per
+    // release, so a failure on the first does not skip the second.
     SCOPE(exit)
     {
       if (start_event)
       {
-        cuda_safe_call(cudaEventDestroy(start_event));
+        sump::notify->*[&] {
+          cuda_try<cudaEventDestroy>(start_event);
+        };
       }
       if (end_event)
       {
-        cuda_safe_call(cudaEventDestroy(end_event));
+        sump::notify->*[&] {
+          cuda_try<cudaEventDestroy>(end_event);
+        };
       }
     };
 
@@ -275,23 +266,7 @@ public:
       {
         if (start_event && end_event)
         {
-          // Inside the noexcept SCOPE body; keep cuda_safe_call so a CUDA
-          // error aborts rather than throwing through the guard.
-          cuda_safe_call(cudaEventRecord(end_event, t.get_stream()));
-          cuda_safe_call(cudaEventSynchronize(end_event));
-
-          float milliseconds = 0;
-          cuda_safe_call(cudaEventElapsedTime(&milliseconds, start_event, end_event));
-
-          if (dot.is_tracing())
-          {
-            dot.template add_vertex_timing<typename Ctx::task_type>(t, milliseconds, -1);
-          }
-
-          if (statistics.is_calibrating())
-          {
-            statistics.log_task_time(t, milliseconds);
-          }
+          statistics.record_task_timing(t, start_event, end_event, t.get_stream(), dot);
         }
       }
       t.clear();
@@ -339,7 +314,7 @@ public:
       auto callback = [](void* raw) {
         // The CUDA runtime calls this back, so an exception thrown by the user code must not
         // leave it.
-        on_throw(::std::abort) << [raw] {
+        sump::abort->*[&] {
           auto* w = static_cast<decltype(resolved.get())>(raw);
           SCOPE(exit)
           {
@@ -354,23 +329,29 @@ public:
 
       if constexpr (::cuda::std::is_same_v<Ctx, graph_ctx>)
       {
-        cudaHostNodeParams params = {.fn = callback, .userData = resolved.get()};
+        // Register *before* the node references the args, so there is no window in which a
+        // live graph node points at a freed payload. The resource is non-owning until the
+        // release() below runs, so a throw from add_resource() leaves this unique_ptr as the
+        // owner and it frees correctly -- no node exists yet on that path.
+        using wrapper_type = ::cuda::std::remove_reference_t<decltype(*resolved)>;
+        auto* args         = resolved.get();
+        ctx.add_resource(::std::make_shared<callback_args_resource<wrapper_type>>(args));
+        // Registration succeeded, so the context is the owner now. Release here rather than
+        // after the branch: if cudaGraphAddHostNode below throws, this unique_ptr must no
+        // longer own the payload, or it would free what the registered resource also frees.
+        resolved.release();
+        cudaHostNodeParams params = {.fn = callback, .userData = args};
         auto lock                 = t.lock_ctx_graph();
         t.get_node()              = cuda_try<cudaGraphAddHostNode>(t.get_ctx_graph(), nullptr, 0, &params);
-        // The node now references the args; hand ownership to a ctx resource
-        // that deletes them (in release_in_callback) when the ctx is released.
-        using wrapper_type = ::cuda::std::remove_reference_t<decltype(*resolved)>;
-        ctx.add_resource(::std::make_shared<host_callback_args_resource<wrapper_type>>(resolved.get()));
       }
       else
       {
         // For a stream the callback owns the args once the launch succeeds.
         cuda_try<cudaLaunchHostFunc>(t.get_stream(), callback, resolved.get());
       }
-      // Ownership has transferred (to the ctx resource for graph, or to the
-      // callback for stream). These enqueues are asynchronous, so on a throw
-      // above the callback has not run and the unique_ptr still owns the args;
-      // release it now that ownership has moved on.
+      // No-op on the graph path (released above). On the stream path the callback owns the
+      // args once the launch succeeded; the enqueue is asynchronous, so on a throw above the
+      // callback has not run and this unique_ptr is still the sole owner.
       resolved.release();
     }
     else
@@ -389,7 +370,7 @@ public:
       auto wrapper = ::std::make_unique<::std::pair<Fun, decltype(payload)>>(::cuda::std::forward<Fun>(f), mv(payload));
 
       auto callback = [](void* untyped_wrapper) {
-        on_throw(::std::abort) << [untyped_wrapper] {
+        sump::abort->*[&] {
           auto w = static_cast<decltype(wrapper.get())>(untyped_wrapper);
           SCOPE(exit)
           {
@@ -419,18 +400,28 @@ public:
 
       if constexpr (::cuda::std::is_same_v<Ctx, graph_ctx>)
       {
-        cudaHostNodeParams params = {.fn = callback, .userData = wrapper.get()};
+        // Register *before* the node references the args, so there is no window in which a
+        // live graph node points at a freed payload. The resource is non-owning until the
+        // release() below runs, so a throw from add_resource() leaves this unique_ptr as the
+        // owner and it frees correctly -- no node exists yet on that path.
+        using wrapper_type = ::cuda::std::remove_reference_t<decltype(*wrapper)>;
+        auto* args         = wrapper.get();
+        ctx.add_resource(::std::make_shared<callback_args_resource<wrapper_type>>(args));
+        // Registration succeeded, so the context is the owner now. Release here rather than
+        // after the branch: if cudaGraphAddHostNode below throws, this unique_ptr must no
+        // longer own the payload, or it would free what the registered resource also frees.
+        // No-op on the graph path (released above); owns the stream path until launch succeeded.
+        wrapper.release();
+        cudaHostNodeParams params = {.fn = callback, .userData = args};
         auto lock                 = t.lock_ctx_graph();
         t.get_node()              = cuda_try<cudaGraphAddHostNode>(t.get_ctx_graph(), nullptr, 0, &params);
-        // Transfer ownership only after the node references the args, so a throw
-        // from cudaGraphAddHostNode leaves the unique_ptr as the sole owner.
-        using wrapper_type = ::cuda::std::remove_reference_t<decltype(*wrapper)>;
-        ctx.add_resource(::std::make_shared<host_callback_args_resource<wrapper_type>>(wrapper.get()));
       }
       else
       {
         cuda_try<cudaLaunchHostFunc>(t.get_stream(), callback, wrapper.get());
       }
+      // Empty already on the graph path (ownership moved into the resource); this releases
+      // only on the stream path, where the callback owns the args once the launch succeeded.
       wrapper.release();
     }
   }

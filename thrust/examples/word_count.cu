@@ -1,9 +1,7 @@
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
-#include <thrust/host_vector.h>
 #include <thrust/inner_product.h>
-#include <thrust/reduce.h>
 
+#include <cuda/std/functional>
 #include <cuda/std/iterator> // Required for std::begin/std::end
 
 #include <iostream>
@@ -68,10 +66,10 @@ int main()
   std::cout << raw_input << "\n";
 
   // transfer to device
-  thrust::device_vector<char> input(cuda::std::begin(raw_input), cuda::std::end(raw_input));
+  const thrust::device_vector<char> input(cuda::std::begin(raw_input), cuda::std::end(raw_input));
 
   // count words
-  int wc = word_count(input);
+  const int wc = word_count(input);
 
   std::cout << "Text sample contains " << wc << " words\n";
 

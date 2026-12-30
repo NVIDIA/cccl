@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,6 +23,7 @@
 
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__floating_point/fp.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/is_integral.h>
 
@@ -46,7 +47,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float erf(float __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ERFF)
+#ifdef _CCCL_BUILTIN_ERFF
   return _CCCL_BUILTIN_ERFF(__x);
 #else // ^^^ _CCCL_BUILTIN_ERFF ^^^ / vvv !_CCCL_BUILTIN_ERFF vvv
   return ::erff(__x);
@@ -55,7 +56,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float erff(float __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ERFF)
+#ifdef _CCCL_BUILTIN_ERFF
   return _CCCL_BUILTIN_ERFF(__x);
 #else // ^^^ _CCCL_BUILTIN_ERFF ^^^ / vvv !_CCCL_BUILTIN_ERFF vvv
   return ::erff(__x);
@@ -64,7 +65,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double erf(double __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ERF)
+#ifdef _CCCL_BUILTIN_ERF
   return _CCCL_BUILTIN_ERF(__x);
 #else // ^^^ _CCCL_BUILTIN_ERF ^^^ / vvv !_CCCL_BUILTIN_ERF vvv
   return ::erf(__x);
@@ -74,7 +75,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #if _CCCL_HAS_LONG_DOUBLE()
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline long double erf(long double __x) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ERFL)
+#  ifdef _CCCL_BUILTIN_ERFL
   return _CCCL_BUILTIN_ERFL(__x);
 #  else // ^^^ _CCCL_BUILTIN_ERFL ^^^ / vvv !_CCCL_BUILTIN_ERFL vvv
   return ::erfl(__x);
@@ -83,7 +84,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline long double erfl(long double __x) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ERFL)
+#  ifdef _CCCL_BUILTIN_ERFL
   return _CCCL_BUILTIN_ERFL(__x);
 #  else // ^^^ _CCCL_BUILTIN_ERFL ^^^ / vvv !_CCCL_BUILTIN_ERFL vvv
   return ::erfl(__x);
@@ -92,18 +93,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half erf(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp erf(_Tp __x) noexcept
 {
-  return ::__float2half(::cuda::std::erf(::__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::erf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 erf(__nv_bfloat16 __x) noexcept
-{
-  return ::__float2bfloat16(::cuda::std::erf(::__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(is_integral_v<_Tp>)
@@ -128,7 +124,7 @@ _CCCL_REQUIRES(is_integral_v<_Tp>)
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float erfc(float __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ERFCF)
+#ifdef _CCCL_BUILTIN_ERFCF
   return _CCCL_BUILTIN_ERFCF(__x);
 #else // ^^^ _CCCL_BUILTIN_ERFCF ^^^ / vvv !_CCCL_BUILTIN_ERFCF vvv
   return ::erfcf(__x);
@@ -137,7 +133,7 @@ _CCCL_REQUIRES(is_integral_v<_Tp>)
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float erfcf(float __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ERFCF)
+#ifdef _CCCL_BUILTIN_ERFCF
   return _CCCL_BUILTIN_ERFCF(__x);
 #else // ^^^ _CCCL_BUILTIN_ERFCF ^^^ / vvv !_CCCL_BUILTIN_ERFCF vvv
   return ::erfcf(__x);
@@ -146,7 +142,7 @@ _CCCL_REQUIRES(is_integral_v<_Tp>)
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double erfc(double __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ERFC)
+#ifdef _CCCL_BUILTIN_ERFC
   return _CCCL_BUILTIN_ERFC(__x);
 #else // ^^^ _CCCL_BUILTIN_ERFC ^^^ / vvv !_CCCL_BUILTIN_ERFC vvv
   return ::erfc(__x);
@@ -156,7 +152,7 @@ _CCCL_REQUIRES(is_integral_v<_Tp>)
 #if _CCCL_HAS_LONG_DOUBLE()
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline long double erfc(long double __x) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ERFCL)
+#  ifdef _CCCL_BUILTIN_ERFCL
   return _CCCL_BUILTIN_ERFCL(__x);
 #  else // ^^^ _CCCL_BUILTIN_ERFCL ^^^ / vvv !_CCCL_BUILTIN_ERFCL vvv
   return ::erfcl(__x);
@@ -165,7 +161,7 @@ _CCCL_REQUIRES(is_integral_v<_Tp>)
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline long double erfcl(long double __x) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ERFCL)
+#  ifdef _CCCL_BUILTIN_ERFCL
   return _CCCL_BUILTIN_ERFCL(__x);
 #  else // ^^^ _CCCL_BUILTIN_ERFCL ^^^ / vvv !_CCCL_BUILTIN_ERFCL vvv
   return ::erfcl(__x);
@@ -174,18 +170,13 @@ _CCCL_REQUIRES(is_integral_v<_Tp>)
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half erfc(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp erfc(_Tp __x) noexcept
 {
-  return ::__float2half(::cuda::std::erfc(::__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::erfc(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 erfc(__nv_bfloat16 __x) noexcept
-{
-  return ::__float2bfloat16(::cuda::std::erfc(::__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(is_integral_v<_Tp>)

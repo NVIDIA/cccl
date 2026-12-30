@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,10 +28,11 @@
 #include <cuda/std/__cmath/fma.h>
 #include <cuda/std/__cmath/hyperbolic_functions.h>
 #include <cuda/std/__cmath/isfinite.h>
-#include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__cmath/isnan.h>
-#include <cuda/std/__cmath/trigonometric_functions.h>
 #include <cuda/std/__complex/complex.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
+#include <cuda/std/cstdint>
 #include <cuda/std/limits>
 #include <cuda/std/numbers>
 
@@ -41,8 +42,9 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 // sinh
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> sinh(const complex<_Tp>& __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> sinh(const complex<_Tp>& __x) noexcept
 {
   // Need to distinguish +-0.0, use signbit rather than >
   const bool __x_neg = ::cuda::std::signbit(__x.real());
@@ -165,25 +167,19 @@ template <class _Tp>
 
 // We have performance issues with extended floating point types
 #if _LIBCUDACXX_HAS_NVFP16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__half> sinh(const complex<__half>& __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> sinh(const complex<_Tp>& __x) noexcept
 {
-  return complex<__half>{::cuda::std::sinh(complex<float>{__x})};
+  return complex<_Tp>{::cuda::std::sinh(complex<float>{__x})};
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if _LIBCUDACXX_HAS_NVBF16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__nv_bfloat16> sinh(const complex<__nv_bfloat16>& __x) noexcept
-{
-  return complex<__nv_bfloat16>{::cuda::std::sinh(complex<float>{__x})};
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
-
 // cosh
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> cosh(const complex<_Tp>& __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> cosh(const complex<_Tp>& __x) noexcept
 {
   // Need to distinguish +-0.0, use signbit rather than >
   const bool __x_neg = ::cuda::std::signbit(__x.real());
@@ -315,25 +311,19 @@ template <class _Tp>
 
 // We have performance issues with extended floating point types
 #if _LIBCUDACXX_HAS_NVFP16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__half> cosh(const complex<__half>& __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> cosh(const complex<_Tp>& __x) noexcept
 {
-  return complex<__half>{::cuda::std::cosh(complex<float>{__x})};
+  return complex<_Tp>{::cuda::std::cosh(complex<float>{__x})};
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if _LIBCUDACXX_HAS_NVBF16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__nv_bfloat16> cosh(const complex<__nv_bfloat16>& __x) noexcept
-{
-  return complex<__nv_bfloat16>{::cuda::std::cosh(complex<float>{__x})};
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
-
 // tanh
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> tanh(const complex<_Tp>& __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> tanh(const complex<_Tp>& __x) noexcept
 {
   const _Tp __real_x_abs = ::cuda::std::fabs(__x.real());
   _Tp __imag_x           = __x.imag();
@@ -432,20 +422,13 @@ template <class _Tp>
 
 // We have performance issues with extended floating point types
 #if _LIBCUDACXX_HAS_NVFP16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__half> tanh(const complex<__half>& __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> tanh(const complex<_Tp>& __x) noexcept
 {
-  return complex<__half>{::cuda::std::tanh(complex<float>{__x})};
+  return complex<_Tp>{::cuda::std::tanh(complex<float>{__x})};
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__nv_bfloat16> tanh(const complex<__nv_bfloat16>& __x) noexcept
-{
-  return complex<__nv_bfloat16>{::cuda::std::tanh(complex<float>{__x})};
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

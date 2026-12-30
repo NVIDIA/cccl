@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,6 +20,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__fwd/get.h>
 #include <cuda/std/__fwd/variant.h>
 #include <cuda/std/__memory/addressof.h>
@@ -31,7 +32,6 @@
 #include <cuda/std/__variant/bad_variant_access.h>
 #include <cuda/std/__variant/variant.h>
 #include <cuda/std/__variant/variant_access.h>
-#include <cuda/std/__variant/variant_match.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -57,7 +57,7 @@ template <size_t _Ip, class _Vp>
   {
     ::cuda::std::__throw_bad_variant_access();
   }
-  return __variant::__get_alt<_Ip>(::cuda::std::forward<_Vp>(__v)).__value;
+  return ::cuda::std::__variant_detail::__access::__variant::__get_alt<_Ip>(::cuda::std::forward<_Vp>(__v)).__value;
 }
 
 template <size_t _Ip, class... _Types>
@@ -127,7 +127,7 @@ template <size_t _Ip, class _Vp>
 {
   using __variant_detail::__access::__variant;
   return __v && ::cuda::std::__holds_alternative<_Ip>(*__v)
-         ? ::cuda::std::addressof(__variant::__get_alt<_Ip>(*__v).__value)
+         ? ::cuda::std::addressof(::cuda::std::__variant_detail::__access::__variant::__get_alt<_Ip>(*__v).__value)
          : nullptr;
 }
 
@@ -170,7 +170,7 @@ template <size_t _Ip, class _Vp>
 [[nodiscard]] _CCCL_API constexpr auto&& __unchecked_get(_Vp&& __v) noexcept
 {
   using __variant_detail::__access::__variant;
-  return __variant::__get_alt<_Ip>(::cuda::std::forward<_Vp>(__v)).__value;
+  return ::cuda::std::__variant_detail::__access::__variant::__get_alt<_Ip>(::cuda::std::forward<_Vp>(__v)).__value;
 }
 
 template <class _Tp, class... _Types>

@@ -10,7 +10,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
 #include <random>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 
@@ -31,10 +34,10 @@ int main()
   constexpr double kSofteningSquared = 1e-3;
   constexpr double kG                = 6.67259e-11;
 
-  size_t BODY_CNT = 4096;
+  const size_t BODY_CNT = 4096;
 
-  double dt    = 0.1;
-  size_t NITER = 25;
+  double dt          = 0.1;
+  const size_t NITER = 25;
 
   context ctx = graph_ctx();
 
@@ -62,11 +65,11 @@ int main()
     p.acc[2] = 0.0;
   }
 
-  auto h_particles = ctx.logical_data(make_slice(&particles[0], BODY_CNT));
+  auto h_particles = ctx.logical_data(make_slice(particles.data(), BODY_CNT));
 
-  ctx.repeat(NITER)->*[&](context ctx, size_t) {
+  ctx.repeat(NITER)->*[&](context repeat_ctx, size_t) {
     // Compute accelerations
-    ctx.parallel_for(h_particles.shape(), h_particles.rw())->*[=] _CCCL_DEVICE __host__(size_t i, slice<body> p) {
+    repeat_ctx.parallel_for(h_particles.shape(), h_particles.rw())->*[=] _CCCL_DEVICE __host__(size_t i, slice<body> p) {
       double acc[3];
       for (size_t k = 0; k < 3; k++)
       {
@@ -83,8 +86,8 @@ int main()
             d[k] = p(j).pos[k] - p(i).pos[k];
           }
 
-          double dist     = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + kSofteningSquared;
-          double dist_inv = 1.0 / sqrt(dist);
+          const double dist     = (d[0] * d[0]) + (d[1] * d[1]) + (d[2] * d[2]) + kSofteningSquared;
+          const double dist_inv = 1.0 / sqrt(dist);
 
           for (size_t k = 0; k < 3; k++)
           {
@@ -100,7 +103,7 @@ int main()
     };
 
     // Update velocity and positions
-    ctx.parallel_for(h_particles.shape(), h_particles.rw())->*[=] __host__ __device__(size_t i, slice<body> p) {
+    repeat_ctx.parallel_for(h_particles.shape(), h_particles.rw())->*[=] __host__ __device__(size_t i, slice<body> p) {
       for (size_t k = 0; k < 3; k++)
       {
         p(i).vel[k] += p(i).acc[k] * dt;
@@ -111,9 +114,9 @@ int main()
         p(i).pos[k] += p(i).vel[k] * dt;
       }
 
-      for (size_t k = 0; k < 3; k++)
+      for (auto& a : p(i).acc)
       {
-        p(i).acc[k] = 0.0;
+        a = 0.0;
       }
     };
   };

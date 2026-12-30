@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,6 +24,7 @@
 #include <cuda/std/__concepts/arithmetic.h>
 #include <cuda/std/__concepts/assignable.h>
 #include <cuda/std/__concepts/common_reference_with.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/constructible.h>
 #include <cuda/std/__concepts/convertible_to.h>
 #include <cuda/std/__concepts/copyable.h>
@@ -32,6 +33,7 @@
 #include <cuda/std/__concepts/invocable.h>
 #include <cuda/std/__concepts/movable.h>
 #include <cuda/std/__concepts/predicate.h>
+#include <cuda/std/__concepts/referenceable.h>
 #include <cuda/std/__concepts/regular.h>
 #include <cuda/std/__concepts/relation.h>
 #include <cuda/std/__concepts/same_as.h>
@@ -40,18 +42,17 @@
 #include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__iterator/incrementable_traits.h>
 #include <cuda/std/__iterator/iter_move.h>
+#include <cuda/std/__iterator/iterator_tag.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/__type_traits/add_pointer.h>
 #include <cuda/std/__type_traits/common_reference.h>
-#include <cuda/std/__type_traits/conjunction.h>
 #include <cuda/std/__type_traits/decay.h>
-#include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/enable_if.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/remove_cv.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
-#include <cuda/std/__type_traits/void_t.h>
-#include <cuda/std/__utility/forward.h>
+#include <cuda/std/__type_traits/void_t.h> // IWYU pragma: keep
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -116,7 +117,7 @@ concept incrementable = regular<_Ip> && weakly_incrementable<_Ip> && requires(_I
 // [iterator.concept.iterator]
 template <class _Ip>
 concept input_or_output_iterator = requires(_Ip __i) {
-  { *__i } -> __can_reference;
+  { *__i } -> __referenceable;
 } && weakly_incrementable<_Ip>;
 
 // [iterator.concept.sentinel]
@@ -326,20 +327,18 @@ concept __indirectly_regular_binary_invocable =
 
 // [iterator.concept.readable]
 template <class _In>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirectly_readable_impl_,
-  requires(const _In __i)(
-    typename(iter_value_t<_In>),
-    typename(iter_reference_t<_In>),
-    typename(iter_rvalue_reference_t<_In>),
-    requires(same_as<iter_reference_t<_In>, decltype(*__i)>),
-    requires(same_as<iter_rvalue_reference_t<_In>, decltype(::cuda::std::ranges::iter_move(__i))>),
-    requires(common_reference_with<iter_reference_t<_In>&&, iter_value_t<_In>&>),
-    requires(common_reference_with<iter_reference_t<_In>&&, iter_rvalue_reference_t<_In>&&>),
-    requires(common_reference_with<iter_rvalue_reference_t<_In>&&, const iter_value_t<_In>&>)));
+_CCCL_CONCEPT __indirectly_readable_impl = _CCCL_REQUIRES_EXPR((_In), const _In __i)(
+  typename(iter_value_t<_In>),
+  typename(iter_reference_t<_In>),
+  typename(iter_rvalue_reference_t<_In>),
+  _Same_as(iter_reference_t<_In>)(*__i),
+  _Same_as(iter_rvalue_reference_t<_In>)::cuda::std::ranges::iter_move(__i),
+  requires(common_reference_with<iter_reference_t<_In>&&, iter_value_t<_In>&>),
+  requires(common_reference_with<iter_reference_t<_In>&&, iter_rvalue_reference_t<_In>&&>),
+  requires(common_reference_with<iter_rvalue_reference_t<_In>&&, const iter_value_t<_In>&>));
 
 template <class _In>
-_CCCL_CONCEPT indirectly_readable = _CCCL_FRAGMENT(__indirectly_readable_impl_, remove_cvref_t<_In>);
+_CCCL_CONCEPT indirectly_readable = __indirectly_readable_impl<remove_cvref_t<_In>>;
 
 template <class _Tp>
 using iter_common_reference_t =
@@ -361,17 +360,13 @@ template <class _Tp>
 _CCCL_CONCEPT __signed_integer_like = signed_integral<_Tp>;
 
 template <class _Ip>
-_CCCL_CONCEPT_FRAGMENT(
-  __weakly_incrementable_,
-  requires(_Ip __i)(typename(iter_difference_t<_Ip>),
-                    requires(!same_as<_Ip, bool>),
-                    requires(movable<_Ip>),
-                    requires(__signed_integer_like<iter_difference_t<_Ip>>),
-                    requires(same_as<_Ip&, decltype(++__i)>),
-                    (__i++)));
-
-template <class _Ip>
-_CCCL_CONCEPT weakly_incrementable = _CCCL_FRAGMENT(__weakly_incrementable_, _Ip);
+_CCCL_CONCEPT weakly_incrementable = _CCCL_REQUIRES_EXPR((_Ip), _Ip __i)(
+  typename(iter_difference_t<_Ip>),
+  requires(!same_as<_Ip, bool>),
+  requires(movable<_Ip>),
+  requires(__signed_integer_like<iter_difference_t<_Ip>>),
+  _Same_as(_Ip&)(++__i),
+  (__i++));
 
 // [iterator.concept.inc]
 template <class _Ip>
@@ -380,77 +375,52 @@ _CCCL_CONCEPT incrementable = _CCCL_REQUIRES_EXPR((_Ip), _Ip __i)(
   requires(weakly_incrementable<_Ip>),
   // Requirement is unevaluated, not sure why clang-tidy complains
   // NOLINTNEXTLINE(bugprone-pointer-arithmetic-on-polymorphic-object)
-  requires(same_as<_Ip, decltype(__i++)>));
+  _Same_as(_Ip) __i++);
 
 // [iterator.concept.iterator]
 template <class _Ip>
-_CCCL_CONCEPT_FRAGMENT(
-  __input_or_output_iterator_,
-  requires(_Ip __i)(requires(weakly_incrementable<_Ip>), requires(__can_reference<decltype(*__i)>)));
-
-template <class _Ip>
-_CCCL_CONCEPT input_or_output_iterator = _CCCL_FRAGMENT(__input_or_output_iterator_, _Ip);
+_CCCL_CONCEPT input_or_output_iterator =
+  _CCCL_REQUIRES_EXPR((_Ip), _Ip __i)(requires(weakly_incrementable<_Ip>), _Satisfies(__referenceable)(*__i));
 
 // [iterator.concept.sentinel]
 template <class _Sp, class _Ip>
-_CCCL_CONCEPT_FRAGMENT(__sentinel_for_,
-                       requires()(requires(semiregular<_Sp>),
-                                  requires(input_or_output_iterator<_Ip>),
-                                  requires(__weakly_equality_comparable_with<_Sp, _Ip>)));
-
-template <class _Sp, class _Ip>
-_CCCL_CONCEPT sentinel_for = _CCCL_FRAGMENT(__sentinel_for_, _Sp, _Ip);
+_CCCL_CONCEPT sentinel_for = _CCCL_REQUIRES_EXPR((_Sp, _Ip))(
+  requires(semiregular<_Sp>),
+  requires(input_or_output_iterator<_Ip>),
+  requires(__weakly_equality_comparable_with<_Sp, _Ip>));
 
 template <class, class>
 inline constexpr bool disable_sized_sentinel_for = false;
 
 template <class _Sp, class _Ip>
-_CCCL_CONCEPT_FRAGMENT(
-  __sized_sentinel_for_,
-  requires(const _Ip& __i, const _Sp& __s)(
-    requires(sentinel_for<_Sp, _Ip>),
-    requires(!disable_sized_sentinel_for<remove_cv_t<_Sp>, remove_cv_t<_Ip>>),
-    requires(same_as<iter_difference_t<_Ip>, decltype(__s - __i)>),
-    requires(same_as<iter_difference_t<_Ip>, decltype(__i - __s)>)));
-
-template <class _Sp, class _Ip>
-_CCCL_CONCEPT sized_sentinel_for = _CCCL_FRAGMENT(__sized_sentinel_for_, _Sp, _Ip);
+_CCCL_CONCEPT sized_sentinel_for = _CCCL_REQUIRES_EXPR((_Sp, _Ip), const _Ip& __i, const _Sp& __s)(
+  requires(sentinel_for<_Sp, _Ip>),
+  requires(!disable_sized_sentinel_for<remove_cv_t<_Sp>, remove_cv_t<_Ip>>),
+  _Same_as(iter_difference_t<_Ip>) __s - __i,
+  _Same_as(iter_difference_t<_Ip>) __i - __s);
 
 // [iterator.concept.input]
 // NOTE: The ordering here is load bearing. MSVC has issues with finding iterator_traits
 //       We can work around this by checking other constraints first
 template <class _Ip>
-_CCCL_CONCEPT_FRAGMENT(
-  __input_iterator_,
-  requires()(requires(input_or_output_iterator<_Ip>),
-             requires(indirectly_readable<_Ip>),
-             typename(_ITER_CONCEPT<_Ip>),
-             requires(derived_from<_ITER_CONCEPT<_Ip>, input_iterator_tag>)));
-
-template <class _Ip>
-_CCCL_CONCEPT input_iterator = _CCCL_FRAGMENT(__input_iterator_, _Ip);
+_CCCL_CONCEPT input_iterator = _CCCL_REQUIRES_EXPR((_Ip))(
+  requires(input_or_output_iterator<_Ip>),
+  requires(indirectly_readable<_Ip>),
+  typename(_ITER_CONCEPT<_Ip>),
+  requires(derived_from<_ITER_CONCEPT<_Ip>, input_iterator_tag>));
 
 // [iterator.concept.output]
 template <class _Ip, class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__output_iterator_,
-                       requires(_Ip __it, _Tp&& __t)(requires(input_or_output_iterator<_Ip>),
-                                                     requires(indirectly_writable<_Ip, _Tp>),
-                                                     (*__it++ = static_cast<_Tp&&>(__t))));
-
-template <class _Ip, class _Tp>
-_CCCL_CONCEPT output_iterator = _CCCL_FRAGMENT(__output_iterator_, _Ip, _Tp);
+_CCCL_CONCEPT output_iterator = _CCCL_REQUIRES_EXPR((_Ip, _Tp), _Ip __it, _Tp&& __t)(
+  requires(input_or_output_iterator<_Ip>), requires(indirectly_writable<_Ip, _Tp>), (*__it++ = static_cast<_Tp&&>(__t)));
 
 // [iterator.concept.forward]
 template <class _Ip>
-_CCCL_CONCEPT_FRAGMENT(
-  __forward_iterator_,
-  requires()(requires(input_iterator<_Ip>),
-             requires(derived_from<_ITER_CONCEPT<_Ip>, forward_iterator_tag>),
-             requires(incrementable<_Ip>),
-             requires(sentinel_for<_Ip, _Ip>)));
-
-template <class _Ip>
-_CCCL_CONCEPT forward_iterator = _CCCL_FRAGMENT(__forward_iterator_, _Ip);
+_CCCL_CONCEPT forward_iterator = _CCCL_REQUIRES_EXPR((_Ip))(
+  requires(input_iterator<_Ip>),
+  requires(derived_from<_ITER_CONCEPT<_Ip>, forward_iterator_tag>),
+  requires(incrementable<_Ip>),
+  requires(sentinel_for<_Ip, _Ip>));
 
 // [iterator.concept.bidir]
 template <class _Iter>
@@ -502,164 +472,117 @@ _CCCL_CONCEPT random_access_iterator = _CCCL_REQUIRES_EXPR((_Iter))(
 
 // [iterator.concept.contiguous]
 template <class _Ip>
-_CCCL_CONCEPT_FRAGMENT(
-  __contiguous_iterator_,
-  requires(const _Ip& __i)(
-    requires(random_access_iterator<_Ip>),
-    requires(derived_from<_ITER_CONCEPT<_Ip>, contiguous_iterator_tag>),
-    requires(is_lvalue_reference_v<iter_reference_t<_Ip>>),
-    requires(same_as<iter_value_t<_Ip>, remove_cvref_t<iter_reference_t<_Ip>>>),
-    requires(same_as<add_pointer_t<iter_reference_t<_Ip>>, decltype(::cuda::std::to_address(__i))>)));
+_CCCL_CONCEPT contiguous_iterator = _CCCL_REQUIRES_EXPR((_Ip), const _Ip& __i)(
+  requires(random_access_iterator<_Ip>),
+  requires(derived_from<_ITER_CONCEPT<_Ip>, contiguous_iterator_tag>),
+  requires(is_lvalue_reference_v<iter_reference_t<_Ip>>),
+  requires(same_as<iter_value_t<_Ip>, remove_cvref_t<iter_reference_t<_Ip>>>),
+  _Same_as(add_pointer_t<iter_reference_t<_Ip>>)::cuda::std::to_address(__i));
 
 template <class _Ip>
-_CCCL_CONCEPT contiguous_iterator = _CCCL_FRAGMENT(__contiguous_iterator_, _Ip);
+_CCCL_CONCEPT __has_member_arrow = _CCCL_REQUIRES_EXPR((_Ip), _Ip __i)((__i.operator->()));
 
 template <class _Ip>
-_CCCL_CONCEPT_FRAGMENT(__has_arrow_, requires(_Ip __i)((__i.operator->())));
+_CCCL_CONCEPT __has_arrow = input_iterator<_Ip> && (is_pointer_v<_Ip> || __has_member_arrow<_Ip>);
 
 template <class _Ip>
-_CCCL_CONCEPT __has_arrow = input_iterator<_Ip> && (is_pointer_v<_Ip> || _CCCL_FRAGMENT(__has_arrow_, _Ip));
+_CCCL_CONCEPT __has_const_member_arrow = _CCCL_REQUIRES_EXPR((_Ip), const _Ip __i)((__i.operator->()));
 
 template <class _Ip>
-_CCCL_CONCEPT_FRAGMENT(__has_const_arrow_, requires(const _Ip __i)((__i.operator->())));
-
-template <class _Ip>
-_CCCL_CONCEPT __has_const_arrow = (is_pointer_v<_Ip> || _CCCL_FRAGMENT(__has_const_arrow_, _Ip));
+_CCCL_CONCEPT __has_const_arrow = is_pointer_v<_Ip> || __has_const_member_arrow<_Ip>;
 
 // [indirectcallable.indirectinvocable]
 template <class _Fp, class _It>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirectly_unary_invocable,
-  requires()(
-    requires(indirectly_readable<_It>),
-    requires(copy_constructible<_Fp>),
-    requires(invocable<_Fp&, iter_value_t<_It>&>),
-    requires(invocable<_Fp&, iter_reference_t<_It>>),
-    requires(invocable<_Fp&, iter_common_reference_t<_It>>),
-    requires(
-      common_reference_with<invoke_result_t<_Fp&, iter_value_t<_It>&>, invoke_result_t<_Fp&, iter_reference_t<_It>>>)));
+_CCCL_CONCEPT indirectly_unary_invocable = _CCCL_REQUIRES_EXPR((_Fp, _It))(
+  requires(indirectly_readable<_It>),
+  requires(copy_constructible<_Fp>),
+  requires(invocable<_Fp&, iter_value_t<_It>&>),
+  requires(invocable<_Fp&, iter_reference_t<_It>>),
+  requires(invocable<_Fp&, iter_common_reference_t<_It>>),
+  requires(
+    common_reference_with<invoke_result_t<_Fp&, iter_value_t<_It>&>, invoke_result_t<_Fp&, iter_reference_t<_It>>>));
 
 template <class _Fp, class _It>
-_CCCL_CONCEPT indirectly_unary_invocable = _CCCL_FRAGMENT(__indirectly_unary_invocable, _Fp, _It);
+_CCCL_CONCEPT indirectly_regular_unary_invocable = _CCCL_REQUIRES_EXPR((_Fp, _It))(
+  requires(indirectly_readable<_It>),
+  requires(copy_constructible<_Fp>),
+  requires(regular_invocable<_Fp&, iter_value_t<_It>&>),
+  requires(regular_invocable<_Fp&, iter_reference_t<_It>>),
+  requires(regular_invocable<_Fp&, iter_common_reference_t<_It>>),
+  requires(
+    common_reference_with<invoke_result_t<_Fp&, iter_value_t<_It>&>, invoke_result_t<_Fp&, iter_reference_t<_It>>>));
 
 template <class _Fp, class _It>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirectly_regular_unary_invocable_,
-  requires()(
-    requires(indirectly_readable<_It>),
-    requires(copy_constructible<_Fp>),
-    requires(regular_invocable<_Fp&, iter_value_t<_It>&>),
-    requires(regular_invocable<_Fp&, iter_reference_t<_It>>),
-    requires(regular_invocable<_Fp&, iter_common_reference_t<_It>>),
-    requires(
-      common_reference_with<invoke_result_t<_Fp&, iter_value_t<_It>&>, invoke_result_t<_Fp&, iter_reference_t<_It>>>)));
-
-template <class _Fp, class _It>
-_CCCL_CONCEPT indirectly_regular_unary_invocable = _CCCL_FRAGMENT(__indirectly_regular_unary_invocable_, _Fp, _It);
-
-template <class _Fp, class _It>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirect_unary_predicate_,
-  requires()(requires(indirectly_readable<_It>),
-             requires(copy_constructible<_Fp>),
-             requires(predicate<_Fp&, iter_value_t<_It>&>),
-             requires(predicate<_Fp&, iter_reference_t<_It>>),
-             requires(predicate<_Fp&, iter_common_reference_t<_It>>)));
-
-template <class _Fp, class _It>
-_CCCL_CONCEPT indirect_unary_predicate = _CCCL_FRAGMENT(__indirect_unary_predicate_, _Fp, _It);
+_CCCL_CONCEPT indirect_unary_predicate = _CCCL_REQUIRES_EXPR((_Fp, _It))(
+  requires(indirectly_readable<_It>),
+  requires(copy_constructible<_Fp>),
+  requires(predicate<_Fp&, iter_value_t<_It>&>),
+  requires(predicate<_Fp&, iter_reference_t<_It>>),
+  requires(predicate<_Fp&, iter_common_reference_t<_It>>));
 
 template <class _Fp, class _It1, class _It2>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirect_binary_predicate_,
-  requires()(requires(indirectly_readable<_It1>),
-             requires(indirectly_readable<_It2>),
-             requires(copy_constructible<_Fp>),
-             requires(predicate<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>),
-             requires(predicate<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>),
-             requires(predicate<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>),
-             requires(predicate<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>),
-             requires(predicate<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>)));
-
-template <class _Fp, class _It1, class _It2>
-_CCCL_CONCEPT indirect_binary_predicate = _CCCL_FRAGMENT(__indirect_binary_predicate_, _Fp, _It1, _It2);
-
-template <class _Fp, class _It1, class _It2>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirect_equivalence_relation_,
-  requires()(requires(indirectly_readable<_It1>),
-             requires(indirectly_readable<_It2>),
-             requires(copy_constructible<_Fp>),
-             requires(equivalence_relation<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>),
-             requires(equivalence_relation<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>),
-             requires(equivalence_relation<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>),
-             requires(equivalence_relation<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>),
-             requires(equivalence_relation<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>)));
+_CCCL_CONCEPT indirect_binary_predicate = _CCCL_REQUIRES_EXPR((_Fp, _It1, _It2))(
+  requires(indirectly_readable<_It1>),
+  requires(indirectly_readable<_It2>),
+  requires(copy_constructible<_Fp>),
+  requires(predicate<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>),
+  requires(predicate<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>),
+  requires(predicate<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>),
+  requires(predicate<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>),
+  requires(predicate<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>));
 
 template <class _Fp, class _It1, class _It2 = _It1>
-_CCCL_CONCEPT indirect_equivalence_relation = _CCCL_FRAGMENT(__indirect_equivalence_relation_, _Fp, _It1, _It2);
-
-template <class _Fp, class _It1, class _It2>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirect_strict_weak_order_,
-  requires()(requires(indirectly_readable<_It1>),
-             requires(indirectly_readable<_It2>),
-             requires(copy_constructible<_Fp>),
-             requires(strict_weak_order<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>),
-             requires(strict_weak_order<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>),
-             requires(strict_weak_order<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>),
-             requires(strict_weak_order<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>),
-             requires(strict_weak_order<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>)));
+_CCCL_CONCEPT indirect_equivalence_relation = _CCCL_REQUIRES_EXPR((_Fp, _It1, _It2))(
+  requires(indirectly_readable<_It1>),
+  requires(indirectly_readable<_It2>),
+  requires(copy_constructible<_Fp>),
+  requires(equivalence_relation<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>),
+  requires(equivalence_relation<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>),
+  requires(equivalence_relation<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>),
+  requires(equivalence_relation<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>),
+  requires(equivalence_relation<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>));
 
 template <class _Fp, class _It1, class _It2 = _It1>
-_CCCL_CONCEPT indirect_strict_weak_order = _CCCL_FRAGMENT(__indirect_strict_weak_order_, _Fp, _It1, _It2);
+_CCCL_CONCEPT indirect_strict_weak_order = _CCCL_REQUIRES_EXPR((_Fp, _It1, _It2))(
+  requires(indirectly_readable<_It1>),
+  requires(indirectly_readable<_It2>),
+  requires(copy_constructible<_Fp>),
+  requires(strict_weak_order<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>),
+  requires(strict_weak_order<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>),
+  requires(strict_weak_order<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>),
+  requires(strict_weak_order<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>),
+  requires(strict_weak_order<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>));
 
 template <class _Fp, class... _Its>
 using indirect_result_t = enable_if_t<(indirectly_readable<_Its> && ...) && invocable<_Fp, iter_reference_t<_Its>...>,
                                       invoke_result_t<_Fp, iter_reference_t<_Its>...>>;
 
 template <class _In, class _Out>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirectly_movable_,
-  requires()(requires(indirectly_readable<_In>), requires(indirectly_writable<_Out, iter_rvalue_reference_t<_In>>)));
+_CCCL_CONCEPT indirectly_movable = _CCCL_REQUIRES_EXPR(
+  (_In, _Out))(requires(indirectly_readable<_In>), requires(indirectly_writable<_Out, iter_rvalue_reference_t<_In>>));
 
 template <class _In, class _Out>
-_CCCL_CONCEPT indirectly_movable = _CCCL_FRAGMENT(__indirectly_movable_, _In, _Out);
+_CCCL_CONCEPT indirectly_movable_storable = _CCCL_REQUIRES_EXPR((_In, _Out))(
+  requires(indirectly_movable<_In, _Out>),
+  requires(indirectly_writable<_Out, iter_value_t<_In>>),
+  requires(movable<iter_value_t<_In>>),
+  requires(constructible_from<iter_value_t<_In>, iter_rvalue_reference_t<_In>>),
+  requires(assignable_from<iter_value_t<_In>&, iter_rvalue_reference_t<_In>>));
 
 template <class _In, class _Out>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirectly_movable_storable_,
-  requires()(requires(indirectly_movable<_In, _Out>),
-             requires(indirectly_writable<_Out, iter_value_t<_In>>),
-             requires(movable<iter_value_t<_In>>),
-             requires(constructible_from<iter_value_t<_In>, iter_rvalue_reference_t<_In>>),
-             requires(assignable_from<iter_value_t<_In>&, iter_rvalue_reference_t<_In>>)));
+_CCCL_CONCEPT indirectly_copyable = _CCCL_REQUIRES_EXPR(
+  (_In, _Out))(requires(indirectly_readable<_In>), requires(indirectly_writable<_Out, iter_reference_t<_In>>));
 
 template <class _In, class _Out>
-_CCCL_CONCEPT indirectly_movable_storable = _CCCL_FRAGMENT(__indirectly_movable_storable_, _In, _Out);
-
-template <class _In, class _Out>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirectly_copyable_,
-  requires()(requires(indirectly_readable<_In>), requires(indirectly_writable<_Out, iter_reference_t<_In>>)));
-
-template <class _In, class _Out>
-_CCCL_CONCEPT indirectly_copyable = _CCCL_FRAGMENT(__indirectly_copyable_, _In, _Out);
-
-template <class _In, class _Out>
-_CCCL_CONCEPT_FRAGMENT(
-  __indirectly_copyable_storable_,
-  requires()(requires(indirectly_copyable<_In, _Out>),
-             requires(indirectly_writable<_Out, iter_value_t<_In>&>),
-             requires(indirectly_writable<_Out, const iter_value_t<_In>&>),
-             requires(indirectly_writable<_Out, iter_value_t<_In>&&>),
-             requires(indirectly_writable<_Out, const iter_value_t<_In>&&>),
-             requires(copyable<iter_value_t<_In>>),
-             requires(constructible_from<iter_value_t<_In>, iter_reference_t<_In>>),
-             requires(assignable_from<iter_value_t<_In>&, iter_reference_t<_In>>)));
-
-template <class _In, class _Out>
-_CCCL_CONCEPT indirectly_copyable_storable = _CCCL_FRAGMENT(__indirectly_copyable_storable_, _In, _Out);
+_CCCL_CONCEPT indirectly_copyable_storable = _CCCL_REQUIRES_EXPR((_In, _Out))(
+  requires(indirectly_copyable<_In, _Out>),
+  requires(indirectly_writable<_Out, iter_value_t<_In>&>),
+  requires(indirectly_writable<_Out, const iter_value_t<_In>&>),
+  requires(indirectly_writable<_Out, iter_value_t<_In>&&>),
+  requires(indirectly_writable<_Out, const iter_value_t<_In>&&>),
+  requires(copyable<iter_value_t<_In>>),
+  requires(constructible_from<iter_value_t<_In>, iter_reference_t<_In>>),
+  requires(assignable_from<iter_value_t<_In>&, iter_reference_t<_In>>));
 
 template <class _Fp, class _It1, class _It2>
 _CCCL_CONCEPT __indirectly_binary_invocable = _CCCL_REQUIRES_EXPR((_Fp, _It1, _It2))(

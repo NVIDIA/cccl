@@ -1,7 +1,12 @@
 #include <thrust/detail/raw_reference_cast.h>
+#include <thrust/detail/type_traits.h>
 #include <thrust/device_vector.h>
-#include <thrust/iterator/discard_iterator.h>
+#include <thrust/host_vector.h>
 #include <thrust/iterator/zip_iterator.h>
+#include <thrust/memory.h>
+
+#include <cuda/std/memory>
+#include <cuda/std/type_traits>
 
 #include <vector>
 
@@ -10,11 +15,12 @@
 template <>
 inline constexpr bool thrust::detail::is_proxy_reference_v<std::vector<bool>::reference> = true;
 
-void TestRawReferenceCast()
+TEST_CASE("TestRawReferenceCast", "[raw_reference_cast]")
 {
   using ::cuda::std::is_same_v;
 
   {
+    // NOLINTNEXTLINE(misc-const-correctness): the non-const overload is under test
     [[maybe_unused]] int i        = 42;
     [[maybe_unused]] const int ci = 42;
     static_assert(is_same_v<decltype(thrust::raw_reference_cast(i)), int&>);
@@ -53,8 +59,31 @@ void TestRawReferenceCast()
 
   // proxy references
   {
-    [[maybe_unused]] std::vector<bool> vb;
+    [[maybe_unused]] std::vector<bool> vb; // NOLINT(misc-const-correctness)
     static_assert(is_same_v<decltype(thrust::raw_reference_cast(vb[0])), std::vector<bool>::reference>);
   }
 }
-DECLARE_UNITTEST(TestRawReferenceCast);
+
+struct overloaded_address_of
+{
+  _CCCL_HOST_DEVICE overloaded_address_of* operator&()
+  {
+    return this + 1;
+  }
+
+  _CCCL_HOST_DEVICE const overloaded_address_of* operator&() const
+  {
+    return this + 1;
+  }
+};
+
+TEST_CASE("TestRawReferenceCastOverloadedAddressOf", "[raw_reference_cast]")
+{
+  // NOLINTNEXTLINE(misc-const-correctness): the non-const overload is under test
+  overloaded_address_of values[2]{};
+  const overloaded_address_of const_values[2]{};
+
+  // An overloaded operator& must not be used for references that are already raw
+  REQUIRE(cuda::std::addressof(thrust::raw_reference_cast(values[0])) == cuda::std::addressof(values[0]));
+  REQUIRE(cuda::std::addressof(thrust::raw_reference_cast(const_values[0])) == cuda::std::addressof(const_values[0]));
+}

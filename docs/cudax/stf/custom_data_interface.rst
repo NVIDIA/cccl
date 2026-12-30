@@ -244,6 +244,16 @@ does not require such memory pinning. Similarly, accessing an instance
 located in host memory from a device typically requires to access
 registered memory.
 
+Memory pinned by ``pin_host_memory`` is unpinned when the logical data is
+destroyed. A data interface whose copies are only recorded at that point,
+such as those of the graph backend where copies are nodes of a CUDA graph
+that runs later, overrides ``unpin_host_memory_is_deferred`` to return
+``true``: the context then unpins the memory once its work has completed,
+when it is finalized. A graph context bound to a caller-provided stream
+finalizes asynchronously and cannot do that, so it refuses a host buffer
+that is not registered: register it first (``cudaHostRegister``), or use
+a context whose ``finalize()`` is blocking.
+
 Associating a data interface with the CUDA stream backend
 =========================================================
 

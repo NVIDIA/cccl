@@ -9,17 +9,14 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/buffer>
-#include <cuda/memory_resource>
-#include <cuda/std/algorithm>
-#include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/initializer_list>
-#include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+#include <cuda/stream>
+
+#include <testing.cuh>
 
 #include "helper.h"
-#include "types.h"
 
 C2H_CCCLRT_TEST("cuda::buffer capacity", "[container][buffer]", test_types)
 {
@@ -32,7 +29,7 @@ C2H_CCCLRT_TEST("cuda::buffer capacity", "[container][buffer]", test_types)
     return;
   }
 
-  cuda::stream stream{cuda::device_ref{0}};
+  const cuda::stream stream{cuda::device_ref{0}};
   Resource resource = extract_properties<Buffer>::get_resource();
 
   SECTION("cuda::buffer::empty")
@@ -44,8 +41,8 @@ C2H_CCCLRT_TEST("cuda::buffer capacity", "[container][buffer]", test_types)
 
     { // Works without allocation
       Buffer buf{stream, resource, 0, cuda::no_init};
-      CCCLRT_CHECK(buf.empty());
-      CCCLRT_CHECK(cuda::std::as_const(buf).empty());
+      CHECK(buf.empty());
+      CHECK(cuda::std::as_const(buf).empty());
     }
   }
 
@@ -58,8 +55,8 @@ C2H_CCCLRT_TEST("cuda::buffer capacity", "[container][buffer]", test_types)
 
     { // Works without allocation
       Buffer buf{stream, resource, 0, cuda::no_init};
-      CCCLRT_CHECK(buf.size() == 0);
-      CCCLRT_CHECK(cuda::std::as_const(buf).size() == 0);
+      CHECK(buf.size() == 0);
+      CHECK(cuda::std::as_const(buf).size() == 0);
     }
   }
 }

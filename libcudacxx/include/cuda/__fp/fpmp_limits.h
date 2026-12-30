@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
 //
-// Part of CUDA Experimental in CUDA C++ Core Libraries,
+// Part of libcu++, the C++ Standard Library for your entire system,
 // under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -32,11 +32,11 @@
     A value is stored as a non-overlapping pair (hi, lo) of the underlying IEEE-754 FpType. The
     reported characteristics are therefore derived from numeric_limits<FpType>:
 
-    - digits (mantissa bits) = 2 * digits(FpType) - 2
-        fp32mp2 -> 2*24 - 2 =  46 bits   (epsilon = 2^-45)
-        fp64mp2 -> 2*53 - 2 = 104 bits   (epsilon = 2^-103)
-      The "-2" reflects the guaranteed contiguous precision of a normalized double-word (the two
-      halves must stay non-overlapping), matching the library's published mantissa bit counts.
+    - digits (significand bits) = 2 * digits(FpType)
+        fp32mp2 -> 2*24 =  48 bits   (epsilon = 2^-47)
+        fp64mp2 -> 2*53 = 106 bits   (epsilon = 2^-105)
+      Both components contribute their implicit leading bit. This is the contiguous precision
+      where the high component does not overflow and the low component remains normal.
 
     - Exponent range follows the double-double model: the maximum exponent matches FpType (the hi
       component caps at FpType's max), while the minimum normalized exponent is raised by digits(FpType)
@@ -47,12 +47,23 @@
 */
 
 #include <cuda/__fp/fpmp.h>
-#include <cuda/std/limits>
+#include <cuda/std/__limits/numeric_limits.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
-namespace cuda::experimental
-{
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
+
+_CCCL_BEGIN_NAMESPACE_CUDA
 // constexpr 2^__e for FpType (host/device, no <cmath>). __e is small in magnitude here and every
 // result used by the numeric_limits specialization is an exact power of two, so the repeated product
 // is exact.
@@ -68,53 +79,52 @@ template <class _FpType>
   }
   return __r;
 }
-} // namespace cuda::experimental
+_CCCL_END_NAMESPACE_CUDA
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-template <class _FpType, ::cuda::experimental::fpmp2_accuracy _Met>
-class numeric_limits<::cuda::experimental::fpmp2<_FpType, _Met>>
+template <class _FpType, ::cuda::fpmp2_accuracy _Met>
+class numeric_limits<::cuda::fpmp2<_FpType, _Met>>
 {
 private:
   // numeric_limits of the underlying IEEE-754 component type (float or double).
   using __base = numeric_limits<_FpType>;
 
 public:
-  using type = ::cuda::experimental::fpmp2<_FpType, _Met>;
+  using type = ::cuda::fpmp2<_FpType, _Met>;
 
   static constexpr bool is_specialized = true;
 
   static constexpr bool is_signed = true;
-  // A non-overlapping double-word carries 2*p - 2 contiguous mantissa bits.
-  static constexpr int digits = 2 * __base::digits - 2;
+  // Any number with contiguous 2*p mantissa digits can be represented with ::cuda::fpmp2 type
+  // Given exponent is in the range where both high and low parts are not denormals
+  static constexpr int digits = 2 * __base::digits;
 
   // Both decimal-digit counts convert `digits` via log10(2), approximated by 30103/100000 (as CCCL's
   // float/double specializations do); the `l` suffix promotes to long so the product can't overflow int.
   //
   // digits10 = floor((digits-1)*log10(2)): most decimal digits that round-trip decimal->type->decimal.
-  //     fp32mp2: floor(45*0.30103) = 13      fp64mp2: floor(103*0.30103) = 31
+  //     fp32mp2: floor(47*0.30103) = 14      fp64mp2: floor(105*0.30103) = 31
   static constexpr int digits10 = (digits - 1) * 30103l / 100000l;
 
   // max_digits10 = ceil(digits*log10(2))+1: fewest decimal digits to print any value back bit-for-bit.
   // Since digits*log10(2) is never integral, ceil(x)+1 == floor(x)+2, hence the "2 +" closed form.
-  //     fp32mp2: 2 + floor(46*0.30103) = 15  fp64mp2: 2 + floor(104*0.30103) = 33
+  //     fp32mp2: 2 + floor(48*0.30103) = 16  fp64mp2: 2 + floor(106*0.30103) = 33
   static constexpr int max_digits10 = 2 + (digits * 30103l) / 100000l;
 
   // Smallest all-normal value: hi = FpType_min scaled up by p so that lo is still normal.
   _CCCL_HOST_DEVICE_API static constexpr type min() noexcept
   {
-    return type(__base::min() * ::cuda::experimental::__fpmp_limits_exp2<_FpType>(__base::digits), _FpType(0));
+    return type(__base::min() * ::cuda::__fpmp_limits_exp2<_FpType>(__base::digits), _FpType(0));
   }
   // Largest value: hi = FpType_max, plus the largest lo that keeps (hi, lo) non-overlapping.
   _CCCL_HOST_DEVICE_API static constexpr type max() noexcept
   {
-    return type(__base::max(),
-                __base::max() * ::cuda::experimental::__fpmp_limits_exp2<_FpType>(-(__base::digits + 1)));
+    return type(__base::max(), __base::max() * ::cuda::__fpmp_limits_exp2<_FpType>(-(__base::digits + 1)));
   }
   _CCCL_HOST_DEVICE_API static constexpr type lowest() noexcept
   {
-    return type(-__base::max(),
-                -(__base::max() * ::cuda::experimental::__fpmp_limits_exp2<_FpType>(-(__base::digits + 1))));
+    return type(-__base::max(), -(__base::max() * ::cuda::__fpmp_limits_exp2<_FpType>(-(__base::digits + 1))));
   }
 
   static constexpr bool is_integer = false;
@@ -122,7 +132,7 @@ public:
   static constexpr int radix       = __base::radix;
   _CCCL_HOST_DEVICE_API static constexpr type epsilon() noexcept
   {
-    return type(::cuda::experimental::__fpmp_limits_exp2<_FpType>(1 - digits), _FpType(0));
+    return type(::cuda::__fpmp_limits_exp2<_FpType>(1 - digits), _FpType(0));
   }
   _CCCL_HOST_DEVICE_API static constexpr type round_error() noexcept
   {
@@ -180,6 +190,15 @@ public:
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

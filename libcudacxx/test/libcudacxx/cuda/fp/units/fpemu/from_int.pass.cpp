@@ -13,6 +13,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// fpemu helpers are host/device functions and are not supported in tile mode.
+
 #include <cuda/fpemu>
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
@@ -21,18 +24,16 @@
 
 #include "test_macros.h"
 
-namespace cudax = cuda::experimental; // FP SDK lives in cuda::experimental (later cuda::)
-
 #if _CCCL_HAS_INT128()
 // 128-bit integer construction is deliberately deleted: it would silently truncate
 // to 64 bits. Verify no emulated type is constructible from __int128 while the
 // standard integer widths remain constructible.
-static_assert(!cuda::std::is_constructible_v<cudax::fpemu<double>, __int128_t>);
-static_assert(!cuda::std::is_constructible_v<cudax::fpemu<double>, __uint128_t>);
-static_assert(!cuda::std::is_constructible_v<cudax::fpemu_unpacked<double>, __int128_t>);
-static_assert(!cuda::std::is_constructible_v<cudax::fpemu_unpacked<double>, __uint128_t>);
-static_assert(cuda::std::is_constructible_v<cudax::fpemu<double>, int64_t>);
-static_assert(cuda::std::is_constructible_v<cudax::fpemu<double>, uint64_t>);
+static_assert(!cuda::std::is_constructible_v<cuda::fpemu<double>, __int128_t>);
+static_assert(!cuda::std::is_constructible_v<cuda::fpemu<double>, __uint128_t>);
+static_assert(!cuda::std::is_constructible_v<cuda::fpemu_unpacked<double>, __int128_t>);
+static_assert(!cuda::std::is_constructible_v<cuda::fpemu_unpacked<double>, __uint128_t>);
+static_assert(cuda::std::is_constructible_v<cuda::fpemu<double>, int64_t>);
+static_assert(cuda::std::is_constructible_v<cuda::fpemu<double>, uint64_t>);
 #endif // _CCCL_HAS_INT128()
 
 // Convert one integer through fp64emu and compare bit-for-bit against the native
@@ -40,7 +41,7 @@ static_assert(cuda::std::is_constructible_v<cudax::fpemu<double>, uint64_t>);
 template <class T>
 TEST_HOST_DEVICE_FUNC bool int_ok(T v)
 {
-  cudax::fp64emu e(v);
+  cuda::fp64emu e(v);
   return cuda::std::bit_cast<uint64_t>((double) e) == cuda::std::bit_cast<uint64_t>((double) v);
 }
 
@@ -56,7 +57,7 @@ TEST_HOST_DEVICE_FUNC void check_all(const T (&vals)[N])
 // Converts a spread of boundary integers (type limits, 2^53 rounding thresholds,
 // power-of-two edges) of every supported width and checks each against the native
 // cast to double.
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   const int32_t int32_vals[] = {
     0,

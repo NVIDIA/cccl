@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -34,7 +34,7 @@
 // * the compiler is not NVRTC
 #if __has_include(<nvtx3/nvToolsExt.h>) && !defined(CCCL_DISABLE_NVTX) && !defined(NVTX_DISABLE) \
                       && (!_CCCL_COMPILER(NVHPC) || _CCCL_CTK_AT_LEAST(13, 0))                       \
-                      && !_CCCL_COMPILER(NVRTC)
+                      && !_CCCL_CUDA_COMPILER(NVRTC)
 
 // Since NVTX 3.2, the NVTX headers can declare themselves as system headers by declaring the following macro:
 #  ifdef NVTX_AS_SYSTEM_HEADER
@@ -72,7 +72,7 @@
 #    endif
 #  endif // NVTX3_CPP_DEFINITIONS_V1_0
 #endif // __has_include(<nvtx3/nvToolsExt.h>) && !defined(CCCL_DISABLE_NVTX) && !defined(NVTX_DISABLE) &&
-       // (!_CCCL_COMPILER(NVHPC)) && !_CCCL_COMPILER(NVRTC)
+       // (!_CCCL_COMPILER(NVHPC)) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_HAS_NVTX3()
 #  include <cuda/std/__cccl/prologue.h>
@@ -83,15 +83,15 @@ struct __nvtx_cccl_domain
   static constexpr const char* name{"CCCL"};
 };
 
-using __nvtx_cccl_range = ::nvtx3::v1::scoped_range_in<__nvtx_cccl_domain>;
+using __nvtx_cccl_range _CCCL_NODEBUG = ::nvtx3::v1::scoped_range_in<__nvtx_cccl_domain>;
 
 // this type ensures that no NVTX range code is emitted in device code
 struct __nvtx_cccl_optional_range_host_only
 {
   bool __engaged = false;
-  alignas(__nvtx_cccl_range) unsigned char __storage[sizeof(__nvtx_cccl_range)];
+  alignas(__nvtx_cccl_range) unsigned char __storage[sizeof(__nvtx_cccl_range)]{};
 
-  __nvtx_cccl_optional_range_host_only() = default;
+  _CCCL_HIDE_FROM_ABI __nvtx_cccl_optional_range_host_only() = default;
 
   _CCCL_HOST_API void __start(const ::nvtx3::v1::event_attributes& __attributes)
   {

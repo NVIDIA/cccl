@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__device/device_ref.h>
 #  include <cuda/__device/logical_device_ref.h>
@@ -91,7 +91,8 @@ private:
     if (this->kind() == kinds::green_context)
     {
 #  if _CCCL_CTK_AT_LEAST(12, 5)
-      static_cast<void>(::cuda::__driver::__greenCtxDestroyNoThrow(green_context()));
+      _CCCL_ASSERT_DRIVER_API(
+        ::cuda::__driver::__greenCtxDestroyNoThrow, "Failed to destroy green context", green_context());
 #  endif // _CCCL_CTK_AT_LEAST(12, 5)
       __green_ctx_ = nullptr;
       __cu_ctx_    = nullptr;
@@ -103,6 +104,6 @@ _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDA___DEVICE_LOGICAL_DEVICE_H

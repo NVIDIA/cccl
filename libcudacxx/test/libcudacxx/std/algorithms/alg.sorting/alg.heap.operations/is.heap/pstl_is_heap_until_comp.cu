@@ -16,16 +16,15 @@
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/iterator>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_iterators.h"
-#include "test_macros.h"
 #include "test_pstl.h"
 
 inline constexpr int size = 1000;
@@ -91,7 +90,7 @@ C2H_TEST("cuda::std::is_heap_until(iter, iter, comp)", "[parallel algorithm]", a
 
   SECTION("with provided stream")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     const auto policy = cuda::execution::gpu.with(cuda::get_stream, stream);
     test_is_heap_until(policy, input);
   }
@@ -105,7 +104,7 @@ C2H_TEST("cuda::std::is_heap_until(iter, iter, comp)", "[parallel algorithm]", a
 
   SECTION("with provided stream and memory_resource")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     cuda::device_memory_pool_ref device_resource = cuda::device_default_memory_pool(stream.device());
     const auto policy =
       cuda::execution::gpu.with(cuda::mr::get_memory_resource, device_resource).with(cuda::get_stream, stream);

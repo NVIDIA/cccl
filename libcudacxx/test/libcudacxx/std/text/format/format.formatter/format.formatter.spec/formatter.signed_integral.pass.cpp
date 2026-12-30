@@ -33,10 +33,12 @@
 #include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
 #include <cuda/std/memory>
+#include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include "literal.h"
+#include "test_macros.h"
 
 template <class CharT, class T>
 TEST_HOST_DEVICE_FUNC void test_signed_int_formatter(
@@ -52,9 +54,9 @@ TEST_HOST_DEVICE_FUNC void test_signed_int_formatter(
 
   Container container{};
 
-  auto store   = cuda::std::make_format_args<FormatContext>(value);
-  auto args    = cuda::std::basic_format_args{store};
-  auto context = cuda::std::__fmt_make_format_context(OutIt{container}, args);
+  const auto store = cuda::std::make_format_args<FormatContext>(value);
+  const auto args  = cuda::std::basic_format_args{store};
+  auto context     = cuda::std::__fmt_make_format_context(OutIt{container}, args);
 
   cuda::std::formatter<T, CharT> formatter{};
   static_assert(cuda::std::semiregular<decltype(formatter)>);

@@ -9,6 +9,7 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/buffer>
+#include <cuda/functional>
 #include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
@@ -16,14 +17,12 @@
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
 
-#include <cuda/experimental/__multi_gpu/algorithm/reduce/segmented_reduce.h>
+#include <cuda/experimental/mgmn/segmented_reduce>
 
-#include <exception>
-#include <future>
-#include <numeric>
 #include <vector>
 
 #include <algorithm_common.h>
+#include <cuda.h>
 #include <nccl_test_common.h>
 #include <testing.cuh>
 
@@ -86,7 +85,7 @@ MULTI_GPU_TEST("segmented_reduce single-comm, overloads default values", )
   SECTION("Default init, op, ident (all)")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::segmented_reduce(
+      cudax::mgmn::segmented_reduce(
         cudax::broadcasted,
         comms[i],
         envs[i],
@@ -106,7 +105,7 @@ MULTI_GPU_TEST("segmented_reduce single-comm, overloads default values", )
   SECTION("Default op, ident")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::segmented_reduce(
+      cudax::mgmn::segmented_reduce(
         cudax::broadcasted,
         comms[i],
         envs[i],
@@ -127,7 +126,7 @@ MULTI_GPU_TEST("segmented_reduce single-comm, overloads default values", )
   SECTION("Default ident")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::segmented_reduce(
+      cudax::mgmn::segmented_reduce(
         cudax::broadcasted,
         comms[i],
         envs[i],
@@ -149,7 +148,7 @@ MULTI_GPU_TEST("segmented_reduce single-comm, overloads default values", )
   SECTION("Default none")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::segmented_reduce(
+      cudax::mgmn::segmented_reduce(
         cudax::broadcasted,
         comms[i],
         envs[i],

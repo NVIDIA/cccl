@@ -11,17 +11,19 @@
 // UNSUPPORTED: force-tile
 // error: calling a host device function in tile mode
 
-// <cuda/std/__simd_>
+// <cuda/std/simd>
 
 // [simd.bit], bit_reverse
 
-#include <cuda/bit>
+#include <cuda/std/bit>
 #include <cuda/std/cassert>
 #include <cuda/std/limits>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include "../simd_test_utils.h"
+#include "test_macros.h"
 
 template <typename T, int N>
 struct test_bit_reverse
@@ -37,7 +39,7 @@ struct test_bit_reverse
     Vec result = simd::bit_reverse(vec);
     for (int i = 0; i < N; ++i)
     {
-      assert(result[i] == cuda::bit_reverse(vec[i]));
+      assert(result[i] == cuda::std::bit_reverse(vec[i]));
     }
 
     constexpr T all_bits = cuda::std::numeric_limits<T>::max();

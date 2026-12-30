@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_FENCE_PROXY_ASYNC_GENERIC_SYNC_RESTRICT_H_
 #define _CUDA_PTX_GENERATED_FENCE_PROXY_ASYNC_GENERIC_SYNC_RESTRICT_H_
@@ -19,7 +19,7 @@ __device__ static inline void fence_proxy_async_generic_sync_restrict(
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void fence_proxy_async_generic_sync_restrict(
+_CCCL_DEVICE_API void fence_proxy_async_generic_sync_restrict(
   ::cuda::ptx::sem_acquire_t, ::cuda::ptx::space_cluster_t, ::cuda::ptx::scope_cluster_t)
 {
   // __sem == sem_acquire (due to parameter type constraint)
@@ -42,7 +42,7 @@ __device__ static inline void fence_proxy_async_generic_sync_restrict(
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void fence_proxy_async_generic_sync_restrict(
+_CCCL_DEVICE_API void fence_proxy_async_generic_sync_restrict(
   ::cuda::ptx::sem_release_t, ::cuda::ptx::space_shared_t, ::cuda::ptx::scope_cluster_t)
 {
   // __sem == sem_release (due to parameter type constraint)
@@ -65,7 +65,7 @@ __device__ static inline void fence_proxy_async_generic_sync_restrict(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void fence_proxy_async_generic_sync_restrict(
+_CCCL_DEVICE_API void fence_proxy_async_generic_sync_restrict(
   ::cuda::ptx::sem_release_t, ::cuda::ptx::space_cluster_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_release (due to parameter type constraint)
@@ -82,6 +82,6 @@ _CCCL_DEVICE static inline void fence_proxy_async_generic_sync_restrict(
 }
 #endif // __cccl_ptx_isa >= 940
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_FENCE_PROXY_ASYNC_GENERIC_SYNC_RESTRICT_H_

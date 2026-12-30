@@ -2,15 +2,17 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES.
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cub/util_namespace.cuh>
 
 CUB_NAMESPACE_BEGIN
 
@@ -47,11 +49,18 @@ struct SquadDesc
     return 32 * warpCount();
   }
 
+  // Taking by value instead of const-ref is deliberate. Squads definitions are declarative, so
+  // SquadDesc's are typically static constexpr values. CUDA prohibits device references to
+  // host storage (even if constexpr). See
+  // https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/cpp-language-support.html#constexpr-variables
+  //
+  // NOLINTNEXTLINE(cppcoreguidelines-slicing)
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool operator==(SquadDesc lhs, SquadDesc rhs) noexcept
   {
     return lhs.mSquadIdx == rhs.mSquadIdx;
   }
 
+  // NOLINTNEXTLINE(cppcoreguidelines-slicing)
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool operator!=(SquadDesc lhs, SquadDesc rhs) noexcept
   {
     return lhs.mSquadIdx != rhs.mSquadIdx;
@@ -62,11 +71,11 @@ struct SquadDesc
 // Utility function to count the number of threads in an array of squad
 // descriptors. It is used to launch a kernel with the correct number of
 // threads.
-template <int numSquads>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr int squadCountThreads(const SquadDesc (&squads)[numSquads]) noexcept
+template <int NumSquads>
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr int squadCountThreads(const SquadDesc (&squads)[NumSquads]) noexcept
 {
   int sumThreads = 0;
-  for (int gi = 0; gi < numSquads; ++gi)
+  for (int gi = 0; gi < NumSquads; ++gi)
   {
     sumThreads += squads[gi].threadCount();
   }

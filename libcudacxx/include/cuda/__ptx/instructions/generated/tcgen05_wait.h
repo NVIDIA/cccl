@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_TCGEN05_WAIT_H_
 #define _CUDA_PTX_GENERATED_TCGEN05_WAIT_H_
@@ -13,7 +13,7 @@ __device__ static inline void tcgen05_wait_ld();
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void tcgen05_wait_ld()
+_CCCL_DEVICE_API void tcgen05_wait_ld()
 {
   asm volatile("tcgen05.wait::ld.sync.aligned;" : : : "memory");
 }
@@ -26,12 +26,12 @@ __device__ static inline void tcgen05_wait_st();
 */
 #if __cccl_ptx_isa >= 860
 template <typename = void>
-_CCCL_DEVICE static inline void tcgen05_wait_st()
+_CCCL_DEVICE_API void tcgen05_wait_st()
 {
   asm volatile("tcgen05.wait::st.sync.aligned;" : : : "memory");
 }
 #endif // __cccl_ptx_isa >= 860
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_TCGEN05_WAIT_H_

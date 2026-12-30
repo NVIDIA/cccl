@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,17 +20,20 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__type_traits/is_trivially_copyable.h>
+#include <cuda/std/__algorithm/in_out_result.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
 #include <cuda/std/__algorithm/unwrap_iter.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__string/constexpr_c_functions.h> // _CCCL_BUILTIN_MEMMOVE
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_constant_evaluated.h>
 #include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__type_traits/remove_const.h>
-#include <cuda/std/__utility/pair.h>
 #include <cuda/std/cstdint>
-#include <cuda/std/cstdlib>
 #include <cuda/std/cstring> // memmove
+
+#include <nv/target>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -38,7 +41,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _InputIterator, class _OutputIterator>
-_CCCL_API constexpr pair<_InputIterator, _OutputIterator>
+_CCCL_API constexpr ::cuda::std::ranges::in_out_result<_InputIterator, _OutputIterator>
 __copy(_InputIterator __first, _InputIterator __last, _OutputIterator __result)
 {
   for (; __first != __last; ++__first, (void) ++__result)
@@ -53,7 +56,7 @@ template <class _Tp, class _Up>
 _CCCL_API constexpr bool
 __dispatch_memmove([[maybe_unused]] _Up* __result, [[maybe_unused]] _Tp* __first, [[maybe_unused]] const size_t __n)
 {
-#if defined(_CCCL_BUILTIN_MEMMOVE)
+#ifdef _CCCL_BUILTIN_MEMMOVE
   _CCCL_BUILTIN_MEMMOVE(__result, __first, __n * sizeof(_Up));
   return true;
 #else // ^^^ _CCCL_BUILTIN_MEMMOVE ^^^ / vvv !_CCCL_BUILTIN_MEMMOVE vvv
@@ -92,34 +95,31 @@ _CCCL_API constexpr bool __constexpr_tail_overlap(_Tp* __first, _Up* __needle, [
   {
     return __first < __needle;
   }
-  else
-  {
-#if defined(_CCCL_BUILTIN_CONSTANT_P)
-    NV_IF_ELSE_TARGET(NV_IS_HOST,
-                      (return _CCCL_BUILTIN_CONSTANT_P(__first < __needle) && __first < __needle;),
-                      (return __constexpr_tail_overlap_fallback(__first, __needle, __last);))
+#ifdef _CCCL_BUILTIN_CONSTANT_P
+  NV_IF_ELSE_TARGET(NV_IS_HOST,
+                    (return _CCCL_BUILTIN_CONSTANT_P(__first < __needle) && __first < __needle;),
+                    (return ::cuda::std::__constexpr_tail_overlap_fallback(__first, __needle, __last);))
 #else // ^^^ _CCCL_BUILTIN_CONSTANT_P ^^^ / vvv !_CCCL_BUILTIN_CONSTANT_P vvv
-    return __constexpr_tail_overlap_fallback(__first, __needle, __last);
+  return ::cuda::std::__constexpr_tail_overlap_fallback(__first, __needle, __last);
 #endif // !_CCCL_BUILTIN_CONSTANT_P
-  }
 }
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy,
           class _Tp,
           class _Up,
-          enable_if_t<is_same_v<remove_const_t<_Tp>, _Up>, int> = 0,
-          enable_if_t<is_trivially_copyable_v<_Up>, int>        = 0>
-_CCCL_API constexpr pair<_Tp*, _Up*> __copy(_Tp* __first, _Tp* __last, _Up* __result)
+          enable_if_t<is_same_v<remove_const_t<_Tp>, _Up>, int>  = 0,
+          enable_if_t<::cuda::is_trivially_copyable_v<_Up>, int> = 0>
+_CCCL_API constexpr ::cuda::std::ranges::in_out_result<_Tp*, _Up*> __copy(_Tp* __first, _Tp* __last, _Up* __result)
 {
   const ptrdiff_t __n = __last - __first;
   if (__n > 0)
   {
-    if (__dispatch_memmove(__result, __first, __n))
+    if (::cuda::std::__dispatch_memmove(__result, __first, __n))
     {
-      return pair{__last, __result + __n};
+      return {__last, __result + __n};
     }
-    if (__constexpr_tail_overlap(__first, __result, __last))
+    if (::cuda::std::__constexpr_tail_overlap(__first, __result, __last))
     {
       for (ptrdiff_t __i = __n; __i > 0; --__i)
       {
@@ -134,15 +134,18 @@ _CCCL_API constexpr pair<_Tp*, _Up*> __copy(_Tp* __first, _Tp* __last, _Up* __re
       }
     }
   }
-  return pair{__last, __result + __n};
+  return {__last, __result + __n};
 }
 
 template <class _InputIterator, class _OutputIterator>
 _CCCL_API constexpr _OutputIterator copy(_InputIterator __first, _InputIterator __last, _OutputIterator __result)
 {
-  return ::cuda::std::__copy<_ClassicAlgPolicy>(
-           ::cuda::std::__unwrap_iter(__first), ::cuda::std::__unwrap_iter(__last), ::cuda::std::__unwrap_iter(__result))
-    .second;
+  auto __ret =
+    ::cuda::std::__copy<_ClassicAlgPolicy>(
+      ::cuda::std::__unwrap_iter(__first), ::cuda::std::__unwrap_iter(__last), ::cuda::std::__unwrap_iter(__result))
+      .out;
+
+  return ::cuda::std::__rewrap_iter(__result, __ret);
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD

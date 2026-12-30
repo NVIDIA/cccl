@@ -19,7 +19,7 @@
 //    http://www.open-std.org/jtc1/sc22/wg21/docs/lwg-defects.html#2360
 
 #include <cuda/std/iterator>
-#if defined(_LIBCUDACXX_HAS_LIST)
+#ifdef _LIBCUDACXX_HAS_LIST
 #  include <cuda/std/list>
 #endif
 #include <cuda/std/cassert>
@@ -119,7 +119,7 @@ int main(int, char**)
   A a;
   test(&a + 1, A());
 
-#if defined(_LIBCUDACXX_HAS_LIST)
+#ifdef _LIBCUDACXX_HAS_LIST
   {
     cuda::std::list<B> l;
     l.push_back(B(0));
@@ -150,14 +150,14 @@ int main(int, char**)
   }
 #endif // defined(_LIBCUDACXX_HAS_LIST)
 
-#if !TEST_COMPILER(NVRTC) && defined(_CCCL_BUILTIN_ADDRESSOF) && !_CCCL_TILE_COMPILATION()
+#if !TEST_CUDA_COMPILER(NVRTC) && defined(_CCCL_BUILTIN_ADDRESSOF) && !_CCCL_TILE_COMPILATION()
   {
     using RI         = cuda::std::reverse_iterator<const C*>;
     constexpr RI it1 = cuda::std::make_reverse_iterator(gC + 1);
 
     static_assert(it1->get() == gC[0].get());
   }
-#endif // !TEST_COMPILER(NVRTC) && _CCCL_BUILTIN_ADDRESSOF && !_CCCL_TILE_COMPILATION()
+#endif // !TEST_CUDA_COMPILER(NVRTC) && _CCCL_BUILTIN_ADDRESSOF && !_CCCL_TILE_COMPILATION()
   {
     unused(gC);
   }

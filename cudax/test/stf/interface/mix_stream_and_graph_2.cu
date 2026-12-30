@@ -16,15 +16,20 @@
  */
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+
+#include <cstddef>
 
 using namespace cuda::experimental::stf;
 
 template <typename T>
 __global__ void setup(slice<T> s)
 {
-  int tid      = blockIdx.x * blockDim.x + threadIdx.x;
-  int nthreads = gridDim.x * blockDim.x;
+  const int tid      = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
+  const int nthreads = static_cast<int>(gridDim.x * blockDim.x);
 
   for (size_t ind = tid; ind < s.size(); ind += nthreads)
   {
@@ -35,8 +40,8 @@ __global__ void setup(slice<T> s)
 template <typename T>
 __global__ void add(slice<T> s, T val)
 {
-  int tid      = blockIdx.x * blockDim.x + threadIdx.x;
-  int nthreads = gridDim.x * blockDim.x;
+  const int tid      = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
+  const int nthreads = static_cast<int>(gridDim.x * blockDim.x);
 
   for (size_t ind = tid; ind < s.size(); ind += nthreads)
   {
@@ -46,8 +51,8 @@ __global__ void add(slice<T> s, T val)
 
 __global__ void slice_add(slice<const int> s_from, slice<int> s_to)
 {
-  int tid      = blockIdx.x * blockDim.x + threadIdx.x;
-  int nthreads = gridDim.x * blockDim.x;
+  const int tid      = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
+  const int nthreads = static_cast<int>(gridDim.x * blockDim.x);
 
   for (size_t ind = tid; ind < s_from.size(); ind += nthreads)
   {
@@ -84,20 +89,20 @@ int main()
 
     for (size_t ii = 0; ii < 10; ii++)
     {
-      gctx.task(lX_alias.rw())->*[](cudaStream_t stream2, auto sX) {
-        add<<<16, 128, 0, stream2>>>(sX, 17);
+      gctx.task(lX_alias.rw())->*[](cudaStream_t stream2, auto gX) {
+        add<<<16, 128, 0, stream2>>>(gX, 17);
       };
-      gctx.task(lY_alias.rw())->*[](cudaStream_t stream2, auto sY) {
-        add<<<16, 128, 0, stream2>>>(sY, 17);
+      gctx.task(lY_alias.rw())->*[](cudaStream_t stream2, auto gY) {
+        add<<<16, 128, 0, stream2>>>(gY, 17);
       };
-      gctx.task(lX_alias.read(), lY_alias.rw())->*[](cudaStream_t stream2, auto sX, auto sY) {
-        slice_add<<<16, 128, 0, stream2>>>(sX, sY);
+      gctx.task(lX_alias.read(), lY_alias.rw())->*[](cudaStream_t stream2, auto gX, auto gY) {
+        slice_add<<<16, 128, 0, stream2>>>(gX, gY);
       };
-      gctx.task(lX_alias.rw())->*[](cudaStream_t stream2, auto sX) {
-        add<<<16, 128, 0, stream2>>>(sX, 17);
+      gctx.task(lX_alias.rw())->*[](cudaStream_t stream2, auto gX) {
+        add<<<16, 128, 0, stream2>>>(gX, 17);
       };
-      gctx.task(lY_alias.rw())->*[](cudaStream_t stream2, auto sY) {
-        add<<<16, 128, 0, stream2>>>(sY, 17);
+      gctx.task(lY_alias.rw())->*[](cudaStream_t stream2, auto gY) {
+        add<<<16, 128, 0, stream2>>>(gY, 17);
       };
     }
 
@@ -111,7 +116,7 @@ int main()
     auto exec_graph = gctx.instantiate();
     for (size_t iter = 0; iter < K; iter++)
     {
-      cudaGraphLaunch(*exec_graph, stream);
+      cuda_safe_call(cudaGraphLaunch(*exec_graph, stream));
     }
   };
 

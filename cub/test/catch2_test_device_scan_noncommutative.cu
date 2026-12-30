@@ -3,8 +3,17 @@
 
 #include <cub/device/device_scan.cuh>
 
+#include <thrust/memory.h>
+
+#include <cuda/functional>
+#include <cuda/std/cstddef>
+#include <cuda/std/utility>
+
+#include <cstddef>
+
+#include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
-#include <catch2_test_device_scan.cuh>
+#include <c2h/catch2_test_helper.h>
 
 /* Consider free monoid with two generators, ``q`` and ``p``, modulo defining relationship (``p * q == 1``).
  * Elements of this algebra are ``q^m * p^n``, identified by a pair of integral exponents. The identity
@@ -61,7 +70,8 @@ CUB_TEST("Device inclusive scan works with non-commutative operator", "[scan][de
   pair_t* d_output = thrust::raw_pointer_cast(output.data());
 
   size_t tmp_size{};
-  cudaError_t status1 = cub::DeviceScan::InclusiveScan(nullptr, tmp_size, d_input, d_output, op_t{}, input.size());
+  const cudaError_t status1 =
+    cub::DeviceScan::InclusiveScan(nullptr, tmp_size, d_input, d_output, op_t{}, input.size());
   REQUIRE(cudaSuccess == status1);
   REQUIRE(tmp_size > 0);
 
@@ -72,11 +82,11 @@ CUB_TEST("Device inclusive scan works with non-commutative operator", "[scan][de
 
   REQUIRE(d_tmp != nullptr);
 
-  cudaError_t status2 = cub::DeviceScan::InclusiveScan(d_tmp, tmp_size, d_input, d_output, op_t{}, input.size());
+  const cudaError_t status2 = cub::DeviceScan::InclusiveScan(d_tmp, tmp_size, d_input, d_output, op_t{}, input.size());
   REQUIRE(cudaSuccess == status2);
 
   // transfer to host_vector is synchronizing
-  c2h::host_vector<pair_t> h_output(output);
+  const c2h::host_vector<pair_t> h_output(output);
   c2h::host_vector<pair_t> h_input(input);
   c2h::host_vector<pair_t> h_expected(input.size());
 

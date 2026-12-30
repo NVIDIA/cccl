@@ -12,8 +12,9 @@ die() {
 usage() {
   cat <<EOF
 Usage: $0 <base-path> <test-path> \
-  [--cub-filter "<regex>"] \
+  [--cpp-filter "<regex>"] \
   [--python-filter "<regex>"] \
+  [--python-project cuda_cccl|cuda_coop_cutlass] \
   [--arch "<arch>"] \
   [--nvbench-args "<args>"] \
   [--nvbench-compare-args "<args>"] \
@@ -21,18 +22,22 @@ Usage: $0 <base-path> <test-path> \
 
 Compare benchmark performance between two checked-out CCCL trees.
 
-At least one --cub-filter or --python-filter must be provided.
-CUB filters are regex patterns matched against ninja target names.
+At least one --cpp-filter or --python-filter must be provided.
+C++ filters are regex patterns matched against CUB, Thrust, and libcu++ benchmark
+Ninja target names.
+Matching targets are built; only matching runnable binaries are launched.
 Python filters are regex patterns matched against benchmark script paths
-under python/cuda_cccl/benchmarks/ (e.g. compute/reduce/sum.py).
+under the selected Python project's benchmarks/ directory
+(default: python/cuda_cccl/benchmarks/, e.g. compute/reduce/sum.py).
 
 Arguments:
   <base-path>  Path to baseline CCCL source tree.
   <test-path>  Path to comparison CCCL source tree.
 
 Options:
-  --cub-filter <regex>      CUB benchmark regex filter (repeatable).
+  --cpp-filter <regex>      C++ benchmark regex filter (repeatable).
   --python-filter <regex>   Python benchmark regex filter (repeatable).
+  --python-project <name>   cuda_cccl (default) or cuda_coop_cutlass.
   --arch <arch>             CMAKE_CUDA_ARCHITECTURES for CUB builds.
   --nvbench-args <args>     Extra args passed to benchmark binaries/scripts.
   --nvbench-compare-args <args>  Extra args passed to nvbench-compare-robust.
@@ -143,7 +148,7 @@ configure_build_tree() {
   local -a cmake_cmd
   cmake_cmd=(
     cmake
-    --preset "cub-benchmark"
+    --preset "benchmark"
     -S "${src_path}"
     -B "${build_path}"
     "-DCCCL_NVBENCH_SHA=${nvbench_sha}"
@@ -172,6 +177,40 @@ list_all_benchmark_targets() {
     | sort -u
 }
 
+list_built_benchmark_binaries() {
+  local build_path="$1"
+  if [[ ! -d "${build_path}/bin" ]]; then
+    return 0
+  fi
+
+  find "${build_path}/bin" -maxdepth 1 -type f -executable -printf '%f\n' \
+    | sort -u
+}
+
+normalize_benchmark_target() {
+  local target="$1"
+  target="${target#./}"
+  target="${target#bin/}"
+  target="${target##*/}"
+  printf "%s" "${target}"
+}
+
+target_was_requested_for_build() {
+  local target="$1"
+  shift
+  local build_target=""
+  local normalized_build_target=""
+
+  for build_target in "$@"; do
+    normalized_build_target="$(normalize_benchmark_target "${build_target}")"
+    if [[ "${target}" == "${normalized_build_target}" || "${target}" == "${normalized_build_target}".* ]]; then
+      return 0
+    fi
+  done
+
+  return 1
+}
+
 target_matches_filters() {
   local target="$1"
   local filter=""
@@ -186,36 +225,14 @@ target_matches_filters() {
   return 1
 }
 
-resolve_compare_script() {
+resolve_robust_compare_script() {
   local build_path="$1"
   local nvbench_src="${build_path}/_deps/nvbench-src"
-  local candidate=""
-  # Different versions have the script at different locations:
-  for candidate in \
-    "${nvbench_src}/python/scripts/nvbench_compare_robust.py" \
-    "${nvbench_src}/scripts/nvbench_compare_robust.py"; do
-    if [[ -f "${candidate}" ]]; then
-      printf "%s" "${candidate}"
-      return 0
-    fi
-  done
-  return 1
-}
-
-resolve_legacy_compare_script() {
-  local build_path="$1"
-  local nvbench_src="${build_path}/_deps/nvbench-src"
-  local candidate=""
-  # Different versions have the script at different locations:
-  for candidate in \
-    "${nvbench_src}/python/scripts/nvbench_compare.py" \
-    "${nvbench_src}/scripts/nvbench_compare.py"; do
-    if [[ -f "${candidate}" ]]; then
-      printf "%s" "${candidate}"
-      return 0
-    fi
-  done
-  return 1
+  local candidate="${nvbench_src}/python/scripts/nvbench_compare_robust.py"
+  if [[ -f "${candidate}" ]]; then
+    printf "%s" "${candidate}"
+  fi
+  return 0
 }
 
 run_target_for_side() {
@@ -285,6 +302,34 @@ select_targets() {
   fi
 }
 
+select_runnable_targets() {
+  local base_build_path="$1"
+  local test_build_path="$2"
+  local -n selected_runnable_targets_ref="$3"
+  local -a base_targets
+  local -a test_targets
+  local -a common_targets
+  shift 3
+  local target=""
+
+  mapfile -t base_targets < <(list_built_benchmark_binaries "${base_build_path}")
+  mapfile -t test_targets < <(list_built_benchmark_binaries "${test_build_path}")
+
+  mapfile -t common_targets < <(
+    comm -12 \
+      <(printf "%s\n" "${base_targets[@]}" | sort -u) \
+      <(printf "%s\n" "${test_targets[@]}" | sort -u)
+  )
+
+  selected_runnable_targets_ref=()
+  for target in "${common_targets[@]}"; do
+    [[ -n "${target}" ]] || continue
+    if target_was_requested_for_build "${target}" "$@"; then
+      selected_runnable_targets_ref+=("${target}")
+    fi
+  done
+}
+
 # ============================================================================
 # Python helpers
 # ============================================================================
@@ -317,7 +362,7 @@ list_all_python_benchmarks() {
     ! -name 'utils.py' \
     ! -name 'run_benchmarks.py' \
     ! -name 'device_side_benchmark.py' \
-    ! -name '__init__.py' \
+    ! -name '_*.py' \
     ! -path '*/__pycache__/*' \
     -printf '%P\n' \
     | sort -u
@@ -378,21 +423,35 @@ setup_python_venv() {
   local side="$3"
   local log_path="$4"
   local cuda_major="$5"
-  local cuda_cccl_dir="${src_path}/python/cuda_cccl"
+  local package_dir="${src_path}/python/${PYTHON_PROJECT}"
+  local package_extra="bench-cu${cuda_major}"
 
-  if [[ ! -d "${cuda_cccl_dir}" ]]; then
-    die "cuda_cccl source directory not found: ${cuda_cccl_dir}"
+  if [[ ! -d "${package_dir}" ]]; then
+    die "Python source directory not found: ${package_dir}"
+  fi
+  local -a pip_install_args=()
+  if [[ "${PYTHON_PROJECT}" == cuda_coop_cutlass ]]; then
+    [[ "${cuda_major}" == 13 ]] || die "cuda_coop_cutlass benchmarks require CUDA 13."
+    package_extra="bench,cu13"
+    pip_install_args+=(
+      "--config-settings=cmake.define.CUDA_COOP_CUTLASS_ALLOW_DIRTY_HEADER_BUNDLE=ON"
+    )
   fi
 
   local -a setup_cmds
+  # Expand positional parameters in the child shell, not during array setup.
+  # shellcheck disable=SC2016
   setup_cmds=(
-    bash -c "
+    bash -c '
       set -euo pipefail
-      python3 -m venv '${venv_path}'
-      '${venv_path}/bin/pip' install --upgrade pip
-      '${venv_path}/bin/pip' install -e '${cuda_cccl_dir}[bench-cu${cuda_major}]'
-      '${venv_path}/bin/pip' install 'cuda-bench[compare]>=0.3.0'
-    "
+      venv="$1"
+      pkg="$2"
+      shift 2
+      python3 -m venv "$venv"
+      "$venv/bin/pip" install --upgrade pip
+      "$venv/bin/pip" install "$@" -e "$pkg"
+      "$venv/bin/pip" install "cuda-bench[compare]>=0.3.0"
+    ' bash "${venv_path}" "${package_dir}[${package_extra}]" "${pip_install_args[@]}"
   )
 
   run_grouped_logged_command \
@@ -415,6 +474,10 @@ run_python_target_for_side() {
     return 127
   fi
 
+  if [[ "${PYTHON_PROJECT}" == cuda_coop_cutlass ]]; then
+    # Each benchmark must resolve the headers from its own checkout.
+    local -x CUDA_COOP_CUTLASS_CCCL_ROOT=""
+  fi
   bench_cmd=(
     "${venv_path}/bin/python"
     "${script_path}"
@@ -480,7 +543,6 @@ run_python_compare_target() {
     compare_log="$(compare_log_path_for_display "${target_name}" "${display}")"
     compare_cmd=(
       "${compare_bin}"
-      --no-color
       "${NVBENCH_COMPARE_ARGS[@]}"
       --display
       "${display}"
@@ -504,7 +566,6 @@ run_python_compare_target() {
   if [[ -n "${legacy_compare_bin}" ]]; then
     compare_cmd=(
       "${legacy_compare_bin}"
-      --no-color
       "${NVBENCH_COMPARE_LEGACY_ARGS[@]}"
       "${base_json}"
       "${test_json}"
@@ -808,12 +869,11 @@ run_compare_command_with_pythonpath() {
 
 run_compare_target() {
   local target="$1"
-  local compare_script="$2"
-  local compare_script_dir="$3"
-  local base_json="$4"
-  local test_json="$5"
-  local legacy_compare_script="$6"
-  local legacy_compare_script_dir="$7"
+  local compare_script_dir="$2"
+  local robust_compare_script="$3"
+  local legacy_compare_script="$4"
+  local base_json="$5"
+  local test_json="$6"
 
   local compare_pythonpath="${compare_script_dir}${PYTHONPATH:+:${PYTHONPATH}}"
   local compare_python="${CCCL_BENCH_COMPARE_PYTHON:-python3}"
@@ -828,8 +888,7 @@ run_compare_target() {
     compare_log="$(compare_log_path_for_display "${target}" "${display}")"
     compare_cmd=(
       "${compare_python}"
-      "${compare_script}"
-      --no-color
+      "${robust_compare_script}"
       "${NVBENCH_COMPARE_ARGS[@]}"
       --display
       "${display}"
@@ -851,11 +910,9 @@ run_compare_target() {
   done
 
   if [[ -n "${legacy_compare_script}" ]]; then
-    compare_pythonpath="${legacy_compare_script_dir}${PYTHONPATH:+:${PYTHONPATH}}"
     compare_cmd=(
       "${compare_python}"
       "${legacy_compare_script}"
-      --no-color
       "${NVBENCH_COMPARE_LEGACY_ARGS[@]}"
       "${base_json}"
       "${test_json}"
@@ -994,9 +1051,11 @@ write_summary() {
       echo "- Test build dir: \`${test_build_dir}\`"
       echo "- NVBench SHA/tag: \`${nvbench_sha}\`"
     fi
-    echo "- CUB targets selected: ${#selected_targets[@]}"
+    echo "- CUB build targets selected: ${#selected_targets[@]}"
+    echo "- CUB runnable targets selected: ${#selected_runnable_targets[@]}"
     echo "- CUB comparisons attempted: ${compares_attempted}"
     echo "- CUB comparisons succeeded: ${compares_succeeded}"
+    echo "- Python project: ${PYTHON_PROJECT}"
     echo "- Python targets selected: ${#selected_py_targets[@]}"
     echo "- Python comparisons attempted: ${py_compares_attempted}"
     echo "- Python comparisons succeeded: ${py_compares_succeeded}"
@@ -1005,7 +1064,7 @@ write_summary() {
     echo
 
     if [[ "${#FILTERS[@]}" -gt 0 ]]; then
-      echo "## CUB Filters"
+      echo "## C++ Filters"
       for filter in "${FILTERS[@]}"; do
         echo "- \`${filter}\`"
       done
@@ -1038,9 +1097,9 @@ write_summary() {
       echo
     fi
 
-    if [[ "${#selected_targets[@]}" -gt 0 ]]; then
+    if [[ "${#selected_runnable_targets[@]}" -gt 0 ]]; then
       echo "## CUB Compare Reports"
-      for target in "${selected_targets[@]}"; do
+      for target in "${selected_runnable_targets[@]}"; do
         echo
         echo "### \`${target}\`"
         compare_report_file="$(compare_report_path_for_display "${target}" "intervals")"
@@ -1113,6 +1172,7 @@ parse_cli_args() {
   TARGET_ARCH=""
   FILTERS=()
   PYTHON_FILTERS=()
+  PYTHON_PROJECT="cuda_cccl"
   while [[ "$#" -gt 0 ]]; do
     case "$1" in
       --arch)
@@ -1143,11 +1203,19 @@ parse_cli_args() {
         NVBENCH_COMPARE_LEGACY_ARGS_STRING="$2"
         shift 2
         ;;
-      --cub-filter)
+      --cpp-filter)
         if [[ "$#" -lt 2 ]]; then
-          die "Missing value for --cub-filter"
+          die "Missing value for --cpp-filter"
         fi
         FILTERS+=("$2")
+        shift 2
+        ;;
+      --python-project)
+        [[ "$#" -ge 2 ]] || die "Missing value for --python-project"
+        case "$2" in
+          cuda_cccl | cuda_coop_cutlass) PYTHON_PROJECT="$2" ;;
+          *) die "Unsupported Python project: $2" ;;
+        esac
         shift 2
         ;;
       --python-filter)
@@ -1188,6 +1256,16 @@ validate_repo_path "${BASE_PATH}"
 validate_repo_path "${TEST_PATH}"
 validate_filter_array FILTERS "CUB"
 validate_filter_array PYTHON_FILTERS "Python"
+if [[ "${PYTHON_PROJECT}" == cuda_coop_cutlass ]]; then
+  for arg in "${NVBENCH_RUN_ARGS[@]}"; do
+    if [[ "${arg}" == "--artifacts" || "${arg}" == --artifacts=* ]]; then
+      die "--artifacts needs a fresh directory per run. Run each tree's run.py directly with a separate directory."
+    fi
+    if [[ "${arg}" == "--compiled-kernels" || "${arg}" == --compiled-kernels=* ]]; then
+      die "--compiled-kernels replays one prebuilt bundle on both trees; omit it when comparing source trees."
+    fi
+  done
+fi
 
 # ============================================================================
 # Common setup
@@ -1224,12 +1302,12 @@ echo "Base source: ${BASE_PATH}"
 echo "Test source: ${TEST_PATH}"
 if [[ "${#FILTERS[@]}" -gt 0 ]]; then
   echo "NVBench SHA/tag: ${nvbench_sha}"
-  echo "CUB filters:"
+  echo "C++ filters:"
   for filter in "${FILTERS[@]}"; do
     echo "  - ${filter}"
   done
 else
-  echo "CUB filters: (none)"
+  echo "C++ filters: (none)"
 fi
 if [[ "${#PYTHON_FILTERS[@]}" -gt 0 ]]; then
   echo "Python filters:"
@@ -1265,6 +1343,7 @@ any_failures=0
 compares_attempted=0
 compares_succeeded=0
 declare -a selected_targets=()
+declare -a selected_runnable_targets=()
 py_compares_attempted=0
 py_compares_succeeded=0
 declare -a selected_py_targets=()
@@ -1305,24 +1384,6 @@ if [[ "${#FILTERS[@]}" -gt 0 ]]; then
 
   printf "%s\n" "${selected_targets[@]}" > "${artifact_dir}/meta/selected_targets.txt"
 
-  compare_script="$(resolve_compare_script "${test_build_dir}" || true)"
-  if [[ -z "${compare_script}" ]]; then
-    compare_script="$(resolve_compare_script "${base_build_dir}" || true)"
-  fi
-  if [[ -z "${compare_script}" ]]; then
-    die "Unable to locate nvbench_compare_robust.py in build dependencies." 1
-  fi
-  compare_script_dir="$(dirname "${compare_script}")"
-
-  legacy_compare_script="$(resolve_legacy_compare_script "${test_build_dir}" || true)"
-  if [[ -z "${legacy_compare_script}" ]]; then
-    legacy_compare_script="$(resolve_legacy_compare_script "${base_build_dir}" || true)"
-  fi
-  legacy_compare_script_dir=""
-  if [[ -n "${legacy_compare_script}" ]]; then
-    legacy_compare_script_dir="$(dirname "${legacy_compare_script}")"
-  fi
-
   base_build_all_rc=0
   test_build_all_rc=0
 
@@ -1346,7 +1407,31 @@ if [[ "${#FILTERS[@]}" -gt 0 ]]; then
     any_failures=1
   fi
 
-  for target in "${selected_targets[@]}"; do
+  if [[ "${base_build_all_rc}" -eq 0 && "${test_build_all_rc}" -eq 0 ]]; then
+    select_runnable_targets "${base_build_dir}" "${test_build_dir}" selected_runnable_targets "${selected_targets[@]}"
+  fi
+  printf "%s\n" "${selected_runnable_targets[@]}" > "${artifact_dir}/meta/selected_runnable_targets.txt"
+
+  if [[ "${#selected_runnable_targets[@]}" -gt 0 ]]; then
+    robust_compare_script="$(resolve_robust_compare_script "${test_build_dir}")"
+    if [[ -z "${robust_compare_script}" ]]; then
+      robust_compare_script="$(resolve_robust_compare_script "${base_build_dir}")"
+    fi
+    if [[ -z "${robust_compare_script}" ]]; then
+      die "Unable to locate nvbench_compare_robust.py in build dependencies." 1
+    fi
+    compare_script_dir="$(dirname "${robust_compare_script}")"
+
+    legacy_compare_script="${compare_script_dir}/nvbench_compare.py"
+    if [[ ! -f "${legacy_compare_script}" ]]; then
+      legacy_compare_script=""
+    fi
+  elif [[ "${base_build_all_rc}" -eq 0 && "${test_build_all_rc}" -eq 0 ]]; then
+    echo "No runnable CUB benchmark targets matched the supplied filters; marking comparison as failed." >&2
+    any_failures=1
+  fi
+
+  for target in "${selected_runnable_targets[@]}"; do
     base_target_run_rc=125
     test_target_run_rc=125
     base_run_log="${artifact_dir}/logs/run.base.${target}.log"
@@ -1391,12 +1476,11 @@ if [[ "${#FILTERS[@]}" -gt 0 ]]; then
       compares_attempted=$((compares_attempted + 1))
       if run_compare_target \
         "${target}" \
-        "${compare_script}" \
         "${compare_script_dir}" \
-        "${base_json}" \
-        "${test_json}" \
+        "${robust_compare_script}" \
         "${legacy_compare_script}" \
-        "${legacy_compare_script_dir}"; then
+        "${base_json}" \
+        "${test_json}"; then
         compares_succeeded=$((compares_succeeded + 1))
       else
         any_failures=1
@@ -1414,7 +1498,7 @@ if [[ "${#PYTHON_FILTERS[@]}" -gt 0 ]]; then
   echo "=== Python Benchmark Pipeline ==="
   echo
 
-  py_benchmarks_subdir="python/cuda_cccl/benchmarks"
+  py_benchmarks_subdir="python/${PYTHON_PROJECT}/benchmarks"
   base_py_bench_dir="${BASE_PATH}/${py_benchmarks_subdir}"
   test_py_bench_dir="${TEST_PATH}/${py_benchmarks_subdir}"
 
@@ -1431,10 +1515,10 @@ if [[ "${#PYTHON_FILTERS[@]}" -gt 0 ]]; then
   base_py_venv="${build_root}/py-base-${build_token}"
   test_py_venv="${build_root}/py-test-${build_token}"
 
+  select_python_targets "${base_py_bench_dir}" "${test_py_bench_dir}" selected_py_targets
+
   setup_python_venv "${base_py_venv}" "${BASE_PATH}" "base" "${artifact_dir}/logs/py.venv.base.log" "${cuda_major}"
   setup_python_venv "${test_py_venv}" "${TEST_PATH}" "test" "${artifact_dir}/logs/py.venv.test.log" "${cuda_major}"
-
-  select_python_targets "${base_py_bench_dir}" "${test_py_bench_dir}" selected_py_targets
 
   # Append Python targets to the selected targets metadata file.
   for py_target_path in "${selected_py_targets[@]}"; do

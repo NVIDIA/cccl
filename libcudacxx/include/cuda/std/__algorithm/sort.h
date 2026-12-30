@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,7 +22,7 @@
 
 #include <cuda/std/__algorithm/comp.h>
 #include <cuda/std/__algorithm/comp_ref_type.h>
-#include <cuda/std/__algorithm/iter_swap.h>
+#include <cuda/std/__algorithm/in_found_result.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
 #include <cuda/std/__algorithm/min_element.h>
 #include <cuda/std/__algorithm/partial_sort.h>
@@ -31,17 +31,14 @@
 #include <cuda/std/__bit/countl.h>
 #include <cuda/std/__bit/countr.h>
 #include <cuda/std/__bit/integral.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/operations.h>
-#include <cuda/std/__functional/ranges_operations.h>
 #include <cuda/std/__iterator/iterator_traits.h>
-#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/disjunction.h>
-#include <cuda/std/__type_traits/fold.h>
+#include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
-#include <cuda/std/__type_traits/is_trivially_copyable.h>
-#include <cuda/std/__type_traits/remove_cvref.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/move.h>
-#include <cuda/std/__utility/pair.h>
 #include <cuda/std/climits>
 #include <cuda/std/cstdint>
 
@@ -164,10 +161,7 @@ inline constexpr bool __use_branchless_sort =
 namespace __detail
 {
 // Size in bits for the bitset in use.
-enum
-{
-  __block_size = sizeof(uint64_t) * 8
-};
+inline constexpr int __block_size = sizeof(uint64_t) * 8;
 } // namespace __detail
 
 // Ensures that __c(*__x, *__y) is true by swapping *__x and *__y if necessary.
@@ -576,7 +570,7 @@ _CCCL_API void __swap_bitmap_pos_within(
 // __bitset_partition uses bitsets for storing outcomes of the comparisons
 // between the pivot and other elements.
 template <class _AlgPolicy, class _RandomAccessIterator, class _Compare>
-_CCCL_API ::cuda::std::pair<_RandomAccessIterator, bool>
+_CCCL_API ::cuda::std::ranges::in_found_result<_RandomAccessIterator>
 __bitset_partition(_RandomAccessIterator __first, _RandomAccessIterator __last, _Compare __comp)
 {
   using _Ops            = _IterOps<_AlgPolicy>;
@@ -639,7 +633,7 @@ __bitset_partition(_RandomAccessIterator __first, _RandomAccessIterator __last, 
   uint64_t __right_bitset     = 0;
 
   // Reminder: length = __lm1 - __first + 1.
-  while (__lm1 - __first >= 2 * __detail::__block_size - 1)
+  while (__lm1 - __first >= (2 * __detail::__block_size) - 1)
   {
     // Record the comparison outcomes for the elements currently on the left
     // side.
@@ -676,7 +670,7 @@ __bitset_partition(_RandomAccessIterator __first, _RandomAccessIterator __last, 
     *__begin = _Ops::__iter_move(__pivot_pos);
   }
   *__pivot_pos = ::cuda::std::move(__pivot);
-  return ::cuda::std::make_pair(__pivot_pos, __already_partitioned);
+  return {__pivot_pos, __already_partitioned};
 }
 
 // Partition [__first, __last) using the comparator __comp.  *__first has the
@@ -685,7 +679,7 @@ __bitset_partition(_RandomAccessIterator __first, _RandomAccessIterator __last, 
 // the provided range is already sorted, false otherwise.  We assume that the
 // length of the range is at least three elements.
 template <class _AlgPolicy, class _RandomAccessIterator, class _Compare>
-_CCCL_API ::cuda::std::pair<_RandomAccessIterator, bool>
+_CCCL_API ::cuda::std::ranges::in_found_result<_RandomAccessIterator>
 __partition_with_equals_on_right(_RandomAccessIterator __first, _RandomAccessIterator __last, _Compare __comp)
 {
   using _Ops            = _IterOps<_AlgPolicy>;
@@ -759,7 +753,7 @@ __partition_with_equals_on_right(_RandomAccessIterator __first, _RandomAccessIte
     *__begin = _Ops::__iter_move(__pivot_pos);
   }
   *__pivot_pos = ::cuda::std::move(__pivot);
-  return ::cuda::std::make_pair(__pivot_pos, __already_partitioned);
+  return {__pivot_pos, __already_partitioned};
 }
 
 // Similar to the above function.  Elements equivalent to the pivot are put to
@@ -945,10 +939,10 @@ _CCCL_API void __introsort(
                  ? ::cuda::std::__bitset_partition<_AlgPolicy, _RandomAccessIterator, _Compare>(__first, __last, __comp)
                  : ::cuda::std::__partition_with_equals_on_right<_AlgPolicy, _RandomAccessIterator, _Compare>(
                      __first, __last, __comp);
-    _RandomAccessIterator __i = __ret.first;
+    _RandomAccessIterator __i = __ret.in;
     // [__first, __i) < *__i and *__i <= [__i+1, __last)
     // If we were given a perfect partition, see if insertion sort is quick...
-    if (__ret.second)
+    if (__ret.found)
     {
       bool __fs = ::cuda::std::__insertion_sort_incomplete<_AlgPolicy, _Compare>(__first, __i, __comp);
       if (::cuda::std::__insertion_sort_incomplete<_AlgPolicy, _Compare>(__i + difference_type(1), __last, __comp))
@@ -960,13 +954,10 @@ _CCCL_API void __introsort(
         __last = __i;
         continue;
       }
-      else
+      if (__fs)
       {
-        if (__fs)
-        {
-          __first = ++__i;
-          continue;
-        }
+        __first = ++__i;
+        continue;
       }
     }
     // Sort the left partition recursively and the right partition with tail recursion elimination.
@@ -986,11 +977,11 @@ _CCCL_API _Number __log2i(_Number __n)
   }
   if (sizeof(__n) <= sizeof(uint32_t))
   {
-    return sizeof(uint32_t) * CHAR_BIT - 1 - ::cuda::std::countl_zero(static_cast<uint32_t>(__n));
+    return (sizeof(uint32_t) * CHAR_BIT) - 1 - ::cuda::std::countl_zero(static_cast<uint32_t>(__n));
   }
   if (sizeof(__n) <= sizeof(uint64_t))
   {
-    return sizeof(uint64_t) * CHAR_BIT - 1 - ::cuda::std::countl_zero(static_cast<uint64_t>(__n));
+    return (sizeof(uint64_t) * CHAR_BIT) - 1 - ::cuda::std::countl_zero(static_cast<uint64_t>(__n));
   }
 
   _Number __log2 = 0;
@@ -1002,8 +993,8 @@ _CCCL_API _Number __log2i(_Number __n)
   return __log2;
 }
 
-template <class Comp, class RandomAccessIterator>
-_CCCL_API void __sort(RandomAccessIterator first, RandomAccessIterator last, Comp comp)
+template <class _Comp, class _RandomAccessIterator>
+_CCCL_API void __sort(_RandomAccessIterator first, _RandomAccessIterator last, _Comp comp)
 {
   auto depth_limit = 2 * ::cuda::std::__bit_log2(static_cast<size_t>(last - first));
 
@@ -1011,7 +1002,7 @@ _CCCL_API void __sort(RandomAccessIterator first, RandomAccessIterator last, Com
   // that the default comparator is in use so that we are sure that there are no
   // branches in the comparator.
   ::cuda::std::
-    __introsort<_ClassicAlgPolicy, Comp, RandomAccessIterator, __use_branchless_sort<Comp, RandomAccessIterator>>(
+    __introsort<_ClassicAlgPolicy, _Comp, _RandomAccessIterator, __use_branchless_sort<_Comp, _RandomAccessIterator>>(
       first, last, comp, depth_limit);
 }
 
@@ -1030,10 +1021,10 @@ _CCCL_API constexpr void __sort_dispatch(_RandomAccessIterator __first, _RandomA
 }
 
 template <class _Type, class... _Options>
-using __is_any_of = _Or<is_same<_Type, _Options>...>;
+using __is_any_of _CCCL_NODEBUG = _Or<is_same<_Type, _Options>...>;
 
 template <class _Type>
-using __sort_is_specialized_in_library = __is_any_of<
+using __sort_is_specialized_in_library _CCCL_NODEBUG = __is_any_of<
   _Type,
   char,
 #ifndef _LIBCPP_HAS_NO_WIDE_CHARACTERS

@@ -14,7 +14,7 @@
 #include <cuda/std/__cccl/compiler.h>
 #include <cuda/std/__cccl/system_header.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -47,7 +47,7 @@
 #endif // _CCCL_TILE_COMPILATION()
 
 #if !defined(CCCL_DISABLE_INT128_SUPPORT) && _CCCL_OS(LINUX) \
-  && ((_CCCL_COMPILER(NVRTC) && defined(__CUDACC_RTC_INT128__)) || defined(__SIZEOF_INT128__))
+  && ((_CCCL_CUDA_COMPILER(NVRTC) && defined(__CUDACC_RTC_INT128__)) || defined(__SIZEOF_INT128__))
 #  undef _CCCL_HAS_INT128
 #  define _CCCL_HAS_INT128() 1
 #endif
@@ -83,6 +83,12 @@ struct __nv_fp8_e8m0;
 struct __nv_fp8x2_e8m0;
 struct __nv_fp8x4_e8m0;
 #  endif // _CCCL_CTK_AT_LEAST(12, 8)
+
+#  if _CCCL_CTK_AT_LEAST(13, 4)
+struct __nv_fp8_ue5m3;
+struct __nv_fp8x2_ue5m3;
+struct __nv_fp8x4_ue5m3;
+#  endif // _CCCL_CTK_AT_LEAST(13, 4)
 #endif
 
 #if __has_include(<cuda_fp6.h>) && _CCCL_HAS_NVFP8() && !_CCCL_CUDA_COMPILER(NVHPC) \
@@ -106,12 +112,13 @@ struct __nv_fp4x2_e2m1;
 struct __nv_fp4x4_e2m1;
 #endif
 
-#define _CCCL_HAS_NVFP4_E2M1() _CCCL_HAS_NVFP4()
-#define _CCCL_HAS_NVFP6_E2M3() _CCCL_HAS_NVFP6()
-#define _CCCL_HAS_NVFP6_E3M2() _CCCL_HAS_NVFP6()
-#define _CCCL_HAS_NVFP8_E4M3() _CCCL_HAS_NVFP8()
-#define _CCCL_HAS_NVFP8_E5M2() _CCCL_HAS_NVFP8()
-#define _CCCL_HAS_NVFP8_E8M0() (_CCCL_HAS_NVFP8() && _CCCL_CTK_AT_LEAST(12, 8))
+#define _CCCL_HAS_NVFP4_E2M1()  _CCCL_HAS_NVFP4()
+#define _CCCL_HAS_NVFP6_E2M3()  _CCCL_HAS_NVFP6()
+#define _CCCL_HAS_NVFP6_E3M2()  _CCCL_HAS_NVFP6()
+#define _CCCL_HAS_NVFP8_E4M3()  _CCCL_HAS_NVFP8()
+#define _CCCL_HAS_NVFP8_E5M2()  _CCCL_HAS_NVFP8()
+#define _CCCL_HAS_NVFP8_UE5M3() (_CCCL_HAS_NVFP8() && _CCCL_CTK_AT_LEAST(13, 4))
+#define _CCCL_HAS_NVFP8_E8M0()  (_CCCL_HAS_NVFP8() && _CCCL_CTK_AT_LEAST(12, 8))
 
 /***********************************************************************************************************************
  * _Float64
@@ -125,10 +132,11 @@ struct __nv_fp4x4_e2m1;
 // nvcc does not support _Float64 in device code. A type that exists in one pass of a CUDA
 // compilation and not the other would give the two passes different overload sets, so this reports
 // false for nvcc in both passes rather than only in the device one.
-#if defined(__STDCPP_FLOAT64_T__) && __STDCPP_FLOAT64_T__ == 1 && !_CCCL_CUDA_COMPILER(NVCC)
+#if defined(__STDCPP_FLOAT64_T__) && __STDCPP_FLOAT64_T__ == 1 && !_CCCL_CUDA_COMPILER(NVCC) \
+  && !_CCCL_CUDA_COMPILER(NVRTC)
 #  undef _CCCL_HAS_FLOAT64
 #  define _CCCL_HAS_FLOAT64() 1
-#endif // __STDCPP_FLOAT64_T__ == 1 && !_CCCL_CUDA_COMPILER(NVCC)
+#endif // __STDCPP_FLOAT64_T__ == 1 && !_CCCL_CUDA_COMPILER(NVCC) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 /***********************************************************************************************************************
  * __float128

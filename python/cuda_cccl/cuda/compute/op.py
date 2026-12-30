@@ -6,13 +6,20 @@
 
 from __future__ import annotations
 
+import enum
 import sys
 import sysconfig
 import warnings
+from typing import Callable
 
-from ._bindings import Op, OpKind
+from ._bindings import Op, OpKind, TypeEnum
 from ._caching import CachableFunction, cache_with_registered_key_functions
 from ._device_code import DeviceCode
+
+try:
+    from ._build_info import USING_V2  # type: ignore[import-not-found]
+except ImportError:
+    USING_V2 = False
 
 
 def _is_well_known_op(op: OpKind) -> bool:
@@ -51,6 +58,11 @@ class _OpAdapter:
         """
         return b""
 
+    @property
+    def state_alignment(self) -> int:
+        """Return the alignment requirement of the op's state bytes."""
+        return 1
+
     def get_return_type(self, input_types):
         """Get the return type for this op given input types."""
         raise NotImplementedError(
@@ -72,6 +84,14 @@ class _WellKnownOp(_OpAdapter):
         self._kind = kind
 
     def compile(self, input_types, output_type=None) -> Op:
+        # V2 supports some built-in operations on storage types, such as IDENTITY.
+        if not USING_V2:
+            for t in (*input_types, output_type):
+                if t is not None and t.info.typenum == TypeEnum.STORAGE:
+                    raise TypeError(
+                        f"OpKind.{self._kind.name} is not supported for struct or other "
+                        f"opaque types ({t.dtype}). Provide a custom operator instead."
+                    )
         return Op(
             operator_type=self._kind,
             name="",
@@ -144,6 +164,15 @@ class RawOp(_OpAdapter):
         state_alignment: int = 1,
         extra_ltoirs: list[bytes | DeviceCode] | None = None,
     ):
+        if (
+            not isinstance(state_alignment, int)
+            or state_alignment < 1
+            or (state_alignment & (state_alignment - 1)) != 0
+        ):
+            raise ValueError(
+                "state_alignment must be a positive power of two, "
+                f"got {state_alignment!r}"
+            )
         self._ltoir = ltoir
         self._name = name
         self._state = state
@@ -168,11 +197,25 @@ class RawOp(_OpAdapter):
         return self._state
 
     @property
+    def state_alignment(self) -> int:
+        """Return the alignment requirement of the op's state bytes."""
+        return self._state_alignment
+
+    @property
     def _identity(self):
+        # The actual *value* of the state bytes never affects the compiled
+        # LTO-IR/glue code -- only their length (which fixes offsets baked
+        # into generated deref code, see TransformIterator) and alignment
+        # do. Keying the cache on the state's value would force a full
+        # rebuild for every distinct runtime state (e.g. every distinct `n`
+        # in a `sum(x) * (1/n)` mean), defeating the point of passing it as
+        # state rather than baking it into the LTO-IR. Mirrors how iterator
+        # state_bytes are excluded from IteratorBase.kind for the same
+        # reason.
         return (
             self._ltoir,
             self._name,
-            self._state,
+            len(self._state),
             self._state_alignment,
             tuple(self._extra_ltoirs),
         )
@@ -198,11 +241,15 @@ def _jit_op_adapter_factory():
 
         return to_jit_op_adapter
     except ModuleNotFoundError as e:
-        if "numba" in str(e):
+        # The minimal extras ship no JIT backend at all, so this is the error a
+        # minimal-install user sees when they pass a Python callable. Prefer the
+        # structured module name; fall back to the message for errors raised
+        # without one.
+        if "numba_cuda_mlir" in (e.name or str(e)):
 
             def _missing_jit_adapter(op):
                 raise ImportError(
-                    "numba-cuda is required to JIT compile Python callables"
+                    "numba-cuda-mlir is required to JIT compile Python callables"
                 )
 
             return _missing_jit_adapter
@@ -210,12 +257,11 @@ def _jit_op_adapter_factory():
 
 
 # Resolved lazily on the first Python-callable operator (see
-# _get_jit_op_adapter) so that `import cuda.compute` never imports numba.
-# Importing numba eagerly would make every consumer pay its import cost, would
-# turn a broken numba installation into a package-wide import failure, and on
-# free-threaded CPython would re-enable the GIL for the whole process before
-# any user code runs -- even for users who only ever pass OpKind/RawOp
-# operators.
+# _get_jit_op_adapter) so that `import cuda.compute` never imports the JIT
+# backend. Importing it eagerly would make every consumer pay its import cost,
+# would turn a broken backend installation into a package-wide import failure,
+# and would fail outright on the minimal extras, which do not install it --
+# even for users who only ever pass OpKind/RawOp operators.
 _jit_adapter = None
 
 
@@ -231,7 +277,7 @@ def _get_jit_op_adapter():
         _jit_adapter = _jit_op_adapter_factory()
         if gil_was_off and sys._is_gil_enabled():
             warnings.warn(
-                "Compiling a Python callable operator imported numba, which "
+                "Compiling a Python callable operator imported a module that "
                 "re-enabled the GIL for this process. To keep free-threaded "
                 "execution, use OpKind or RawOp (pre-compiled LTO-IR) "
                 "operators instead of Python callables.",
@@ -260,6 +306,19 @@ def make_op_adapter(op) -> OpAdapter:
 
     # It's a Python callable
     return _get_jit_op_adapter()(op)
+
+
+# Use an enum so type checkers can narrow the optional argument types.
+class _Unchanged(enum.Enum):
+    UNCHANGED = enum.auto()
+
+
+UNCHANGED = _Unchanged.UNCHANGED
+
+
+def rebind_op_state(op_cccl: Op, op: Callable | OpKind | RawOp | OpAdapter) -> None:
+    """Update ``op_cccl``'s state from ``op``, in place."""
+    op_cccl.state = make_op_adapter(op).get_state()
 
 
 cache_with_registered_key_functions.register(

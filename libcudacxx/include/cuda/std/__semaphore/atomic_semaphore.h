@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,10 +22,23 @@
 
 #include <cuda/std/__chrono/duration.h>
 #include <cuda/std/__chrono/time_point.h>
+#include <cuda/std/__thread/poll.h>
 #include <cuda/std/atomic>
 #include <cuda/std/cstdint>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -124,9 +137,9 @@ public:
     return __fetch_sub_if();
   }
 
-  template <class Clock, class Duration>
+  template <class _Clock, class _Duration>
   [[nodiscard]] _CCCL_HOST_DEVICE_API inline bool
-  try_acquire_until(chrono::time_point<Clock, Duration> const& __abs_time)
+  try_acquire_until(chrono::time_point<_Clock, _Duration> const& __abs_time)
   {
     if (try_acquire())
     {
@@ -134,12 +147,12 @@ public:
     }
     else
     {
-      return __acquire_slow_timed(__abs_time - Clock::now());
+      return __acquire_slow_timed(__abs_time - _Clock::now());
     }
   }
 
-  template <class Rep, class Period>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API inline bool try_acquire_for(chrono::duration<Rep, Period> const& __rel_time)
+  template <class _Rep, class _Period>
+  [[nodiscard]] _CCCL_HOST_DEVICE_API inline bool try_acquire_for(chrono::duration<_Rep, _Period> const& __rel_time)
   {
     if (try_acquire())
     {
@@ -201,9 +214,9 @@ public:
     return 1 == __available.exchange(0, memory_order_acquire);
   }
 
-  template <class Clock, class Duration>
+  template <class _Clock, class _Duration>
   [[nodiscard]] _CCCL_HOST_DEVICE_API inline bool
-  try_acquire_until(chrono::time_point<Clock, Duration> const& __abs_time)
+  try_acquire_until(chrono::time_point<_Clock, _Duration> const& __abs_time)
   {
     if (try_acquire())
     {
@@ -211,12 +224,12 @@ public:
     }
     else
     {
-      return __acquire_slow_timed(__abs_time - Clock::now());
+      return __acquire_slow_timed(__abs_time - _Clock::now());
     }
   }
 
-  template <class Rep, class Period>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API inline bool try_acquire_for(chrono::duration<Rep, Period> const& __rel_time)
+  template <class _Rep, class _Period>
+  [[nodiscard]] _CCCL_HOST_DEVICE_API inline bool try_acquire_for(chrono::duration<_Rep, _Period> const& __rel_time)
   {
     if (try_acquire())
     {
@@ -230,6 +243,15 @@ public:
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

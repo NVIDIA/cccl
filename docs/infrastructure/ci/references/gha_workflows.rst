@@ -32,10 +32,10 @@ invoke any of these directly; they fire on push or schedule.
      - Runs the ``pull_request`` matrix on every push to a ``pull-request/<N>`` branch.
    * - ``.github/workflows/ci-workflow-nightly.yml``
      - Both
-     - Runs the broader ``nightly`` matrix on a weekday schedule, with Slack notifications.
+     - Runs the broader ``nightly`` matrix on a weekday schedule, with AI failure analysis and Slack notifications.
    * - ``.github/workflows/ci-workflow-weekly.yml``
      - Both
-     - Runs the exhaustive ``weekly`` matrix on a Sunday schedule, with Slack notifications.
+     - Runs the exhaustive ``weekly`` matrix on a Sunday schedule, with AI failure analysis and Slack notifications.
    * - ``.github/workflows/workflow-dispatch-standalone-group-linux.yml``
      - Automatic
      - Dispatches an array of standalone Linux jobs as a matrix.
@@ -54,6 +54,13 @@ invoke any of these directly; they fire on push or schedule.
    * - ``.github/workflows/workflow-dispatch-two-stage-windows.yml``
      - Automatic
      - Executes one producer/consumer chain on Windows.
+
+To run ``cuda.compute`` GPU tests against the PR's Windows ARM64 Python wheels,
+ask a maintainer to apply the ``test-win-arm64-gpu`` label before starting or
+rerunning the PR's copy-pr-bot CI.
+Applying the label alone does not start CI. The opt-in applies to each CI run
+until someone removes the label. Nightly CI runs the GPU tests on the default
+branch.
 
 Manual tools
 ~~~~~~~~~~~~

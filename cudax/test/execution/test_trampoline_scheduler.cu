@@ -8,14 +8,17 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/execution.cuh>
+#include <cuda/experimental/execution.cuh> // IWYU pragma: keep
 
-#include "./common/retry.cuh"
-#include "testing.cuh"
+#include <memory> // IWYU pragma: keep
+#include <utility> // IWYU pragma: keep
 
-namespace ex = ::cuda::experimental::execution;
+#include "./common/retry.cuh" // IWYU pragma: keep
+#include "testing.cuh" // IWYU pragma: keep
 
 #if !_CCCL_DEVICE_COMPILATION()
+
+namespace ex = ::cuda::experimental::execution;
 
 namespace
 {

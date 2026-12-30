@@ -12,8 +12,8 @@
 #include <cuda/iterator>
 #include <cuda/std/cassert>
 #include <cuda/std/tuple>
+#include <cuda/std/utility>
 
-#include "test_iterators.h"
 #include "test_macros.h"
 #include "types.h"
 

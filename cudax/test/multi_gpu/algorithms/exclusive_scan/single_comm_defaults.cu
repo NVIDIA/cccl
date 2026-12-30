@@ -13,11 +13,11 @@
 #include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
-#include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/iterator>
+#include <cuda/stream>
 
-#include <cuda/experimental/__multi_gpu/algorithm/scan/scan.h>
+#include <cuda/experimental/mgmn/scan>
 
 #include <numeric>
 #include <vector>
@@ -64,11 +64,11 @@ MULTI_GPU_TEST("exclusive_scan single-comm, overloads default values", )
 
     std::iota(reference.begin(), reference.end(), T{1});
 
-    std::vector<T> expected_values(reference.size());
+    std::vector<T> scanned(reference.size());
 
-    std::exclusive_scan(reference.begin(), reference.end(), expected_values.begin(), init, op);
+    std::exclusive_scan(reference.begin(), reference.end(), scanned.begin(), init, op);
 
-    return expected_values;
+    return scanned;
   }();
 
   const auto check_outputs = [&] {
@@ -87,7 +87,7 @@ MULTI_GPU_TEST("exclusive_scan single-comm, overloads default values", )
   SECTION("Default init, op, ident (all)")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::exclusive_scan(cudax::distributed, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin());
+      cudax::mgmn::exclusive_scan(cudax::distributed, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin());
     });
     check_outputs();
   }
@@ -95,7 +95,8 @@ MULTI_GPU_TEST("exclusive_scan single-comm, overloads default values", )
   SECTION("Default op, ident")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::exclusive_scan(cudax::distributed, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin(), init);
+      cudax::mgmn::exclusive_scan(
+        cudax::distributed, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin(), init);
     });
     check_outputs();
   }
@@ -103,7 +104,7 @@ MULTI_GPU_TEST("exclusive_scan single-comm, overloads default values", )
   SECTION("Default ident")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::exclusive_scan(
+      cudax::mgmn::exclusive_scan(
         cudax::distributed, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin(), init, op);
     });
     check_outputs();
@@ -112,7 +113,7 @@ MULTI_GPU_TEST("exclusive_scan single-comm, overloads default values", )
   SECTION("Default none")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::exclusive_scan(
+      cudax::mgmn::exclusive_scan(
         cudax::distributed, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin(), init, op, ident);
     });
     check_outputs();

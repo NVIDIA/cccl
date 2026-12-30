@@ -12,10 +12,14 @@
 #include <cuda/std/cassert>
 #include <cuda/std/expected>
 
+#include <nv/target>
+
 #include "host_device_types.h"
 #include "test_macros.h"
 
-TEST_TILE_FUNC void test()
+#if _CCCL_TILE_COMPILATION()
+
+__tile__ void test()
 {
   using unexpected = cuda::std::unexpected<tile_only_type>;
   { // in_place zero initialization
@@ -82,8 +86,14 @@ __tile_global__ void test_kernel()
   test();
 }
 
+#endif // _CCCL_TILE_COMPILATION()
+
 int main(int arg, char** argv)
 {
-  NV_IF_TARGET(NV_IS_HOST, (test_kernel<<<1, 1>>>();))
+#if _CCCL_TILE_COMPILATION()
+  NV_IF_TARGET(NV_IS_HOST,
+               (test_kernel<<<1, 1>>>(); assert(cudaGetLastError() == cudaSuccess);
+                assert(cudaDeviceSynchronize() == cudaSuccess);))
+#endif // _CCCL_TILE_COMPILATION()
   return 0;
 }

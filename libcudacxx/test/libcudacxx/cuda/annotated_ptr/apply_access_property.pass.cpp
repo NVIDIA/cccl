@@ -11,6 +11,11 @@
 // UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
+#include <cuda/annotated_ptr>
+#include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+
+#include "test_macros.h"
 #include "utils.h"
 
 constexpr size_t array_size = 128;

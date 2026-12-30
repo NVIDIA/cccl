@@ -21,9 +21,9 @@
 #include <cuda/std/cmath>
 #include <cuda/std/cstdint>
 
-#include "test_macros.h"
+#include <nv/target>
 
-namespace cudax = cuda::experimental; // FP SDK lives in cuda::experimental (later cuda::)
+#include "test_macros.h"
 
 constexpr double epsilon = 1e-4;
 
@@ -106,7 +106,7 @@ TEST_HOST_DEVICE_FUNC void test()
   for (const double x : tv)
   {
     const double ref = cuda::std::exp(x);
-    const double got = (double) exp_impl<cudax::fp64emu>(x);
+    const double got = (double) exp_impl<cuda::fp64emu>(x);
     const double rel = (ref != 0.0) ? cuda::std::fabs(got - ref) / ref : 0.0;
     assert(rel < epsilon);
   }

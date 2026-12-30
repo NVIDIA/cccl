@@ -1,7 +1,7 @@
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h> // For thrust::device
-#include <thrust/reduce.h>
+#include <thrust/scan.h>
 #include <thrust/sequence.h>
+#include <thrust/system/cuda/execution_policy.h>
 
 #include <iostream>
 
@@ -60,7 +60,7 @@ int main()
   thrust::inclusive_scan(sync_exec_policy, d_vec.cbegin(), d_vec.cend(), d_vec.begin());
 
   // This access is only valid because the stream has been synchronized
-  int sum = d_vec.back();
+  const int sum = d_vec.back();
 
   // Free the stream:
   err = cudaStreamDestroy(custom_stream);

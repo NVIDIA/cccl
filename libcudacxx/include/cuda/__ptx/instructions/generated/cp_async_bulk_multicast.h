@@ -1,7 +1,7 @@
 // This file was automatically generated. Do not edit.
 
 // clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #ifndef _CUDA_PTX_GENERATED_CP_ASYNC_BULK_MULTICAST_H_
 #define _CUDA_PTX_GENERATED_CP_ASYNC_BULK_MULTICAST_H_
@@ -23,7 +23,7 @@ __device__ static inline void cp_async_bulk(
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk(
+_CCCL_DEVICE_API void cp_async_bulk(
   ::cuda::ptx::space_cluster_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -36,10 +36,10 @@ _CCCL_DEVICE static inline void cp_async_bulk(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.multicast::cluster [%0], [%1], %2, [%3], %4;"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
-        "l"(__as_ptr_gmem(__srcMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+        "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
         "r"(__size),
-        "r"(__as_ptr_smem(__smem_bar)),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
         "h"(__ctaMask)
       : "memory");
 }
@@ -62,7 +62,7 @@ __device__ static inline void cp_async_bulk_multicast_32b(
 */
 #if __cccl_ptx_isa >= 940
 template <typename = void>
-_CCCL_DEVICE static inline void cp_async_bulk_multicast_32b(
+_CCCL_DEVICE_API void cp_async_bulk_multicast_32b(
   ::cuda::ptx::space_cluster_t,
   ::cuda::ptx::space_global_t,
   void* __dstMem,
@@ -106,7 +106,7 @@ __device__ static inline void cp_async_bulk_multicast_32b(
 */
 #if __cccl_ptx_isa >= 940
 template <::cuda::ptx::dot_report_mechanism _Report_Mechanism>
-_CCCL_DEVICE static inline void cp_async_bulk_multicast_32b(
+_CCCL_DEVICE_API void cp_async_bulk_multicast_32b(
   ::cuda::ptx::space_cluster_t,
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::report_mechanism_t<_Report_Mechanism> __report_mechanism,
@@ -188,6 +188,6 @@ _CCCL_DEVICE static inline void cp_async_bulk_multicast_32b(
 }
 #endif // __cccl_ptx_isa >= 940
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_CP_ASYNC_BULK_MULTICAST_H_

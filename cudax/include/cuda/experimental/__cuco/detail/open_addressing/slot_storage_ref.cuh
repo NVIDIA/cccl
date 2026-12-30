@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,6 +23,7 @@
 
 #include <cuda/__memory/is_aligned.h>
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__fwd/span.h>
 #include <cuda/std/__mdspan/extents.h>
 #include <cuda/std/span>
 
@@ -43,15 +44,15 @@ namespace cuda::experimental::cuco::__open_addressing
 template <class _Value, int _BucketSize, ::cuda::std::size_t _Capacity = ::cuda::std::dynamic_extent>
 struct __slot_storage_ref
 {
-  using __size_type            = ::cuda::std::size_t;
-  using __value_type           = _Value;
-  using __capacity_extent_type = ::cuda::std::extents<__size_type, _Capacity>;
-  using __iterator             = _Value*;
-  using __const_iterator       = const _Value*;
+  using __size_type _CCCL_NODEBUG            = ::cuda::std::size_t;
+  using __value_type _CCCL_NODEBUG           = _Value;
+  using __capacity_extent_type _CCCL_NODEBUG = ::cuda::std::extents<__size_type, _Capacity>;
+  using __iterator _CCCL_NODEBUG             = _Value*;
+  using __const_iterator _CCCL_NODEBUG       = const _Value*;
 
   static constexpr int __bucket_size = _BucketSize;
 
-  using __bucket_type = ::cuda::std::span<_Value, _BucketSize>;
+  using __bucket_type _CCCL_NODEBUG = ::cuda::std::span<_Value, _BucketSize>;
 
   static_assert(_BucketSize > 0, "bucket size must be greater than zero");
   static_assert(_Capacity == ::cuda::std::dynamic_extent || _Capacity % _BucketSize == 0,

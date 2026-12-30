@@ -17,12 +17,16 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 int main()
 {
   const size_t N = 16;
-  double X[N], Y[N];
+  double X[N];
+  double Y[N];
 
   double ref_res = 0.0;
 
@@ -47,7 +51,7 @@ int main()
             sum += dX(i) * dY(i);
           };
 
-  double res = ctx.wait(lsum);
+  const double res = ctx.wait(lsum);
 
   ctx.finalize();
 

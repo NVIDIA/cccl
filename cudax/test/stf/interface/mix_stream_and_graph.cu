@@ -15,15 +15,20 @@
  */
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
+
+#include <cstddef>
 
 using namespace cuda::experimental::stf;
 
 template <typename T>
 __global__ void setup(slice<T> s)
 {
-  int tid      = blockIdx.x * blockDim.x + threadIdx.x;
-  int nthreads = gridDim.x * blockDim.x;
+  const int tid      = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
+  const int nthreads = static_cast<int>(gridDim.x * blockDim.x);
 
   for (size_t ind = tid; ind < s.size(); ind += nthreads)
   {
@@ -34,8 +39,8 @@ __global__ void setup(slice<T> s)
 template <typename T>
 __global__ void add(slice<T> s, T val)
 {
-  int tid      = blockIdx.x * blockDim.x + threadIdx.x;
-  int nthreads = gridDim.x * blockDim.x;
+  const int tid      = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
+  const int nthreads = static_cast<int>(gridDim.x * blockDim.x);
 
   for (size_t ind = tid; ind < s.size(); ind += nthreads)
   {
@@ -62,15 +67,15 @@ int main()
     auto lX_alias = gctx.logical_data(sX, data_place::current_device());
 
     // X(i) = (i + 17)
-    gctx.task(lX_alias.rw())->*[](cudaStream_t stream2, auto sX) {
-      add<<<16, 128, 0, stream2>>>(sX, 17);
+    gctx.task(lX_alias.rw())->*[](cudaStream_t stream2, auto gX) {
+      add<<<16, 128, 0, stream2>>>(gX, 17);
     };
 
     // X(i) = 2*(i + 17) + 1
-    gctx.host_launch(lX_alias.rw())->*[&](auto sX) {
+    gctx.host_launch(lX_alias.rw())->*[&](auto gX) {
       for (int ind = 0; ind < N; ind++)
       {
-        sX(ind) = 2 * sX(ind) + 1;
+        gX(ind) = (2 * gX(ind)) + 1;
       }
     };
 
@@ -82,6 +87,6 @@ int main()
 
   for (int ind = 0; ind < N; ind++)
   {
-    EXPECT(X[ind] == 2 * (ind + 17) + 1);
+    EXPECT(X[ind] == (2 * (ind + 17)) + 1);
   }
 }

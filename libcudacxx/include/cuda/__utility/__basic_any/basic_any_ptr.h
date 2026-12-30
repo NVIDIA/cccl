@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -54,7 +54,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __basic_any<_Interface*>
   //!
   //! Constructors
   //!
-  __basic_any() = default;
+  _CCCL_HIDE_FROM_ABI __basic_any() = default;
 
   _CCCL_NODEBUG_HOST_DEVICE_API __basic_any(::cuda::std::nullptr_t) {}
 
@@ -99,7 +99,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __basic_any<_Interface*>
                      _CCCL_AND ::cuda::std::same_as<__normalized_interface_of<__basic_any<_Super>*>, _Interface*>)
   _CCCL_HOST_DEVICE_API explicit __basic_any(_OtherInterface<_Super>* __self) noexcept
   {
-    __convert_from(__basic_any_from(__self));
+    __convert_from(::cuda::__basic_any_from(__self));
   }
 
   _CCCL_TEMPLATE(template <class...> class _OtherInterface, class _Super)
@@ -108,7 +108,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __basic_any<_Interface*>
                      _CCCL_AND ::cuda::std::same_as<__normalized_interface_of<__basic_any<_Super> const*>, _Interface*>)
   _CCCL_HOST_DEVICE_API explicit __basic_any(_OtherInterface<_Super> const* __self) noexcept
   {
-    __convert_from(__basic_any_from(__self));
+    __convert_from(::cuda::__basic_any_from(__self));
   }
 
   //!
@@ -175,17 +175,17 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __basic_any<_Interface*>
     return *reinterpret_cast<::cuda::std::__maybe_const<__is_const_ptr, _Vp>**>(&__ref_.__optr_);
   }
 
-#if !defined(_CCCL_NO_THREE_WAY_COMPARISON)
+#ifndef _CCCL_NO_THREE_WAY_COMPARISON
   [[nodiscard]] _CCCL_HOST_DEVICE_API auto operator==(__basic_any const& __other) const noexcept -> bool
   {
-    using __void_ptr_t _CCCL_NODEBUG_ALIAS = ::cuda::std::__maybe_const<__is_const_ptr, void>* const*;
+    using __void_ptr_t _CCCL_NODEBUG = ::cuda::std::__maybe_const<__is_const_ptr, void>* const*;
     return *static_cast<__void_ptr_t>(__get_optr()) == *static_cast<__void_ptr_t>(__other.__get_optr());
   }
 #else // ^^^ !_CCCL_NO_THREE_WAY_COMPARISON ^^^ / vvv _CCCL_NO_THREE_WAY_COMPARISON vvv
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend auto
   operator==(__basic_any const& __lhs, __basic_any const& __rhs) noexcept -> bool
   {
-    using __void_ptr_t _CCCL_NODEBUG_ALIAS = ::cuda::std::__maybe_const<__is_const_ptr, void>* const*;
+    using __void_ptr_t _CCCL_NODEBUG = ::cuda::std::__maybe_const<__is_const_ptr, void>* const*;
     return *static_cast<__void_ptr_t>(__lhs.__get_optr()) == *static_cast<__void_ptr_t>(__rhs.__get_optr());
   }
 
@@ -196,8 +196,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __basic_any<_Interface*>
   }
 #endif // _CCCL_NO_THREE_WAY_COMPARISON
 
-  using __any_ref_t _CCCL_NODEBUG_ALIAS =
-    ::cuda::std::__maybe_const<__is_const_ptr, __basic_any<__ireference<_Interface>>>;
+  using __any_ref_t _CCCL_NODEBUG = ::cuda::std::__maybe_const<__is_const_ptr, __basic_any<__ireference<_Interface>>>;
 
   [[nodiscard]] _CCCL_NODEBUG_HOST_DEVICE_API auto operator->() const noexcept -> __any_ref_t*
   {
@@ -217,7 +216,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __basic_any<_Interface*>
            : _CCCL_TYPEID(void);
   }
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API auto interface() const noexcept -> ::cuda::std::__type_info_ref
+  [[nodiscard]] _CCCL_HOST_DEVICE_API auto __get_interface() const noexcept -> ::cuda::std::__type_info_ref
   {
     return __ref_.__vptr_ != nullptr ? *__get_rtti()->__interface_typeid_ : _CCCL_TYPEID(interface_type);
   }
@@ -238,7 +237,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __basic_any<_Interface*>
     return __ref_.__vptr_ != nullptr;
   }
 
-#if !defined(_CCCL_DOXYGEN_INVOKED) // Do not document
+#ifndef _CCCL_DOXYGEN_INVOKED // Do not document
   [[nodiscard]] _CCCL_NODEBUG_HOST_DEVICE_API static constexpr auto __in_situ() noexcept -> bool
   {
     return true;
@@ -259,8 +258,8 @@ private:
   template <class _OtherInterface>
   _CCCL_HOST_DEVICE_API void __convert_from(__basic_any<_OtherInterface*> const& __other) noexcept
   {
-    using __other_interface_t _CCCL_NODEBUG_ALIAS = ::cuda::std::remove_const_t<_OtherInterface>;
-    auto __to_vptr = __try_vptr_cast<__other_interface_t, interface_type>(__other.__get_vptr());
+    using __other_interface_t _CCCL_NODEBUG = ::cuda::std::remove_const_t<_OtherInterface>;
+    auto __to_vptr = ::cuda::__try_vptr_cast<__other_interface_t, interface_type>(__other.__get_vptr());
     auto __to_optr = __to_vptr ? *__other.__get_optr() : nullptr;
     __ref_.__set_ref(__to_vptr, __to_optr);
   }

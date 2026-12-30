@@ -12,10 +12,11 @@
 
 #include <cuda/iterator>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include <iterator>
-
-#include "test_macros.h"
 
 template <typename Iter1T, typename Iter2T = Iter1T>
 constexpr void test()

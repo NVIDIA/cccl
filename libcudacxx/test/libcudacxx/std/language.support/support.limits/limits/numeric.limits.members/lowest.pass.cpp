@@ -44,9 +44,9 @@ int main(int, char**)
 
   test<signed char>(SCHAR_MIN);
   test<unsigned char>(0);
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   test<wchar_t>(WCHAR_MIN);
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 #if _CCCL_HAS_CHAR8_T()
   test<char8_t>(0);
 #endif // _CCCL_HAS_CHAR8_T()
@@ -78,6 +78,9 @@ int main(int, char**)
 #if _CCCL_HAS_NVFP8_E4M3()
   test<__nv_fp8_e4m3>(make_fp8_e4m3(-448.0));
 #endif // _CCCL_HAS_NVFP8_E4M3()
+#if _CCCL_HAS_NVFP8_UE5M3()
+  test<__nv_fp8_ue5m3>(make_fp8_ue5m3(0));
+#endif // _CCCL_HAS_NVFP8_UE5M3()
 #if _CCCL_HAS_NVFP8_E5M2()
   test<__nv_fp8_e5m2>(make_fp8_e5m2(-57344.0));
 #endif // _CCCL_HAS_NVFP8_E5M2()

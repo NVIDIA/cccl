@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,7 +23,6 @@
 
 #include <cuda/__memory/aligned_size.h>
 #include <cuda/std/__algorithm/max.h>
-#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__memory/is_sufficiently_aligned.h>
 #include <cuda/std/cstdint>
 
@@ -46,12 +45,12 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 
 // Check the memcpy_async preconditions, return value is intended for testing purposes exclusively
 template <class _Tp, class _Size>
-_CCCL_HOST_DEVICE_API inline bool __memcpy_async_check_pre(_Tp* __dst, const _Tp* __src, _Size __size)
+_CCCL_HOST_DEVICE_API inline bool __memcpy_async_check_pre(_Tp* __dst, const _Tp* __src, [[maybe_unused]] _Size __size)
 {
-  constexpr auto __align = ::cuda::std::max(alignof(_Tp), __get_size_align_v<_Size>);
+  constexpr auto __align = (::cuda::std::max) (alignof(_Tp), __get_size_align_v<_Size>);
 
-  const auto __dst_val = reinterpret_cast<uintptr_t>(__dst);
-  const auto __src_val = reinterpret_cast<uintptr_t>(__src);
+  [[maybe_unused]] const auto __dst_val = reinterpret_cast<uintptr_t>(__dst);
+  [[maybe_unused]] const auto __src_val = reinterpret_cast<uintptr_t>(__src);
 
   // check src and dst alignment
   _LIBCUDACXX_MEMCPY_ASYNC_PRE_ASSERT(::cuda::std::is_sufficiently_aligned<__align>(__dst),

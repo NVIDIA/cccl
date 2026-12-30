@@ -30,7 +30,7 @@
 // push_graph scope, and the existing pop_prologue tests use real logical_data;
 // so the combination "tokens inside push_graph" is only exercised here.
 
-#include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 #include <cuda_runtime.h>
@@ -186,8 +186,8 @@ C2H_TEST("stackable: logical_data write/read chain + pop_prologue (workaround)",
   stf_ctx_handle ctx = stf_stackable_ctx_create();
   REQUIRE(ctx != nullptr);
 
-  uint8_t* host_dep = nullptr;
-  cudaError_t err   = cudaMallocHost(&host_dep, N * sizeof(uint8_t));
+  uint8_t* host_dep     = nullptr;
+  const cudaError_t err = cudaMallocHost(&host_dep, N * sizeof(uint8_t));
   REQUIRE(err == cudaSuccess);
   for (size_t i = 0; i < N; i++)
   {

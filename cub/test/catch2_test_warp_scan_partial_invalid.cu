@@ -1,16 +1,24 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <cub/util_ptx.cuh>
 #include <cub/warp/warp_scan.cuh>
+
+#include <thrust/copy.h>
+#include <thrust/iterator/zip_iterator.h>
+#include <thrust/memory.h>
 
 #include <cuda/functional>
 #include <cuda/iterator>
-#include <cuda/std/__algorithm/clamp.h>
+#include <cuda/std/algorithm>
 #include <cuda/std/limits>
+
+#include <cstddef>
 
 #include "catch2_test_warp_scan_partial_helper.cuh"
 #include "cub_test_macros.h"
 #include "thread_reduce/catch2_test_thread_reduce_helper.cuh"
+#include <c2h/catch2_test_helper.h>
 
 using invalid_types        = c2h::type_list<segment>;
 using logical_warp_threads = c2h::enum_type_list<int, 32, 16, 9, 2>;
@@ -72,7 +80,7 @@ template <scan_mode Mode>
 struct merge_init_value_op_t
 {
   segment initial_value;
-  bool* error_flag_ptr;
+  bool* error_flag_ptr{};
 
   template <class WarpScanT>
   __device__ void operator()(WarpScanT& scan, segment& thread_data, int valid_items) const
@@ -91,10 +99,10 @@ struct merge_init_value_op_t
 template <scan_mode Mode>
 struct merge_init_value_aggregate_op_t
 {
-  int m_target_thread_id;
+  int m_target_thread_id{};
   segment initial_value;
-  segment* m_d_warp_aggregate;
-  bool* error_flag_ptr;
+  segment* m_d_warp_aggregate{};
+  bool* error_flag_ptr{};
 
   template <int LogicalWarpThreads>
   __device__ void

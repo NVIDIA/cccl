@@ -11,9 +11,8 @@
 
 // <cuda/std/semaphore>
 
+#include <cuda/std/cstddef>
 #include <cuda/std/semaphore>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {
@@ -43,6 +42,17 @@ int main(int, char**)
     cuda::counting_semaphore<cuda::thread_scope_device, cuda::std::numeric_limits<ptrdiff_t>::max()>::max() >= 1);
   static_assert(cuda::counting_semaphore<cuda::thread_scope_device, 1>::max()
                 == cuda::binary_semaphore<cuda::thread_scope_device>::max());
+
+  static_assert(cuda::counting_semaphore<cuda::thread_scope_cluster>::max() > 0);
+  static_assert(cuda::counting_semaphore<cuda::thread_scope_cluster, 1>::max() >= 1);
+  static_assert(
+    cuda::counting_semaphore<cuda::thread_scope_cluster, cuda::std::numeric_limits<int>::max()>::max() >= 1);
+  static_assert(
+    cuda::counting_semaphore<cuda::thread_scope_cluster, cuda::std::numeric_limits<unsigned>::max()>::max() >= 1);
+  static_assert(
+    cuda::counting_semaphore<cuda::thread_scope_cluster, cuda::std::numeric_limits<ptrdiff_t>::max()>::max() >= 1);
+  static_assert(cuda::counting_semaphore<cuda::thread_scope_cluster, 1>::max()
+                == cuda::binary_semaphore<cuda::thread_scope_cluster>::max());
 
   static_assert(cuda::counting_semaphore<cuda::thread_scope_block>::max() > 0);
   static_assert(cuda::counting_semaphore<cuda::thread_scope_block, 1>::max() >= 1);

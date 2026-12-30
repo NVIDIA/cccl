@@ -16,7 +16,6 @@
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
-#include "types.h"
 
 TEST_FUNC void test()
 {

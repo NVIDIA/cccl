@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,7 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_integral.h>
@@ -48,7 +49,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float acosh(float __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ACOSHF)
+#ifdef _CCCL_BUILTIN_ACOSHF
   return _CCCL_BUILTIN_ACOSHF(__x);
 #else // ^^^ _CCCL_BUILTIN_ACOSHF ^^^ / vvv !_CCCL_BUILTIN_ACOSHF vvv
   return ::acoshf(__x);
@@ -57,7 +58,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float acoshf(float __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ACOSHF)
+#ifdef _CCCL_BUILTIN_ACOSHF
   return _CCCL_BUILTIN_ACOSHF(__x);
 #else // ^^^ _CCCL_BUILTIN_ACOSHF ^^^ / vvv !_CCCL_BUILTIN_ACOSHF vvv
   return ::acoshf(__x);
@@ -66,7 +67,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double acosh(double __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ACOSH)
+#ifdef _CCCL_BUILTIN_ACOSH
   return _CCCL_BUILTIN_ACOSH(__x);
 #else // ^^^ _CCCL_BUILTIN_ACOSH ^^^ / vvv !_CCCL_BUILTIN_ACOSH vvv
   return ::acosh(__x);
@@ -76,7 +77,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #if _CCCL_HAS_LONG_DOUBLE()
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline long double acosh(long double __x) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ACOSHL)
+#  ifdef _CCCL_BUILTIN_ACOSHL
   return _CCCL_BUILTIN_ACOSHL(__x);
 #  else // ^^^ _CCCL_BUILTIN_ACOSHL ^^^ / vvv !_CCCL_BUILTIN_ACOSHL vvv
   return ::acoshl(__x);
@@ -85,7 +86,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline long double acoshl(long double __x) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ACOSHL)
+#  ifdef _CCCL_BUILTIN_ACOSHL
   return _CCCL_BUILTIN_ACOSHL(__x);
 #  else // ^^^ _CCCL_BUILTIN_ACOSHL ^^^ / vvv !_CCCL_BUILTIN_ACOSHL vvv
   return ::acoshl(__x);
@@ -94,18 +95,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half acosh(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp acosh(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::acoshf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::acoshf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 acosh(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::acoshf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double acosh(_Integer __x) noexcept
@@ -129,7 +125,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float asinh(float __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ASINHF)
+#ifdef _CCCL_BUILTIN_ASINHF
   return _CCCL_BUILTIN_ASINHF(__x);
 #else // ^^^ _CCCL_BUILTIN_ASINHF ^^^ / vvv !_CCCL_BUILTIN_ASINHF vvv
   return ::asinhf(__x);
@@ -138,7 +134,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float asinhf(float __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ASINHF)
+#ifdef _CCCL_BUILTIN_ASINHF
   return _CCCL_BUILTIN_ASINHF(__x);
 #else // ^^^ _CCCL_BUILTIN_ASINHF ^^^ / vvv !_CCCL_BUILTIN_ASINHF vvv
   return ::asinhf(__x);
@@ -147,7 +143,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double asinh(double __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ASINH)
+#ifdef _CCCL_BUILTIN_ASINH
   return _CCCL_BUILTIN_ASINH(__x);
 #else // ^^^ _CCCL_BUILTIN_ASINH ^^^ / vvv !_CCCL_BUILTIN_ASINH vvv
   return ::asinh(__x);
@@ -157,7 +153,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #if _CCCL_HAS_LONG_DOUBLE()
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline long double asinh(long double __x) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ASINHL)
+#  ifdef _CCCL_BUILTIN_ASINHL
   return _CCCL_BUILTIN_ASINHL(__x);
 #  else // ^^^ _CCCL_BUILTIN_ASINHL ^^^ / vvv !_CCCL_BUILTIN_ASINHL vvv
   return ::asinhl(__x);
@@ -166,7 +162,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline long double asinhl(long double __x) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ASINHL)
+#  ifdef _CCCL_BUILTIN_ASINHL
   return _CCCL_BUILTIN_ASINHL(__x);
 #  else // ^^^ _CCCL_BUILTIN_ASINHL ^^^ / vvv !_CCCL_BUILTIN_ASINHL vvv
   return ::asinhl(__x);
@@ -175,18 +171,13 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half asinh(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp asinh(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::asinhf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::asinhf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 asinh(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::asinhf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double asinh(_Integer __x) noexcept
@@ -210,7 +201,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float atanh(float __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ATANHF)
+#ifdef _CCCL_BUILTIN_ATANHF
   return _CCCL_BUILTIN_ATANHF(__x);
 #else // ^^^ _CCCL_BUILTIN_ATANHF ^^^ / vvv !_CCCL_BUILTIN_ATANHF vvv
   return ::atanhf(__x);
@@ -219,7 +210,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float atanhf(float __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ATANHF)
+#ifdef _CCCL_BUILTIN_ATANHF
   return _CCCL_BUILTIN_ATANHF(__x);
 #else // ^^^ _CCCL_BUILTIN_ATANHF ^^^ / vvv !_CCCL_BUILTIN_ATANHF vvv
   return ::atanhf(__x);
@@ -228,7 +219,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double atanh(double __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ATANH)
+#ifdef _CCCL_BUILTIN_ATANH
   return _CCCL_BUILTIN_ATANH(__x);
 #else // ^^^ _CCCL_BUILTIN_ATANH ^^^ / vvv !_CCCL_BUILTIN_ATANH vvv
   return ::atanh(__x);
@@ -238,7 +229,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #if _CCCL_HAS_LONG_DOUBLE()
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline long double atanh(long double __x) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ATANHL)
+#  ifdef _CCCL_BUILTIN_ATANHL
   return _CCCL_BUILTIN_ATANHL(__x);
 #  else // ^^^ _CCCL_BUILTIN_ATANHL ^^^ / vvv !_CCCL_BUILTIN_ATANHL vvv
   return ::atanhl(__x);
@@ -247,7 +238,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline long double atanhl(long double __x) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ATANHL)
+#  ifdef _CCCL_BUILTIN_ATANHL
   return _CCCL_BUILTIN_ATANHL(__x);
 #  else // ^^^ _CCCL_BUILTIN_ATANHL ^^^ / vvv !_CCCL_BUILTIN_ATANHL vvv
   return ::atanhl(__x);
@@ -256,18 +247,13 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half atanh(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp atanh(_Tp __x) noexcept
 {
-  return __float2half(::cuda::std::atanhf(__half2float(__x)));
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::atanhf(::cuda::std::__nvfp16_to_float(__x)));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16 atanh(__nv_bfloat16 __x) noexcept
-{
-  return __float2bfloat16(::cuda::std::atanhf(__bfloat162float(__x)));
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double atanh(_Integer __x) noexcept

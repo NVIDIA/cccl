@@ -11,17 +11,16 @@
 #ifndef __COMMON_TESTING_H__
 #define __COMMON_TESTING_H__
 
-#include <cuda/__cccl_config>
 #include <cuda/__driver/driver_api.h>
-#include <cuda/std/__exception/terminate.h>
 
 #include <nv/target>
 
 #include <exception> // IWYU pragma: keep
 #include <iostream>
 #include <sstream>
+#include <string>
 
-#include <c2h/catch2_test_helper.h>
+#include <c2h/catch2_test_helper.h> // IWYU pragma: export
 
 namespace cuda::experimental::execution
 {
@@ -49,8 +48,6 @@ struct StringMaker<dim3>
 };
 } // namespace Catch
 
-namespace
-{
 namespace test
 {
 inline int count_driver_stack()
@@ -62,10 +59,7 @@ inline int count_driver_stack()
     cuda::__driver::__ctxPush(ctx);
     return result;
   }
-  else
-  {
-    return 0;
-  }
+  return 0;
 }
 
 inline void empty_driver_stack()
@@ -95,7 +89,6 @@ struct ccclrt_test_fixture
   }
 };
 } // namespace test
-} // namespace
 
 // Test macro that should be used in all cccl-rt tests
 // It first empties the driver stack in case some other test has left it non-empty

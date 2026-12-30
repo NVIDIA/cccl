@@ -4,20 +4,20 @@
 #define _CUDA_PTX_GENERATED_FENCE_H_
 
 // clang-tidy does not distinguish these branches by their inline-assembly strings.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 /*
 // fence.sem.scope; // 1. PTX ISA 60, SM_70
 // .sem       = { .sc }
 // .scope     = { .cta, .gpu, .sys }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_sc_t,
   cuda::ptx::scope_t<Scope> scope);
 */
 #if __cccl_ptx_isa >= 600
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void fence(::cuda::ptx::sem_sc_t, ::cuda::ptx::scope_t<_Scope> __scope)
+_CCCL_DEVICE_API void fence(::cuda::ptx::sem_sc_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_sc (due to parameter type constraint)
   static_assert(__scope == scope_cta || __scope == scope_gpu || __scope == scope_sys, "");
@@ -41,13 +41,13 @@ _CCCL_DEVICE static inline void fence(::cuda::ptx::sem_sc_t, ::cuda::ptx::scope_
 // .sem       = { .sc }
 // .scope     = { .cluster }
 template <typename = void>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_sc_t,
   cuda::ptx::scope_cluster_t);
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
-_CCCL_DEVICE static inline void fence(::cuda::ptx::sem_sc_t, ::cuda::ptx::scope_cluster_t)
+_CCCL_DEVICE_API void fence(::cuda::ptx::sem_sc_t, ::cuda::ptx::scope_cluster_t)
 {
   // __sem == sem_sc (due to parameter type constraint)
   // __scope == scope_cluster (due to parameter type constraint)
@@ -60,13 +60,13 @@ _CCCL_DEVICE static inline void fence(::cuda::ptx::sem_sc_t, ::cuda::ptx::scope_
 // .sem       = { .acq_rel }
 // .scope     = { .cta, .gpu, .sys }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_acq_rel_t,
   cuda::ptx::scope_t<Scope> scope);
 */
 #if __cccl_ptx_isa >= 600
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void fence(::cuda::ptx::sem_acq_rel_t, ::cuda::ptx::scope_t<_Scope> __scope)
+_CCCL_DEVICE_API void fence(::cuda::ptx::sem_acq_rel_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_acq_rel (due to parameter type constraint)
   static_assert(__scope == scope_cta || __scope == scope_gpu || __scope == scope_sys, "");
@@ -90,13 +90,13 @@ _CCCL_DEVICE static inline void fence(::cuda::ptx::sem_acq_rel_t, ::cuda::ptx::s
 // .sem       = { .acq_rel }
 // .scope     = { .cluster }
 template <typename = void>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_acq_rel_t,
   cuda::ptx::scope_cluster_t);
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
-_CCCL_DEVICE static inline void fence(::cuda::ptx::sem_acq_rel_t, ::cuda::ptx::scope_cluster_t)
+_CCCL_DEVICE_API void fence(::cuda::ptx::sem_acq_rel_t, ::cuda::ptx::scope_cluster_t)
 {
   // __sem == sem_acq_rel (due to parameter type constraint)
   // __scope == scope_cluster (due to parameter type constraint)
@@ -109,13 +109,13 @@ _CCCL_DEVICE static inline void fence(::cuda::ptx::sem_acq_rel_t, ::cuda::ptx::s
 // .sem       = { .acquire }
 // .scope     = { .cta, .cluster, .gpu, .sys }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_acquire_t,
   cuda::ptx::scope_t<Scope> scope);
 */
 #if __cccl_ptx_isa >= 860
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void fence(::cuda::ptx::sem_acquire_t, ::cuda::ptx::scope_t<_Scope> __scope)
+_CCCL_DEVICE_API void fence(::cuda::ptx::sem_acquire_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_acquire (due to parameter type constraint)
   static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys, "");
@@ -143,13 +143,13 @@ _CCCL_DEVICE static inline void fence(::cuda::ptx::sem_acquire_t, ::cuda::ptx::s
 // .sem       = { .release }
 // .scope     = { .cta, .cluster, .gpu, .sys }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_release_t,
   cuda::ptx::scope_t<Scope> scope);
 */
 #if __cccl_ptx_isa >= 860
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void fence(::cuda::ptx::sem_release_t, ::cuda::ptx::scope_t<_Scope> __scope)
+_CCCL_DEVICE_API void fence(::cuda::ptx::sem_release_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_release (due to parameter type constraint)
   static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys, "");
@@ -172,6 +172,6 @@ _CCCL_DEVICE static inline void fence(::cuda::ptx::sem_release_t, ::cuda::ptx::s
 }
 #endif // __cccl_ptx_isa >= 860
 
-// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_FENCE_H_

@@ -4,8 +4,10 @@
 
 #include <cuda/iterator>
 
+#include <cstddef>
 #include <iostream>
 #include <iterator>
+#include <string>
 
 // This example computes a run-length code [1] for an array of characters.
 //
@@ -14,16 +16,14 @@
 int main()
 {
   // input data on the host
-  const char data[] = "aaabbbbbcddeeeeeeeeeff";
-
-  const size_t N = (sizeof(data) / sizeof(char)) - 1;
+  const std::string data = "aaabbbbbcddeeeeeeeeeff";
 
   // copy input data to the device
-  thrust::device_vector<char> input(data, data + N);
+  const thrust::device_vector<char> input(data.begin(), data.end());
 
   // allocate storage for output data and run lengths
-  thrust::device_vector<char> output(N);
-  thrust::device_vector<int> lengths(N);
+  thrust::device_vector<char> output(input.size());
+  thrust::device_vector<int> lengths(input.size());
 
   // print the initial data
   std::cout << "input data:" << '\n';
@@ -31,7 +31,7 @@ int main()
   std::cout << '\n' << '\n';
 
   // compute run lengths
-  size_t num_runs =
+  const size_t num_runs =
     thrust::reduce_by_key(
       input.begin(),
       input.end(), // input key sequence

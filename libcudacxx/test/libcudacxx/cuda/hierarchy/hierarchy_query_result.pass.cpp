@@ -9,6 +9,7 @@
 
 #include <cuda/__type_traits/vector_type.h>
 #include <cuda/hierarchy>
+#include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 

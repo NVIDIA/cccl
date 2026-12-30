@@ -15,7 +15,7 @@ Compare CUB benchmarks between two refs:
 
 ```bash
 "./ci/bench/bench.sh" "origin/main" "HEAD" \
-  --cub-filter "^cub\\.bench\\.copy\\.memcpy\\.base$"
+  --cpp-filter "^cub\\.bench\\.copy\\.memcpy\\.base$"
 ```
 
 Compare Python benchmarks between two refs:
@@ -33,7 +33,7 @@ Run both CUB and Python benchmarks:
   "HEAD" \
   --arch "native" \
   --nvbench-args "..." \
-  --cub-filter "^cub\\.bench\\.reduce\\..*$" \
+  --cpp-filter "^cub\\.bench\\.reduce\\..*$" \
   --python-filter "compute/reduce/sum\\.py"
 ```
 
@@ -44,7 +44,7 @@ Compare already checked-out trees:
   "/path/to/base/cccl" \
   "/path/to/test/cccl" \
   --arch "native" \
-  --cub-filter "^cub\\.bench\\.copy\\.memcpy\\.base$" \
+  --cpp-filter "^cub\\.bench\\.copy\\.memcpy\\.base$" \
   --python-filter "compute/transform/.*\\.py"
 ```
 
@@ -53,9 +53,9 @@ Compare already checked-out trees:
 In `.github/workflows/bench.yml`:
 
 - If `raw_args` is non-empty, it is parsed and passed directly to `ci/bench/bench.sh`.
-- Otherwise, args are assembled from `base_ref`, `test_ref`, `arch`, `cub_filters`, `python_filters`, `nvbench_args`, `nvbench_compare_args`, and `nvbench_compare_legacy_args`.
+- Otherwise, args are assembled from `base_ref`, `test_ref`, `arch`, `cpp_filters`, `python_filters`, `nvbench_args`, `nvbench_compare_args`, and `nvbench_compare_legacy_args`.
 - `nvbench_compare_args` are passed to `nvbench-compare-robust`; `nvbench_compare_legacy_args` are passed to diagnostic `nvbench-compare-legacy` runs.
-- CUB filters are passed as `--cub-filter` flags. Python filters are passed as `--python-filter` flags.
+- C++ filters are passed as `--cpp-filter` flags. Python filters are passed as `--python-filter` flags.
 - The workflow resolves NVBench `main` once and passes the resulting SHA to generated CUB build trees.
 - Malformed quoted input (for example unmatched quotes) fails the workflow step.
 
@@ -79,6 +79,30 @@ For Python benchmarks, `compare_paths.sh`:
 Python filters are regex patterns matched against relative paths under `python/cuda_cccl/benchmarks/`, for example:
 - `compute/reduce/sum\.py` — single benchmark
 - `compute/transform/.*\.py` — all transform benchmarks
+
+## Standalone cuda.coop.cutlass benchmarks
+
+Select the standalone package explicitly:
+
+```bash
+./ci/bench/compare_paths.sh /path/to/base/cccl /path/to/test/cccl \
+  --python-project cuda_coop_cutlass --python-filter '^run\.py$' \
+  --nvbench-args '--provider cutlass --axis Blocks=1 --axis Launches=1'
+```
+
+The selector changes the benchmark directory to
+`python/cuda_coop_cutlass/benchmarks/` and installs each tree's
+`cuda-coop-cutlass[bench,cu13]` into its own environment. CUDA 13 and the package's
+compatible CuTe dependency are required. Benchmark scripts must exist in both
+comparison trees; this command does not add a new suite to an older baseline.
+Files beginning with `_` are support modules and are not benchmark entry points.
+The default project remains `cuda_cccl`.
+
+The existing workflow's `raw_args` input accepts this selector without a new
+workflow or automatic performance job. Benchmark collection remains opt-in;
+these comparisons do not establish a universal slowdown threshold. See the
+[standalone benchmark instructions](../../python/cuda_coop_cutlass/benchmarks/README.md)
+for provider comparisons, correctness checks and timing semantics.
 
 ## Artifacts
 

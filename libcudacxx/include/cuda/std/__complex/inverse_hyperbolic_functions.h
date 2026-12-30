@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,15 +25,16 @@
 #include <cuda/std/__cmath/copysign.h>
 #include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__cmath/isnan.h>
-#include <cuda/std/__cmath/trigonometric_functions.h>
 #include <cuda/std/__complex/complex.h>
-#include <cuda/std/__complex/exponential_functions.h>
-#include <cuda/std/__complex/logarithms.h>
-#include <cuda/std/__complex/nvbf16.h>
-#include <cuda/std/__complex/nvfp16.h>
 #include <cuda/std/__complex/roots.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
+#include <cuda/std/__floating_point/storage.h>
+#include <cuda/std/cstdint>
 #include <cuda/std/limits>
 #include <cuda/std/numbers>
+
+#include <nv/target>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -72,7 +73,7 @@ template <typename _Tp>
 __internal_double_Tp_sqrt_unsafe(_Tp __hi, _Tp __lo) noexcept
 {
   // rsqrt
-  const _Tp __initial_guess = __internal_rsqrt_inverse_hyperbloic<_Tp>(__hi);
+  const _Tp __initial_guess = ::cuda::std::__internal_rsqrt_inverse_hyperbloic<_Tp>(__hi);
 
   // Newton-Raphson, assume we have a reasonable rsqrt above and
   // that we don't need to update the first term (__initial_guess).
@@ -108,8 +109,9 @@ __internal_double_Tp_sqrt_unsafe(_Tp __hi, _Tp __lo) noexcept
 
 // asinh
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> asinh(const complex<_Tp>& __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> asinh(const complex<_Tp>& __x) noexcept
 {
   // Uint of the same size as our fp type.
   using __uint_t = __fp_storage_of_t<_Tp>;
@@ -381,25 +383,19 @@ template <class _Tp>
 
 // We have performance issues with some trigonometric functions with extended floating point types
 #if _LIBCUDACXX_HAS_NVFP16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__half> asinh(const complex<__half>& __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> asinh(const complex<_Tp>& __x) noexcept
 {
-  return complex<__half>{::cuda::std::asinh(complex<float>{__x})};
+  return complex<_Tp>{::cuda::std::asinh(complex<float>{__x})};
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if _LIBCUDACXX_HAS_NVBF16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__nv_bfloat16> asinh(const complex<__nv_bfloat16>& __x) noexcept
-{
-  return complex<__nv_bfloat16>{::cuda::std::asinh(complex<float>{__x})};
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
-
 // acosh
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> acosh(const complex<_Tp>& __x)
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> acosh(const complex<_Tp>& __x) noexcept
 {
   // Uint of the same size as our fp type.
   using __uint_t = __fp_storage_of_t<_Tp>;
@@ -545,8 +541,8 @@ template <class _Tp>
   // real = (1.0 - eps) and imag ~ 0.0 but it's nowhere near as bad as in asinh.
   // We need a much smaller interval check than asinh in this case.
   // Bounds found experimentally.
-  constexpr _Tp __realx_close_bound = (is_same_v<_Tp, float>) ? _Tp{0.99f} : _Tp{0.99999};
-  constexpr _Tp __imagx_small_bound = (is_same_v<_Tp, float>) ? _Tp{1.0e-6f} : _Tp{1.0e-8};
+  constexpr _Tp __realx_close_bound = is_same_v<_Tp, float> ? _Tp{0.99f} : _Tp{0.99999};
+  constexpr _Tp __imagx_small_bound = is_same_v<_Tp, float> ? _Tp{1.0e-6f} : _Tp{1.0e-8};
 
   // Calculate the same thing, but in a more stable way on this interval.
   if ((__imagx < __imagx_small_bound) && (__realx_close_bound < __realx) && (__realx <= _Tp{1}))
@@ -670,25 +666,19 @@ template <class _Tp>
 
 // We have performance issues with some trigonometric functions with extended floating point types
 #if _LIBCUDACXX_HAS_NVFP16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__half> acosh(const complex<__half>& __x)
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> acosh(const complex<_Tp>& __x) noexcept
 {
-  return complex<__half>{::cuda::std::acosh(complex<float>{__x})};
+  return complex<_Tp>{::cuda::std::acosh(complex<float>{__x})};
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if _LIBCUDACXX_HAS_NVBF16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__nv_bfloat16> acosh(const complex<__nv_bfloat16>& __x)
-{
-  return complex<__nv_bfloat16>{::cuda::std::acosh(complex<float>{__x})};
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
-
 // atanh
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> atanh(const complex<_Tp>& __x)
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> atanh(const complex<_Tp>& __x) noexcept
 {
   constexpr int32_t __mant_nbits = __fp_mant_nbits_v<__fp_format_of_v<_Tp>>;
   constexpr int32_t __exp_bias   = __fp_exp_bias_v<__fp_format_of_v<_Tp>>;
@@ -799,20 +789,13 @@ template <class _Tp>
 
 // We have performance issues with some trigonometric functions with extended floating point types
 #if _LIBCUDACXX_HAS_NVFP16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__half> atanh(const complex<__half>& __x)
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> atanh(const complex<_Tp>& __x) noexcept
 {
-  return complex<__half>{::cuda::std::atanh(complex<float>{__x})};
+  return complex<_Tp>{::cuda::std::atanh(complex<float>{__x})};
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__nv_bfloat16> atanh(const complex<__nv_bfloat16>& __x)
-{
-  return complex<__nv_bfloat16>{::cuda::std::atanh(complex<float>{__x})};
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

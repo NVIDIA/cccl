@@ -14,7 +14,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,12 +23,13 @@
 #endif // no system header
 
 #include <cuda/__cmath/uabs.h>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/common_type.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_signed.h>
 #include <cuda/std/__type_traits/make_unsigned.h>
-#include <cuda/std/limits>
+#include <cuda/std/__type_traits/remove_cv.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -63,11 +64,11 @@ template <class _Tp, class _Up>
     return 0;
   }
 
-  using _Rp         = common_type_t<_Tp, _Up>;
-  using _Wp         = make_unsigned_t<_Rp>;
-  const auto __val1 = ::cuda::uabs(__m) / ::cuda::std::gcd(__m, __n);
-  const auto __val2 = ::cuda::uabs(__n);
-  _CCCL_ASSERT((static_cast<_Wp>(numeric_limits<_Rp>::max()) / __val1 > __val2), "Overflow in lcm");
+  using _Rp                  = common_type_t<_Tp, _Up>;
+  using _Wp [[maybe_unused]] = make_unsigned_t<_Rp>;
+  const auto __val1          = ::cuda::uabs(__m) / ::cuda::std::gcd(__m, __n);
+  const auto __val2          = ::cuda::uabs(__n);
+  _CCCL_ASSERT((static_cast<_Wp>((numeric_limits<_Rp>::max)()) / __val1 > __val2), "Overflow in lcm");
   return static_cast<_Rp>(__val1 * __val2);
 }
 

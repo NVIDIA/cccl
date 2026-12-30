@@ -1,12 +1,13 @@
 #include <thrust/copy.h>
 #include <thrust/device_vector.h>
-#include <thrust/fill.h>
-#include <thrust/functional.h>
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/permutation_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
 
+#include <cuda/std/iterator>
+
 #include <iostream>
+#include <iterator>
 
 // this example illustrates how to make repeated access to a range of values
 // examples:
@@ -56,10 +57,10 @@ public:
 
   iterator end() const
   {
-    return begin() + repeats * (last - first);
+    return begin() + (repeats * (last - first));
   }
 
-protected:
+private:
   Iterator first;
   Iterator last;
   difference_type repeats;
@@ -77,13 +78,13 @@ int main()
   using Iterator = thrust::device_vector<int>::iterator;
 
   // create repeated_range with elements repeated twice
-  repeated_range<Iterator> twice(data.begin(), data.end(), 2);
+  const repeated_range<Iterator> twice(data.begin(), data.end(), 2);
   std::cout << "repeated x2: ";
   thrust::copy(twice.begin(), twice.end(), std::ostream_iterator<int>(std::cout, " "));
   std::cout << '\n';
 
   // create repeated_range with elements repeated x3
-  repeated_range<Iterator> thrice(data.begin(), data.end(), 3);
+  const repeated_range<Iterator> thrice(data.begin(), data.end(), 3);
   std::cout << "repeated x3: ";
   thrust::copy(thrice.begin(), thrice.end(), std::ostream_iterator<int>(std::cout, " "));
   std::cout << '\n';

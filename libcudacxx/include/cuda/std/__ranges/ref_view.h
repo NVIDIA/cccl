@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,11 +20,10 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/convertible_to.h>
 #include <cuda/std/__concepts/different_from.h>
-#include <cuda/std/__iterator/concepts.h>
-#include <cuda/std/__iterator/incrementable_traits.h>
-#include <cuda/std/__iterator/iterator_traits.h>
+#include <cuda/std/__concepts/invocable.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/concepts.h>
@@ -33,7 +32,7 @@
 #include <cuda/std/__ranges/enable_borrowed_range.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__ranges/view_interface.h>
-#include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/enable_if.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_object.h>
 #include <cuda/std/__utility/forward.h>
 
@@ -50,7 +49,7 @@ struct __conversion_tester
 
 template <class _Tp, class _Range>
 _CCCL_CONCEPT __convertible_to_lvalue =
-  _CCCL_REQUIRES_EXPR((_Tp, _Range))((__conversion_tester<_Range>::__fun(declval<_Tp>())));
+  _CCCL_REQUIRES_EXPR((_Tp, _Range))((__conversion_tester<_Range>::__fun(::cuda::std::declval<_Tp>())));
 
 #if _CCCL_HAS_CONCEPTS()
 
@@ -113,6 +112,13 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES ref_view(_Range&) -> ref_view<_Range>;
 
 template <class _Tp>
 inline constexpr bool enable_borrowed_range<ref_view<_Tp>> = true;
+
+// This view preserves the size of its underlying range.
+template <class _Range>
+inline constexpr size_t __static_size_v<ref_view<_Range>> = __static_size_v<_Range>;
+
+template <class _Range>
+inline constexpr size_t __static_size_v<const ref_view<_Range>> = __static_size_v<_Range>;
 
 _CCCL_END_NAMESPACE_CUDA_STD_RANGES
 

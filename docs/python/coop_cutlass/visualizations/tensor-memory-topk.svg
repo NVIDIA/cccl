@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 584" role="img" aria-labelledby="tmem-topk-title tmem-topk-desc">
+  <title id="tmem-topk-title">Tensor Core, TMEM, and cooperative TopK window loop</title>
+  <desc id="tmem-topk-desc">One window across Tensor Core and TMEM, Shared Memory, and Per-Thread Registers: FP16 A and B feed tcgen05 MMA into a 128x8 FP32 TMEM accumulator, threads load 8 FP32 values each into registers, coop.topk_max_keys selects the largest keys using shared TempStorage, threads zero the undefined tail and store back to TMEM, and the next window accumulates onto that filtered TMEM state.</desc>
+  <rect width="1060" height="584" rx="12" fill="#f7f9fc"/>
+  <g font-family="sans-serif">
+    <path d="M 20.0 66.0 H 380.0 V 568.0 H 30.0 Q 20.0 568.0 20.0 558.0 V 66.0 Z" fill="#eef8f6"/>
+    <path d="M 30.0 16.0 H 380.0 V 66.0 H 20.0 V 26.0 Q 20.0 16.0 30.0 16.0 Z" fill="#d3efe9"/>
+    <text x="200.0" y="39" text-anchor="middle" font-size="15px" font-weight="bold" fill="#172b3a">Tensor Core &amp; TMEM</text>
+    <text x="200.0" y="56" text-anchor="middle" font-size="11.8px" font-weight="normal" fill="#42586c">tcgen05 + TmemAllocator</text>
+    <path d="M 380.0 66.0 H 690.0 V 568.0 H 380.0 V 66.0 Z" fill="#f1f7fd"/>
+    <path d="M 380.0 16.0 H 690.0 V 66.0 H 380.0 V 16.0 Z" fill="#dcebfb"/>
+    <text x="535.0" y="39" text-anchor="middle" font-size="15px" font-weight="bold" fill="#172b3a">Shared Memory</text>
+    <text x="535.0" y="56" text-anchor="middle" font-size="11.8px" font-weight="normal" fill="#42586c">SmemAllocator (single layout)</text>
+    <path d="M 690.0 66.0 H 1040.0 V 558.0 Q 1040.0 568.0 1030.0 568.0 H 690.0 V 66.0 Z" fill="#f3f9ed"/>
+    <path d="M 690.0 16.0 H 1030.0 Q 1040.0 16.0 1040.0 26.0 V 66.0 H 690.0 V 16.0 Z" fill="#dfefd0"/>
+    <text x="865.0" y="39" text-anchor="middle" font-size="15px" font-weight="bold" fill="#172b3a">Registers &amp; Cooperative SIMT</text>
+    <text x="865.0" y="56" text-anchor="middle" font-size="11.8px" font-weight="normal" fill="#42586c">All 128 block threads</text>
+    <line x1="380" y1="16" x2="380" y2="568.0" stroke="#d5dfe9" stroke-width="1"/>
+    <line x1="690" y1="16" x2="690" y2="568.0" stroke="#d5dfe9" stroke-width="1"/>
+    <line x1="20" y1="66" x2="1040" y2="66" stroke="#bccad8" stroke-width="1.2"/>
+    <rect x="20" y="16" width="1020" height="552.0" rx="10" fill="none" stroke="#bccad8" stroke-width="1.2"/>
+    <line x1="394.0" y1="130.0" x2="375.5" y2="130.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="375.5,125.5 375.5,134.5 368.5,130.0" fill="#44556b"/>
+    <line x1="216.0" y1="176.0" x2="216.0" y2="200.5" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="211.5,200.5 220.5,200.5 216.0,207.5" fill="#44556b"/>
+    <line x1="368.0" y1="254.0" x2="696.5" y2="254.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="696.5,249.5 696.5,258.5 703.5,254.0" fill="#44556b"/>
+    <rect x="452.6" y="243.0" width="166.9" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
+    <text x="536.0" y="258.2" text-anchor="middle" font-size="11.8px" font-weight="bold" fill="#243849">tcgen05.Ld32x32bOp.x8</text>
+    <line x1="865.0" y1="300.0" x2="865.0" y2="324.5" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="860.5,324.5 869.5,324.5 865.0,331.5" fill="#44556b"/>
+    <line x1="683.5" y1="378.0" x2="696.5" y2="378.0" stroke="#44556b" stroke-width="1.5" stroke-dasharray="5 3.5"/>
+    <polygon points="696.5,373.5 696.5,382.5 703.5,378.0" fill="#44556b"/>
+    <polygon points="683.5,373.5 683.5,382.5 676.5,378.0" fill="#44556b"/>
+    <line x1="865.0" y1="424.0" x2="865.0" y2="448.5" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="860.5,448.5 869.5,448.5 865.0,455.5" fill="#44556b"/>
+    <line x1="704.0" y1="502.0" x2="375.5" y2="502.0" stroke="#44556b" stroke-width="1.5"/>
+    <polygon points="375.5,497.5 375.5,506.5 368.5,502.0" fill="#44556b"/>
+    <rect x="452.6" y="491.0" width="166.9" height="22.0" rx="11" fill="#ffffff" stroke="#b8c7d6" stroke-width="1"/>
+    <text x="536.0" y="506.2" text-anchor="middle" font-size="11.8px" font-weight="bold" fill="#243849">tcgen05.St32x32bOp.x8</text>
+    <path d="M 64.0 502.0 H 48.0 Q 40.0 502.0 40.0 494.0 V 138.0 Q 40.0 130.0 48.0 130.0 H 56.5" fill="none" stroke="#2b7a6e" stroke-width="1.8" stroke-dasharray="6 4"/>
+    <polygon points="56.5,125.2 56.5,134.8 63.5,130.0" fill="#2b7a6e"/>
+    <circle cx="40.0" cy="378.0" r="3.5" fill="#2b7a6e"/>
+    <line x1="40.0" y1="378.0" x2="98.0" y2="378.0" stroke="#2b7a6e" stroke-width="1.4" stroke-dasharray="4 3"/>
+    <rect x="98.0" y="367.0" width="236.0" height="22.0" rx="11" fill="#eef8f6" stroke="#4e9a8e" stroke-width="1"/>
+    <text x="216.0" y="382.2" text-anchor="middle" font-size="12.0px" font-weight="bold" fill="#18544b">Next window: ACCUMULATE onto C</text>
+    <g data-node="1. Stage FP16 A &amp; B in SMEM">
+      <rect x="394.0" y="84.0" width="282.0" height="92.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>
+      <path d="M 400.0 84.6 H 399.5 Q 394.6 84.6 394.6 90.5 V 169.5 Q 394.6 175.4 399.5 175.4 H 400.0 Z" fill="#3b76b5"/>
+      <text x="409.0" y="110.0" font-size="13.8px" font-weight="bold" fill="#172b3a">1. Stage FP16 A &amp; B in SMEM</text>
+      <text x="409.0" y="131.0" font-size="12.4px" font-weight="normal" fill="#33475b">Threads write 128x16 A and 8x16 B.</text>
+      <text x="409.0" y="149.0" font-size="12.4px" font-weight="normal" fill="#33475b">fence_proxy(async.shared) + sync_threads.</text>
+    </g>
+    <g data-node="2. Tensor Core MMA (cute.gemm)">
+      <rect x="64.0" y="84.0" width="304.0" height="92.0" rx="7" fill="#ffffff" stroke="#4e9a8e" stroke-width="1.3"/>
+      <path d="M 70.0 84.6 H 69.5 Q 64.6 84.6 64.6 90.5 V 169.5 Q 64.6 175.4 69.5 175.4 H 70.0 Z" fill="#2b7a6e"/>
+      <text x="79.0" y="110.0" font-size="13.8px" font-weight="bold" fill="#172b3a">2. Tensor Core MMA (cute.gemm)</text>
+      <text x="79.0" y="131.0" font-size="12.4px" font-weight="normal" fill="#33475b">Warp 0 issues tcgen05 MMA (ACCUMULATE</text>
+      <text x="79.0" y="149.0" font-size="12.4px" font-weight="normal" fill="#33475b">after window 0). mbarrier syncs 128 threads.</text>
+    </g>
+    <g data-node="3. FP32 Accumulator in TMEM">
+      <rect x="64.0" y="208.0" width="304.0" height="92.0" rx="7" fill="#ffffff" stroke="#4e9a8e" stroke-width="1.3"/>
+      <path d="M 70.0 208.6 H 69.5 Q 64.6 208.6 64.6 214.5 V 293.5 Q 64.6 299.4 69.5 299.4 H 70.0 Z" fill="#2b7a6e"/>
+      <text x="79.0" y="234.0" font-size="13.8px" font-weight="bold" fill="#172b3a">3. FP32 Accumulator in TMEM</text>
+      <text x="79.0" y="255.0" font-size="12.4px" font-weight="normal" fill="#33475b">128x8 tile (1,024 FP32 values) held in</text>
+      <text x="79.0" y="273.0" font-size="12.4px" font-weight="normal" fill="#33475b">tensor memory across window steps.</text>
+    </g>
+    <g data-node="4. Partition into Registers">
+      <rect x="704.0" y="208.0" width="322.0" height="92.0" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 710.0 208.6 H 709.5 Q 704.6 208.6 704.6 214.5 V 293.5 Q 704.6 299.4 709.5 299.4 H 710.0 Z" fill="#4f8433"/>
+      <text x="719.0" y="234.0" font-size="13.8px" font-weight="bold" fill="#172b3a">4. Partition into Registers</text>
+      <text x="719.0" y="255.0" font-size="12.4px" font-weight="normal" fill="#33475b">Each thread receives 8 FP32 register values.</text>
+      <text x="719.0" y="273.0" font-size="12.4px" font-weight="normal" fill="#33475b">ThreadData.from_register_tensor wraps them.</text>
+    </g>
+    <g data-node="Reusable coop.TempStorage">
+      <rect x="394.0" y="332.0" width="282.0" height="92.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3" stroke-dasharray="5 3"/>
+      <path d="M 400.0 332.6 H 399.5 Q 394.6 332.6 394.6 338.5 V 417.5 Q 394.6 423.4 399.5 423.4 H 400.0 Z" fill="#3b76b5"/>
+      <text x="409.0" y="358.0" font-size="13.8px" font-weight="bold" fill="#172b3a">Reusable coop.TempStorage</text>
+      <text x="409.0" y="379.0" font-size="12.4px" font-weight="normal" fill="#33475b">Shared scratch for TopK histograms and</text>
+      <text x="409.0" y="397.0" font-size="12.4px" font-weight="normal" fill="#33475b">exchange, reused across all windows.</text>
+    </g>
+    <g data-node="5. coop.topk_max_keys + Zero Tail">
+      <rect x="704.0" y="332.0" width="322.0" height="92.0" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 710.0 332.6 H 709.5 Q 704.6 332.6 704.6 338.5 V 417.5 Q 704.6 423.4 709.5 423.4 H 710.0 Z" fill="#4f8433"/>
+      <text x="719.0" y="358.0" font-size="13.8px" font-weight="bold" fill="#172b3a">5. coop.topk_max_keys + Zero Tail</text>
+      <text x="719.0" y="379.0" font-size="12.4px" font-weight="normal" fill="#33475b">Select keep largest keys into [0, keep).</text>
+      <text x="719.0" y="397.0" font-size="12.4px" font-weight="normal" fill="#33475b">Zero [keep, 1024) for the next MMA.</text>
+    </g>
+    <g data-node="6. Restore Register Copy Layout">
+      <rect x="704.0" y="456.0" width="322.0" height="92.0" rx="7" fill="#ffffff" stroke="#73a159" stroke-width="1.3"/>
+      <path d="M 710.0 456.6 H 709.5 Q 704.6 456.6 704.6 462.5 V 541.5 Q 704.6 547.4 709.5 547.4 H 710.0 Z" fill="#4f8433"/>
+      <text x="719.0" y="482.0" font-size="13.8px" font-weight="bold" fill="#172b3a">6. Restore Register Copy Layout</text>
+      <text x="719.0" y="503.0" font-size="12.4px" font-weight="normal" fill="#33475b">to_tensor_ssa(like=registers) matches the</text>
+      <text x="719.0" y="521.0" font-size="12.4px" font-weight="normal" fill="#33475b">destination partition of the TMEM copy.</text>
+    </g>
+    <g data-node="7. Filtered C Stored in TMEM">
+      <rect x="64.0" y="456.0" width="304.0" height="92.0" rx="7" fill="#ffffff" stroke="#4e9a8e" stroke-width="1.3"/>
+      <path d="M 70.0 456.6 H 69.5 Q 64.6 456.6 64.6 462.5 V 541.5 Q 64.6 547.4 69.5 547.4 H 70.0 Z" fill="#2b7a6e"/>
+      <text x="79.0" y="482.0" font-size="13.8px" font-weight="bold" fill="#172b3a">7. Filtered C Stored in TMEM</text>
+      <text x="79.0" y="503.0" font-size="12.4px" font-weight="normal" fill="#33475b">fence_view_async_tmem_store + sync_threads</text>
+      <text x="79.0" y="521.0" font-size="12.4px" font-weight="normal" fill="#33475b">complete TMEM writes and scratch reuse.</text>
+    </g>
+  </g>
+</svg>

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,16 +28,17 @@
 #include <cuda/std/__type_traits/is_unsigned.h>
 
 #include <limits>
+#include <type_traits>
 
 namespace cuda::experimental
 {
 template <typename _Vp>
 constexpr _Vp __get_reserved_default()
 {
-  return ::std::is_floating_point_v<_Vp> ? -::std::numeric_limits<_Vp>::max()
+  return ::std::is_floating_point_v<_Vp> ? -(::std::numeric_limits<_Vp>::max)()
        : ::std::is_unsigned_v<_Vp>
-         ? ::std::numeric_limits<_Vp>::max()
-         : ::std::numeric_limits<_Vp>::min();
+         ? (::std::numeric_limits<_Vp>::max)()
+         : (::std::numeric_limits<_Vp>::min)();
 }
 
 template <auto _Vp>
@@ -151,8 +152,8 @@ public:
 private:
   struct __nonesuch
   {};
-  using __state_t                           = ::cuda::std::conditional_t<is_static, __nonesuch, type>;
-  [[no_unique_address]] __state_t __payload = __state_t();
+  using __state_t                             = ::cuda::std::conditional_t<is_static, __nonesuch, type>;
+  _CCCL_NO_UNIQUE_ADDRESS __state_t __payload = __state_t();
 };
 
 #ifndef _CCCL_DOXYGEN_INVOKED

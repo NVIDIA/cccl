@@ -5,16 +5,22 @@
 
 #include <cub/device/device_memcpy.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
-#include <cuda/__execution/tune.h>
 #include <cuda/devices>
 #include <cuda/stream>
 
 #include <iostream>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+
+#if _CCCL_STD_VER >= 2020
+#  include <cub/device/dispatch/tuning/tuning_batch_memcpy.cuh>
+
+#  include <cuda/execution.tune.h>
+#endif // _CCCL_STD_VER >= 2020
 
 CUB_TEST("cub::DeviceMemcpy::Batched accepts env with stream", "[memcpy][env]", CUB_SMALL)
 {
@@ -43,10 +49,10 @@ CUB_TEST("cub::DeviceMemcpy::Batched accepts env with stream", "[memcpy][env]", 
   auto d_sizes = thrust::device_vector<int>{
     2 * static_cast<int>(sizeof(int)), 3 * static_cast<int>(sizeof(int)), 1 * static_cast<int>(sizeof(int))};
 
-  int num_buffers = 3;
+  const int num_buffers = 3;
 
-  cuda::stream stream{cuda::devices[0]};
-  cuda::stream_ref stream_ref{stream};
+  const cuda::stream stream{cuda::devices[0]};
+  const cuda::stream_ref stream_ref{stream};
 
   auto error = cub::DeviceMemcpy::Batched(
     thrust::raw_pointer_cast(d_src_ptrs.data()),
@@ -59,8 +65,8 @@ CUB_TEST("cub::DeviceMemcpy::Batched accepts env with stream", "[memcpy][env]", 
     std::cerr << "cub::DeviceMemcpy::Batched failed with status: " << error << '\n';
   }
 
-  thrust::device_vector<int> expected_a{10, 20, 30, 40, 50};
-  thrust::device_vector<int> expected_b{60};
+  const thrust::device_vector<int> expected_a{10, 20, 30, 40, 50};
+  const thrust::device_vector<int> expected_b{60};
   // example-end memcpy-batched-env
 
   stream.sync();

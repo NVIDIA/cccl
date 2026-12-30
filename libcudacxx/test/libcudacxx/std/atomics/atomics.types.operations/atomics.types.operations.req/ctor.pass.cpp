@@ -23,6 +23,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "atomic_helpers.h"
 #include "cuda_space_selector.h"
 #include "test_macros.h"
@@ -79,7 +81,9 @@ int main(int, char**)
      TestEachIntegralType<TestFunc, local_memory_selector, cuda::thread_scope_system>()();))
 
   TestFunc<UserType, local_memory_selector, cuda::thread_scope_device>()();
+  TestFunc<UserType, local_memory_selector, cuda::thread_scope_cluster>()();
   TestEachIntegralType<TestFunc, local_memory_selector, cuda::thread_scope_device>()();
+  TestEachIntegralType<TestFunc, local_memory_selector, cuda::thread_scope_cluster>()();
   TestFunc<UserType, local_memory_selector, cuda::thread_scope_block>()();
   TestEachIntegralType<TestFunc, local_memory_selector, cuda::thread_scope_block>()();
 

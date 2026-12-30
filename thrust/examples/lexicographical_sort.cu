@@ -1,11 +1,11 @@
 #include <thrust/device_vector.h>
 #include <thrust/gather.h>
-#include <thrust/generate.h>
 #include <thrust/host_vector.h>
 #include <thrust/random.h>
 #include <thrust/sequence.h>
 #include <thrust/sort.h>
 
+#include <cstddef>
 #include <iostream>
 
 // This example shows how to perform a lexicographical sort on multiple keys.
@@ -51,7 +51,7 @@ thrust::host_vector<int> random_vector(size_t N)
 
 int main()
 {
-  size_t N = 20;
+  const size_t N = 20;
 
   // generate three arrays of random values
   thrust::device_vector<int> upper  = random_vector(N);

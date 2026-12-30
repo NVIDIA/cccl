@@ -19,7 +19,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,12 +27,40 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__host_stdlib/cstdio>
+#include <cuda/std/__host_stdlib/exception>
+#include <cuda/std/__host_stdlib/memory>
+#include <cuda/std/__host_stdlib/mutex>
+#include <cuda/std/source_location>
+
+#include <cuda/experimental/__stf/graph/internal/event_types.cuh>
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
+#include <cuda/experimental/__stf/internal/async_resources_handle.cuh>
+#include <cuda/experimental/__stf/internal/constants.cuh>
+#include <cuda/experimental/__stf/internal/data_interface.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/task_dep.cuh>
+#include <cuda/experimental/__stf/internal/void_interface.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
+#include <functional>
 #include <iostream>
+#include <map>
 #include <shared_mutex>
 #include <stack>
+#include <stdexcept>
+#include <string>
 #include <thread>
+#include <tuple>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "cuda/experimental/__stf/allocators/adapters.cuh"
 #include "cuda/experimental/__stf/internal/context.cuh"
@@ -40,8 +68,8 @@
 #include "cuda/experimental/__stf/stackable/conditional_nodes.cuh"
 #include "cuda/experimental/__stf/stackable/stackable_node_hierarchy.cuh"
 #include "cuda/experimental/__stf/stackable/stackable_task_dep.cuh"
+#include "cuda/experimental/__stf/utility/exception_policy.cuh"
 #include "cuda/experimental/__stf/utility/hash.cuh"
-#include "cuda/experimental/__stf/utility/scope_guard.cuh"
 #include "cuda/experimental/__stf/utility/source_location.cuh"
 
 namespace cuda::experimental::stf
@@ -212,23 +240,34 @@ public:
             combine_access_mode(combined_modes, info.logical_data_id, info.mode);
           }
 
-          // 2. Validate and auto-push with combined modes
-          if constexpr (sizeof...(initial_args) > 0)
-          {
-            auto validate = [&](const auto& arg) {
-              arg.get_d().validate_access(
-                offset_, sctx_, lookup_combined_mode(combined_modes, arg.get_d().get_unique_id()), arg.get_dplace());
-            };
-            (validate(initial_args), ...);
-          }
-
-          for (const auto& info : additional_deps_)
-          {
-            info.validate_access_op(sctx_, offset_, lookup_combined_mode(combined_modes, info.logical_data_id));
-          }
-
-          // 3. Resolve initial deps and create the task
           auto task = [&]() {
+            // Hold the context-tree shared lock across validation, auto-push and
+            // task creation, as parallel_for()/launch()/cuda_kernel()/host_launch()
+            // do. task() itself only holds it while reading the head offset, so
+            // without this lock a concurrent push() on another thread may grow the
+            // node vector and invalidate the node references taken by push_at(),
+            // and a concurrent pop() may release a shared freeze that push_at() is
+            // reusing. The lock is released before the task body runs, like the
+            // other entry points, which return their scope object before the body
+            // is applied.
+            auto tree_lock = sctx_.pimpl->acquire_shared_lock();
+
+            // 2. Validate and auto-push with combined modes
+            if constexpr (sizeof...(initial_args) > 0)
+            {
+              auto validate = [&](const auto& arg) {
+                arg.get_d().validate_access(
+                  offset_, sctx_, lookup_combined_mode(combined_modes, arg.get_d().get_unique_id()), arg.get_dplace());
+              };
+              (validate(initial_args), ...);
+            }
+
+            for (const auto& info : additional_deps_)
+            {
+              info.validate_access_op(sctx_, offset_, lookup_combined_mode(combined_modes, info.logical_data_id));
+            }
+
+            // 3. Resolve initial deps and create the task
             auto& ctx = sctx_.get_ctx(offset_);
 
             auto task_deps = ::std::apply(
@@ -237,18 +276,20 @@ public:
               },
               task_deps_tuple_);
 
-            return ::std::apply(
+            auto new_task = ::std::apply(
               [&ctx, exec_place = exec_place_](auto&&... deps) {
                 return ctx.task(exec_place, deps...);
               },
               task_deps);
-          }();
 
-          // 4. Resolve and add additional deps from add_deps calls
-          for (const auto& info : additional_deps_)
-          {
-            task.add_deps(info.resolve_op(offset_, lookup_combined_mode(combined_modes, info.logical_data_id)));
-          }
+            // 4. Resolve and add additional deps from add_deps calls
+            for (const auto& info : additional_deps_)
+            {
+              new_task.add_deps(info.resolve_op(offset_, lookup_combined_mode(combined_modes, info.logical_data_id)));
+            }
+
+            return new_task;
+          }();
 
           if (symbol_.has_value())
           {
@@ -397,14 +438,6 @@ public:
     protected:
       // If we want to keep the state of some logical data implementations until this node is popped
       ::std::vector<::std::shared_ptr<stackable_logical_data_impl_state_base>> retained_data;
-
-    public:
-      // Nested contexts do not clear their allocator because the memory they
-      // use needs to be valid until we have launched the graph.
-      ::std::vector<::std::shared_ptr<stream_adapter>> retained_adapters;
-
-      // Indicate if we need to clear the adapters or pass them to the parent
-      bool clear_adapters = true;
     };
 
     /*
@@ -449,8 +482,7 @@ public:
 
         if (parent_graph)
         {
-          nested_graph   = true;
-          clear_adapters = false;
+          nested_graph = true;
 #if _CCCL_CTK_AT_LEAST(12, 4) && !defined(CUDASTF_DISABLE_CODE_GENERATION) && defined(__CUDACC__)
           if (config.conditional_handle != nullptr)
           {
@@ -470,7 +502,9 @@ public:
             {
               if (dummy_graph != nullptr)
               {
-                cuda_safe_call(cudaGraphDestroy(dummy_graph));
+                sump::notify->*[&] {
+                  cuda_try<cudaGraphDestroy>(dummy_graph);
+                };
               }
             };
 
@@ -512,7 +546,9 @@ public:
         {
           if (graph_owned_by_us)
           {
-            cuda_safe_call(cudaGraphDestroy(graph));
+            sump::notify->*[&] {
+              cuda_try<cudaGraphDestroy>(graph);
+            };
           }
         };
 
@@ -593,6 +629,9 @@ public:
 
         // Set up context properties
         gctx.set_parent_ctx(parent_ctx);
+        // A scope does not block: resources whose release must wait for the graph to complete are
+        // handed to the parent (at the pop), which accepts them or not.
+        gctx.forward_blocking_resources(parent_ctx.allows_blocking_resources());
         gctx.get_dot()->set_ctx_symbol("graph[" + ::std::string(loc.file_name()) + ":" + ::std::to_string(loc.line())
                                        + "(" + loc.function_name() + ")]");
 
@@ -751,6 +790,17 @@ public:
         // race with the frozen-get events from the parent.
         ensure_prereqs_synced();
 
+        // The buffers of the scope allocator that are waiting to be freed become resources of
+        // this context.
+        if (alloc_adapters && !alloc_adapters->released())
+        {
+          alloc_adapters->release_as_resources(ctx);
+        }
+
+        // Resources that can only be released once the graph has completed go to the parent,
+        // whose completion depends on this graph; the others are released behind the launch.
+        parent_ctx_node->ctx.import_blocking_resources_from(ctx);
+
         // Release context resources after graph execution
         ctx.release_resources(support_stream);
 
@@ -772,6 +822,16 @@ public:
       cudaGraph_t get_graph() const override
       {
         return graph;
+      }
+
+      // The parent's dependency on this nested node, built from host objects only. When
+      // finalize_nested() fails part-way the child node is already in the parent graph, so the
+      // parent can still be ordered behind it, whatever else went wrong.
+      event_list nested_output_event() const
+      {
+        _CCCL_ASSERT(nested_graph, "nested_output_event is for nested graph nodes");
+        auto& parent_ctx = parent_ctx_node->ctx;
+        return event_list(reserved::graph_event(output_node, parent_ctx.stage(), parent_ctx.graph()));
       }
 
     private:
@@ -809,6 +869,14 @@ public:
 
         cudaGraph_t support_graph = parent_ctx.graph();
         size_t graph_stage        = parent_ctx.stage();
+
+        // The memory of the scope allocator must stay valid until the graph has been launched:
+        // the buffers waiting to be freed become resources of this context, which follow the
+        // others to the parent.
+        if (alloc_adapters && !alloc_adapters->released())
+        {
+          alloc_adapters->release_as_resources(ctx);
+        }
 
         // Transfer resources from nested context to parent context
         // This works because the completion of the parent context depends on the completion of the nested context
@@ -867,9 +935,9 @@ public:
         return;
       }
 
-      size_t new_size = ::cuda::std::max(
-        static_cast<size_t>(target_size),
-        nodes.size() * node_hierarchy::default_growth_numerator / node_hierarchy::default_growth_denominator);
+      size_t new_size = (::cuda::std::max) (static_cast<size_t>(target_size),
+                                            nodes.size() * node_hierarchy::default_growth_numerator
+                                              / node_hierarchy::default_growth_denominator);
       nodes.resize(new_size);
     }
 
@@ -1031,7 +1099,11 @@ public:
     // This method assumes that the mutex is already acquired in exclusive mode
     // The event_list correspond to the prereqs after we have finalized (eg.
     // launch a graph in a stream, or the child node)
-    void _pop_epilogue(event_list& finalize_prereqs)
+    // The second half of every pop. Completes the transition whatever its steps report, so the
+    // parent context is left consistent (data unfrozen, node gone, head moved); a failure along the
+    // way lands in `err` for the caller to act on. See the error-handling contract on
+    // stackable_ctx::pop().
+    void _pop_epilogue(event_list& finalize_prereqs, ::std::exception_ptr& err)
     {
       int head_offset = get_head_offset();
 
@@ -1065,7 +1137,10 @@ public:
       for (auto& d_impl : current_node->pushed_data)
       {
         _CCCL_ASSERT(d_impl, "invalid value");
-        d_impl->pop_after_finalize(parent_offset, finalize_prereqs);
+        // Every pushed data gets unfrozen even if one of them fails to.
+        err |= [&] {
+          d_impl->pop_after_finalize(parent_offset, finalize_prereqs);
+        };
       }
 
       // Composite (localized) allocations cached by the popped context must
@@ -1076,8 +1151,10 @@ public:
       // reused or released once the parent has synchronized with the nested
       // work (the dangling-event registration below guarantees the parent's
       // fence/finalize waits on the body graph).
-      parent_ctx.get_backend().get_composite_cache().import_from(
-        mv(current_ctx.get_backend().get_composite_cache()), finalize_prereqs);
+      err |= [&] {
+        parent_ctx.get_backend().get_composite_cache().import_from(
+          mv(current_ctx.get_backend().get_composite_cache()), finalize_prereqs);
+      };
 
       // Forward the body graph's completion event into the parent context.
       //
@@ -1100,30 +1177,36 @@ public:
         }
       }
 
-      // Destroy the resources used in the wrapper allocator (if any)
-      if (current_node->clear_adapters)
+      // The buffers of the scope allocator became resources of the context when it was
+      // finalized. If that step did not run (an earlier failure), deal with them here. A nested
+      // graph is part of the parent graph, which has not run yet: its buffers go to the parent
+      // context, as they do when the finalization succeeds. Otherwise free them: clear()
+      // completes and then reports, like this function.
+      const auto* gnode              = dynamic_cast<const graph_ctx_node*>(current_node.get());
+      const bool is_nested_graph_ctx = gnode && gnode->is_nested();
+      if (current_node->alloc_adapters && !current_node->alloc_adapters->released())
       {
-        if (current_node->alloc_adapters)
-        {
-          current_node->alloc_adapters->clear();
-        }
-
-        for (auto& a : current_node->retained_adapters)
-        {
-          a->clear();
-        }
+        err |= [&] {
+          if (is_nested_graph_ctx)
+          {
+            current_node->alloc_adapters->release_as_resources(parent_ctx);
+          }
+          else
+          {
+            current_node->alloc_adapters->clear();
+          }
+        };
       }
-      else
+
+      // Likewise for the other resources of a nested graph (the unpinning of host buffers for
+      // instance): if its finalization failed before they went to the parent, they go there now,
+      // or the destruction of the node below would drop them unreleased. The set is empty once
+      // they have been imported, so this does nothing when the finalization succeeded.
+      if (is_nested_graph_ctx)
       {
-        // Transmit adapters to the parent node
-        if (current_node->alloc_adapters)
-        {
-          parent_node->retained_adapters.push_back(current_node->alloc_adapters);
-        }
-        for (auto& a : current_node->retained_adapters)
-        {
-          parent_node->retained_adapters.push_back(a);
-        }
+        err |= [&] {
+          parent_ctx.import_resources_from(current_ctx);
+        };
       }
 
       // Destroy the current node
@@ -1141,7 +1224,8 @@ public:
     /**
      * @brief Terminate the current nested level and get back to the previous one
      */
-    void pop()
+    template <typename Policy>
+    void pop(Policy policy)
     {
       auto lock = acquire_exclusive_lock();
 
@@ -1151,15 +1235,47 @@ public:
 
       _pop_prologue();
 
-      // Polymorphic finalization - no conditionals needed!
       int head_offset    = get_head_offset();
       auto& current_node = *nodes[head_offset];
 
-      // Use polymorphic dispatch for context-specific finalization
-      event_list finalize_prereqs = current_node.finalize();
-
-      // Release all resources acquired for the push now that we have executed the graph
-      _pop_epilogue(finalize_prereqs);
+      // The node's finalize() is where asynchronous errors from the nested work surface (at its
+      // synchronize). The pop completes regardless, and the policy decides at the end, so the
+      // caller gets the error together with a consistent context rather than a half-popped one.
+      ::std::exception_ptr err;
+      event_list finalize_prereqs;
+      err |= [&] {
+        finalize_prereqs = current_node.finalize();
+      };
+      if (err)
+      {
+        // Without the finalize events the parent cannot be ordered behind the nested work. For a
+        // nested node the child is already in the parent graph, so its output event can still be
+        // built from host objects; for a top-level node replace ordering by completion and wait
+        // for the support stream. If that fails too, the device is gone and nothing is left to
+        // race with.
+        if (auto* gnode = dynamic_cast<graph_ctx_node*>(&current_node))
+        {
+          if (gnode->is_nested())
+          {
+            err |= [&] {
+              finalize_prereqs = gnode->nested_output_event();
+            };
+          }
+          else
+          {
+            err |= [&] {
+              cuda_try<cudaStreamSynchronize>(gnode->support_stream);
+            };
+          }
+        }
+      }
+      _pop_epilogue(finalize_prereqs, err);
+      if (err)
+      {
+        policy->*[&] {
+          ::std::rethrow_exception(err);
+        };
+      }
     }
 
     // Result of pop_prologue_impl() used by stackable_ctx::pop_prologue() to
@@ -1215,24 +1331,50 @@ public:
      * launchable_graph_handle that was produced by the matching
      * pop_prologue().
      */
-    void pop_epilogue_impl()
+    template <typename Policy>
+    void pop_epilogue_impl(Policy policy)
     {
       auto lock = acquire_exclusive_lock();
 
-      int node_offset             = pending_epilogue_node_offset_;
-      graph_ctx_node* gnode       = pending_graph_node_();
-      event_list finalize_prereqs = gnode->finalize_after_launch();
+      int node_offset       = pending_epilogue_node_offset_;
+      graph_ctx_node* gnode = pending_graph_node_();
+
+      // finalize_after_launch() synchronizes the support stream, releases the nested resources and
+      // records the completion event. It is where asynchronous errors from the launched graph
+      // surface. The epilogue completes regardless: the node is destroyed, the data unfrozen,
+      // every handle invalidated, and only then does the policy act on the first failure.
+      ::std::exception_ptr err;
+      event_list finalize_prereqs;
+      err |= [&] {
+        finalize_prereqs = gnode->finalize_after_launch();
+      };
+      if (err)
+      {
+        // The failure may have been the event record after a successful synchronize, in which
+        // case the launched graph may still be running. Replace ordering by completion: wait for
+        // the support stream before the parent unfreezes anything. If that fails too, the device
+        // is gone and there is nothing left to race with.
+        err |= [&] {
+          cuda_try<cudaStreamSynchronize>(gnode->support_stream);
+        };
+      }
 
       // Head must still be the prepared node for _pop_epilogue to find the
       // right children / parent.
       _CCCL_ASSERT(get_head_offset() == node_offset, "pop_epilogue called from wrong thread or head was changed");
 
-      _pop_epilogue(finalize_prereqs);
+      _pop_epilogue(finalize_prereqs, err);
 
       // Drop the shared token - every outstanding launchable_graph_handle
       // holds only a weak_ptr, so this invalidates them atomically.
       pending_epilogue_token_.reset();
       pending_epilogue_node_offset_ = -1;
+      if (err)
+      {
+        policy->*[&] {
+          ::std::rethrow_exception(err);
+        };
+      }
     }
 
     /**
@@ -1352,8 +1494,7 @@ public:
       auto it = head_map.find(::std::this_thread::get_id());
       if (it == head_map.end())
       {
-        fprintf(stderr, "Error: context offset isn't set in this thread\n");
-        abort();
+        _CCCL_THROW(::std::logic_error, "the calling thread has no active stackable context (no head offset is set)");
       }
       return it->second;
     }
@@ -1562,6 +1703,34 @@ public:
     pimpl->set_head_offset(offset);
   }
 
+  /**
+   * @brief Allocate `size` bytes on `where` through an allocator of the current (innermost) scope
+   *
+   * At the root this is `context::allocate` on the root context. Inside a
+   * pushed scope the memory belongs to the scope: it is allocated on the
+   * scope's support stream, outside the capture, so no allocation node enters
+   * the scope's graph; it is usable by every task recorded in the scope and it
+   * is released when the scope is popped. This is what a library uses for the
+   * temporaries it creates while recording into a scope.
+   *
+   * `cached` selects the scope's current or uncached allocator as in
+   * `context::allocate`. While a scope records, nothing has executed yet, so a
+   * freed block is still in use: the scope's uncached allocator defers every
+   * release to the pop, whereas a recycling allocator hands the block to the
+   * next request at once, with no ordering between the two users. Use
+   * `cached = false` for temporaries freed while the scope records.
+   */
+  void* allocate(size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    return get_ctx(get_head_offset()).allocate(size, cached, where);
+  }
+
+  //! Return a block obtained from `allocate()` to the current scope's allocator (same `cached` and `where`)
+  void deallocate(void* ptr, size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    get_ctx(get_head_offset()).deallocate(ptr, size, cached, where);
+  }
+
   void push(const ::cuda::std::source_location loc = ::cuda::std::source_location::current())
   {
     pimpl->push(loc);
@@ -1577,9 +1746,28 @@ public:
   }
 #endif // _CCCL_CTK_AT_LEAST(12, 4) && !defined(CUDASTF_DISABLE_CODE_GENERATION) && defined(__CUDACC__)
 
-  void pop()
+  //! \brief Terminate the current nested level and get back to the previous one.
+  //!
+  //! Error-handling contract, shared by pop(), pop_epilogue() and the RAII scopes: a function that
+  //! *begins* a level (push(), pop_prologue()) may throw and leaves nothing behind; a function that
+  //! *ends* one completes the transition whatever its steps report (data is unfrozen, the node is
+  //! destroyed, the head moves back to the parent) and then rethrows the first failure, so the
+  //! caller receives the error together with a consistent context. Asynchronous device errors
+  //! surface here, at the synchronize inside the nested finalize, which is why this is the
+  //! function most worth catching around.
+  //!
+  //! `policy` decides what happens to that first failure once the level is gone: the default,
+  //! `fwd`, propagates it with its type intact; `abort` reports and ends the program, which
+  //! is what the RAII scopes pass since they call pop() from a destructor; `notify` reports and
+  //! lets the program continue. See exception_policy.cuh for the full set. `policy` is a sink:
+  //! a raw reaction is spelled `subst([] {})` or `thrown(callable)`, since the action handed to the
+  //! sink returns void.
+  template <typename Policy = sump::fwd_t>
+  void pop(Policy policy = {})
   {
-    pimpl->pop();
+    static_assert(sump::__is_exception_sink_v<Policy>,
+                  "pop(policy): the policy must be a sink; spell a raw reaction as subst([] {}) or thrown(callable)");
+    pimpl->pop(policy);
   }
 
   //! \brief First phase of a re-launchable pop.
@@ -1604,10 +1792,15 @@ public:
   //!
   //! Releases resources, unfreezes any data that was pushed into the nested
   //! context, and destroys the node. Invalidates every launchable_graph_handle
-  //! that was produced by the matching pop_prologue().
-  void pop_epilogue()
+  //! that was produced by the matching pop_prologue(). Completes even if a step
+  //! fails, then hands the first failure to `policy`; see the contract on pop().
+  template <typename Policy = sump::fwd_t>
+  void pop_epilogue(Policy policy = {})
   {
-    pimpl->pop_epilogue_impl();
+    static_assert(sump::__is_exception_sink_v<Policy>,
+                  "pop_epilogue(policy): the policy must be a sink; spell a raw reaction as subst([] {}) or "
+                  "thrown(callable)");
+    pimpl->pop_epilogue_impl(policy);
   }
 
 private:
@@ -1826,8 +2019,7 @@ public:
     int offset = get_head_offset();
     if (offset != get_root_offset())
     {
-      fprintf(stderr, "Error: fence() not supported in nested contexts.\n");
-      abort();
+      _CCCL_THROW(::std::logic_error, "fence() is not supported in nested contexts");
     }
 
     return get_ctx(offset).fence();
@@ -1841,8 +2033,7 @@ public:
     int offset = get_head_offset();
     if (offset != get_root_offset())
     {
-      fprintf(stderr, "Error: wait() not supported in nested contexts.\n");
-      abort();
+      _CCCL_THROW(::std::logic_error, "wait() is not supported in nested contexts");
     }
 
     // get_ld() returns a logical_data handle by value (a copy), so bind it to a

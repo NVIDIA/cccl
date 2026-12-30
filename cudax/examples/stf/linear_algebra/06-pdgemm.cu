@@ -16,8 +16,17 @@
  * stream_ctx and a graph_ctx backend.
  */
 
-#include <cuda/experimental/__stf/utility/nvtx.cuh>
 #include <cuda/experimental/stf.cuh>
+
+#include <cassert>
+#include <cstddef>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <tuple>
+#include <unordered_map> // IWYU pragma: keep
+
+#include <cublas_v2.h>
 
 #define TILED
 
@@ -366,6 +375,8 @@ void run(stream_ctx& ctx, size_t N, size_t NB)
   ctx.finalize();
 
   float milliseconds;
+  // finalize() does not wait for work recorded in a stream returned by fence().
+  cuda_safe_call(cudaEventSynchronize(stopEvent));
   cuda_safe_call(cudaEventElapsedTime(&milliseconds, startEvent, stopEvent));
 
   double gflops_pdgemm = 2.0 * ((double) N * (double) N * (double) N) / (1000000000.0);
