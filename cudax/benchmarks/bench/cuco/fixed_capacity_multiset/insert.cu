@@ -18,8 +18,8 @@
 namespace cudax = cuda::experimental;
 namespace bench = cudax::cuco::benchmark;
 
-template <typename Key>
-void fixed_capacity_multiset_insert(nvbench::state& state, nvbench::type_list<Key>)
+template <typename Key, typename Dist>
+void fixed_capacity_multiset_insert(nvbench::state& state, nvbench::type_list<Key, Dist>)
 {
   const auto num_keys  = state.get_int64("NumInputs");
   const auto occupancy = state.get_float64("Occupancy");
@@ -30,7 +30,7 @@ void fixed_capacity_multiset_insert(nvbench::state& state, nvbench::type_list<Ke
 
   auto keys = cuda::make_buffer<Key>(stream, mr, num_keys, cuda::no_init);
   bench::key_generator gen{};
-  gen.generate(bench::dist_from_state<bench::distribution::uniform>(state), keys.begin(), keys.end(), exec_policy);
+  gen.generate(bench::dist_from_state<Dist>(state), keys.begin(), keys.end(), exec_policy);
 
   cudax::cuco::fixed_capacity_multiset<Key> multiset{
     stream, mr, static_cast<cuda::std::size_t>(num_keys), occupancy, cudax::cuco::empty_key<Key>{-1}};
@@ -46,9 +46,26 @@ void fixed_capacity_multiset_insert(nvbench::state& state, nvbench::type_list<Ke
   });
 }
 
-NVBENCH_BENCH_TYPES(fixed_capacity_multiset_insert, NVBENCH_TYPE_AXES(bench::defaults::key_type_range))
+NVBENCH_BENCH_TYPES(fixed_capacity_multiset_insert,
+                    NVBENCH_TYPE_AXES(bench::defaults::key_type_range, nvbench::type_list<bench::distribution::uniform>))
+  .set_name("fixed_capacity_multiset_insert_uniform_capacity")
+  .set_type_axes_names({"Key", "Distribution"})
+  .add_int64_axis("NumInputs", bench::defaults::n_range_cache)
+  .add_float64_axis("Occupancy", {bench::defaults::occupancy})
+  .add_float64_axis("Multiplicity", {1.0});
+
+NVBENCH_BENCH_TYPES(fixed_capacity_multiset_insert,
+                    NVBENCH_TYPE_AXES(bench::defaults::key_type_range, nvbench::type_list<bench::distribution::uniform>))
+  .set_name("fixed_capacity_multiset_insert_uniform_occupancy")
+  .set_type_axes_names({"Key", "Distribution"})
+  .add_int64_axis("NumInputs", {bench::defaults::n})
+  .add_float64_axis("Occupancy", bench::defaults::occupancy_range)
+  .add_float64_axis("Multiplicity", {1.0});
+
+NVBENCH_BENCH_TYPES(fixed_capacity_multiset_insert,
+                    NVBENCH_TYPE_AXES(bench::defaults::key_type_range, nvbench::type_list<bench::distribution::uniform>))
   .set_name("fixed_capacity_multiset_insert_uniform_multiplicity")
-  .set_type_axes_names({"Key"})
+  .set_type_axes_names({"Key", "Distribution"})
   .add_int64_axis("NumInputs", {bench::defaults::n})
   .add_float64_axis("Occupancy", {bench::defaults::occupancy})
   .add_float64_axis("Multiplicity", bench::defaults::multiplicity_range);
