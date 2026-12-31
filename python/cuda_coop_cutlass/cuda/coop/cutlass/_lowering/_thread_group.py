@@ -195,8 +195,10 @@ def partition_query(group, op, level):
 
 def partition_dispatch(group, policy, callback, args):
     """Emit mutually exclusive CuTe branches without a synchronization point."""
-    if _ACTIVE_VIEW.get() is not None or group.static_unit_count is not None:
+    if _ACTIVE_VIEW.get() is not None:
         raise NotImplementedError("nested dispatch is unsupported")
+    if group.static_unit_count is not None:
+        raise ValueError("call dispatch on the original partition")
     counts = group.warp_counts
     if policy == "group_rank":
         # Compare directly with each boundary. Computing the group rank
