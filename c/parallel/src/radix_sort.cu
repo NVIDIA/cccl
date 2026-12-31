@@ -610,10 +610,9 @@ CUresult cccl_device_radix_sort_impl(
   }
 
   CUresult error = CUDA_SUCCESS;
-  bool pushed    = false;
   try
   {
-    pushed = try_push_context();
+    scoped_context context;
 
     CUdevice cu_device;
     check(cuCtxGetDevice(&cu_device));
@@ -653,12 +652,6 @@ CUresult cccl_device_radix_sort_impl(
     printf("\nEXCEPTION in cccl_device_radix_sort(): %s\n", exc.what());
     fflush(stdout);
     error = CUDA_ERROR_UNKNOWN;
-  }
-
-  if (pushed)
-  {
-    CUcontext dummy;
-    cuCtxPopCurrent(&dummy);
   }
 
   return error;

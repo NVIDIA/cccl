@@ -494,11 +494,10 @@ static CUresult cccl_device_reduce_impl(
   InitValueT init,
   CUstream stream)
 {
-  bool pushed    = false;
   CUresult error = CUDA_SUCCESS;
   try
   {
-    pushed = try_push_context();
+    scoped_context context;
 
     CUdevice cu_device;
     check(cuCtxGetDevice(&cu_device));
@@ -525,12 +524,6 @@ static CUresult cccl_device_reduce_impl(
     printf("\nEXCEPTION in %s(): %s\n", name, exc.what());
     fflush(stdout);
     error = CUDA_ERROR_UNKNOWN;
-  }
-
-  if (pushed)
-  {
-    CUcontext dummy;
-    cuCtxPopCurrent(&dummy);
   }
 
   return error;

@@ -442,11 +442,10 @@ CUresult cccl_device_three_way_partition(
   uint64_t num_items,
   CUstream stream)
 {
-  bool pushed    = false;
   CUresult error = CUDA_SUCCESS;
   try
   {
-    pushed = try_push_context();
+    scoped_context context;
 
     CUdevice cu_device;
     check(cuCtxGetDevice(&cu_device));
@@ -486,12 +485,6 @@ CUresult cccl_device_three_way_partition(
     printf("\nEXCEPTION in cccl_device_three_way_partition(): %s\n", exc.what());
     fflush(stdout);
     error = CUDA_ERROR_UNKNOWN;
-  }
-
-  if (pushed)
-  {
-    CUcontext dummy;
-    cuCtxPopCurrent(&dummy);
   }
 
   return error;

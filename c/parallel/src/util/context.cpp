@@ -8,24 +8,41 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <stdexcept>
+#include "context.h"
 
 #include "errors.h"
 
-bool try_push_context()
+scoped_context::scoped_context()
 {
   CUcontext context = nullptr;
-
   check(cuCtxGetCurrent(&context));
-
   if (context == nullptr)
   {
-    const int default_device = 0;
     check(cuDevicePrimaryCtxRetain(&context, default_device));
-    check(cuCtxPushCurrent(context));
-
-    return true;
+    const auto status = cuCtxPushCurrent(context);
+    if (status != CUDA_SUCCESS)
+    {
+      (void) cuDevicePrimaryCtxRelease(default_device);
+      check(status);
+    }
+    pushed = true;
   }
+}
 
-  return false;
+CUresult scoped_context::close() noexcept
+{
+  if (!pushed)
+  {
+    return CUDA_SUCCESS;
+  }
+  pushed = false;
+  CUcontext context;
+  const auto pop     = cuCtxPopCurrent(&context);
+  const auto release = cuDevicePrimaryCtxRelease(default_device);
+  return pop == CUDA_SUCCESS ? release : pop;
+}
+
+scoped_context::~scoped_context()
+{
+  (void) close();
 }
