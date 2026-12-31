@@ -9,6 +9,8 @@ from cutlass import Int32
 import cuda.coop.cutlass as coop
 
 groups = coop.this_block().group_as(1, 1, 3)
+coop.WarpPartition()  # expected-error: [call-arg]
+coop.this_block().group_as()  # expected-error: [call-arg]
 coop.this_warp().group_as(1)  # expected-error: [misc]
 groups.sync()  # expected-error: [attr-defined]
 groups.rank("grid")  # expected-error: [arg-type]

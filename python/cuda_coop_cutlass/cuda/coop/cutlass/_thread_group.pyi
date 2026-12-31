@@ -13,7 +13,7 @@ queries and Uint32 otherwise.
 from collections.abc import Callable
 from typing import Generic, Literal, TypeAlias, overload
 
-from typing_extensions import TypeVar, TypeVarTuple, Unpack
+from typing_extensions import Never, TypeVar, TypeVarTuple, Unpack
 
 from cutlass import Uint8, Uint32, Uint64
 
@@ -295,12 +295,13 @@ class ThreadGroup(
         """Partition a block into groups of physical warps."""
 
     def group_as(
-        self: ThreadGroup[Literal["block"]], *warp_counts: int
+        self: ThreadGroup[Literal["block"]], first: int, /, *warp_counts: int
     ) -> WarpPartition: ...
     def is_member(self) -> Uint8:
         """Return a CuTe ``Uint8`` membership flag."""
 
 class WarpPartition:
+    def __init__(self, _factory_only: Never, /) -> None: ...
     @property
     def warp_counts(self) -> tuple[int, ...]: ...
     @property

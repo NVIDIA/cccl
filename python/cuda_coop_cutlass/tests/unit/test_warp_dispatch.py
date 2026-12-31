@@ -4,6 +4,8 @@
 
 """Check static whole-warp partitions before device code generation."""
 
+from dataclasses import replace
+
 import cutlass
 import pytest
 
@@ -32,6 +34,18 @@ def test_nonstatic_integer(count):
 def test_requires_physical_block(parent):
     with pytest.raises(NotImplementedError, match="physical block"):
         parent.group_as(1, 1, 3)
+
+
+def test_partition_requires_group_as():
+    block = coop.this_block()
+    with pytest.raises(TypeError, match="group_as"):
+        coop.WarpPartition()
+    with pytest.raises(TypeError, match="group_as"):
+        coop.WarpPartition(block, (1, -1, 5))
+    with pytest.raises(TypeError, match="group_as"):
+        coop.WarpPartition(block, (1, 1, 3), 2, 3)
+    with pytest.raises(TypeError, match="group_as"):
+        replace(block.group_as(1, 1, 3), static_group_rank=2)
 
 
 def test_query_and_dispatch_only():

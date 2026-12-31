@@ -135,13 +135,22 @@ def test_higher_mapped_query_rejected():
         ("partial_warp", "exactly 160"),
         ("return_value", "callback must return None"),
         ("nested", "nested dispatch"),
+        ("nested_partition", "nested dispatch"),
+        ("escaped_view", "only inside its callback"),
         ("collective", "must be a ThreadGroup"),
     ],
 )
 def test_unsupported_partition(case, message):
+    saved = []
+
     def callback(view):
         if case == "nested":
             view.dispatch("unit_count", callback)
+        elif case == "nested_partition":
+            groups = coop.this_block().group_as(1, 1, 3)
+            groups.dispatch("unit_count", lambda other: None)
+        elif case == "escaped_view":
+            saved.append(view)
         elif case == "collective":
             coop.sum(view, cutlass.Int32(1))
         elif case == "return_value":
@@ -154,6 +163,8 @@ def test_unsupported_partition(case, message):
             block.group_as(block.rank("warp"))
         else:
             block.group_as(1, 1, 3).dispatch("group_rank", callback)
+            if cutlass.const_expr(case == "escaped_view"):
+                saved[-1].rank()
 
     @cute.jit
     def launch():

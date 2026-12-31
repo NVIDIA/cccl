@@ -237,7 +237,7 @@ class ThreadGroup(PlanningThreadGroup):
                 raise TypeError("group_as requires static integer warp counts")
             if count <= 0:
                 raise ValueError("group_as requires positive warp counts")
-        return WarpPartition(self, warp_counts)
+        return WarpPartition._create(self, warp_counts)
 
     def rank(self, level="thread"):
         """Return where this thread, or this group, sits.
@@ -391,10 +391,12 @@ class ThreadGroup(PlanningThreadGroup):
         return provider_group_membership(group=self)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class WarpPartition:
     """A view of the warps assigned by :meth:`ThreadGroup.group_as`.
 
+    For example, ``groups = this_block().group_as(1, 1, 3)`` creates
+    a partition with three groups.
     ``warp_counts`` is the original tuple of Python integers. Before
     dispatch, ``static_group_rank`` and ``static_unit_count`` are ``None``.
     The callback receives a view with the selected constants.
@@ -402,8 +404,23 @@ class WarpPartition:
 
     _block: ThreadGroup
     warp_counts: tuple[int, ...]
-    static_group_rank: int | None = None
-    static_unit_count: int | None = None
+    static_group_rank: int | None
+    static_unit_count: int | None
+
+    def __init__(self, *args, **kwargs):
+        raise TypeError(
+            "create a WarpPartition with this_block().group_as(...)"
+        )
+
+    @classmethod
+    def _create(cls, block, counts, rank=None, size=None):
+        # Only dispatch may bind a static role or size to a branch.
+        view = object.__new__(cls)
+        object.__setattr__(view, "_block", block)
+        object.__setattr__(view, "warp_counts", counts)
+        object.__setattr__(view, "static_group_rank", rank)
+        object.__setattr__(view, "static_unit_count", size)
+        return view
 
     def rank(self, level="thread"):
         """Return a CuTe ``Uint32`` rank.
@@ -446,8 +463,11 @@ class WarpPartition:
         Equal-sized groups share code and keep separate origins.
         Use ``view.rank("block")`` to tell them apart at run time.
 
-        Write results through the arguments. The callback must return
-        ``None``. Nested dispatch is unsupported. Keep block barriers
+        Query the specialized view only inside its callback. For queries
+        after dispatch, use the original partition. Write results through
+        the arguments. The callback must return ``None``.
+
+        Nested dispatch is unsupported. Keep block barriers
         outside these branches where every thread reaches the same call.
         """
         from ._lowering._thread_group import partition_dispatch

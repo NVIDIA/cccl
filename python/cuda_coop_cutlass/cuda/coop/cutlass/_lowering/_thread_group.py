@@ -13,7 +13,8 @@ index and control flow directly, so dispatch alone needs no extern call.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from contextvars import ContextVar
+from dataclasses import dataclass
 from functools import partial
 from itertools import accumulate
 
@@ -30,13 +31,17 @@ from cutlass import cute
 from .._compiler import _rendering, _state, _types
 from .._compiler._launch import current_kernel_launch_facts
 from .._compiler._types import provider_ffi
-from .._thread_group import ThreadGroup
+from .._thread_group import ThreadGroup, WarpPartition
 from .._validation import _is_dtype_selector
 
 _SCOPE = "cuda.coop.cutlass"
 _LEVEL_ORDER = {"thread": 0, "warp": 1, "block": 2, "cluster": 3, "grid": 4}
 _QUERY_OPS = frozenset({"rank", "count"})
 _SYNC_OPS = frozenset({"sync", "sync_aligned"})
+# A specialized origin is valid only while tracing its own branch.
+_ACTIVE_VIEW: ContextVar[WarpPartition | None] = ContextVar(
+    "warp_dispatch_view", default=None
+)
 
 
 @dataclass(frozen=True)
@@ -138,6 +143,8 @@ def _resolve_method_group(group, op, level="thread"):
 
 
 def _validate_partition(group):
+    if group.static_unit_count is not None and _ACTIVE_VIEW.get() is not group:
+        raise ValueError("query a dispatch view only inside its callback")
     block = _resolve_method_group(group._block, "rank")
     threads = block.hierarchy.block_thread_count
     required = 32 * sum(group.warp_counts)
@@ -187,7 +194,7 @@ def partition_query(group, op, level):
 
 def partition_dispatch(group, policy, callback, args):
     """Emit mutually exclusive CuTe branches without a synchronization point."""
-    if group.static_unit_count is not None:
+    if _ACTIVE_VIEW.get() is not None or group.static_unit_count is not None:
         raise NotImplementedError("nested dispatch is unsupported")
     counts = group.warp_counts
     if policy == "group_rank":
@@ -204,12 +211,16 @@ def partition_dispatch(group, policy, callback, args):
         raise ValueError("dispatch policy must be 'group_rank' or 'unit_count'")
 
     def invoke(view):
-        if callback(view, *args) is not None:
-            raise TypeError("dispatch callback must return None")
+        token = _ACTIVE_VIEW.set(view)
+        try:
+            if callback(view, *args) is not None:
+                raise TypeError("dispatch callback must return None")
+        finally:
+            _ACTIVE_VIEW.reset(token)
 
     def emit(i):
         rank, size = cases[i]
-        view = replace(group, static_group_rank=rank, static_unit_count=size)
+        view = group._create(group._block, counts, rank, size)
         if i + 1 == len(cases):
             invoke(view)
             return
