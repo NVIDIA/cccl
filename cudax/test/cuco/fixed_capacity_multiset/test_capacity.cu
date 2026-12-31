@@ -27,8 +27,8 @@ C2H_TEST("fixed_capacity_multiset capacity constructor", "[container][capacity]"
   static_assert(cuda::std::is_nothrow_move_constructible_v<multiset>);
   static_assert(cuda::std::is_nothrow_move_assignable_v<multiset>);
 
-  test_context context;
-  multiset keys{context.stream, context.mr, cuda::std::size_t{6}, 0.5, cuco::empty_key{-1}};
+  const test_context context{};
+  const multiset keys{context.stream, context.mr, cuda::std::size_t{6}, 0.5, cuco::empty_key{-1}};
   REQUIRE(keys.capacity() == cuco::make_valid_capacity<probing, 2>(cuda::std::size_t{6}, 0.5));
 }
 

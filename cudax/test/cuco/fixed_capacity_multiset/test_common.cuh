@@ -42,7 +42,8 @@ struct multiset_config
   using key_type                       = c2h::get<0, TestType>;
   static constexpr int cg_size         = c2h::get<1, TestType>::value;
   static constexpr bool double_hashing = c2h::get<2, TestType>::value;
-  using hash                           = cuda::hash<key_type, cuda::hash_algorithm::xxhash_32>;
+  // With key_type here, NVCC 12.0 also instantiates multiset_config for the stream test's one-element list.
+  using hash = cuda::hash<c2h::get<0, TestType>, cuda::hash_algorithm::xxhash_32>;
   using probing =
     cuda::std::conditional_t<double_hashing, cuco::double_hashing<cg_size, hash>, cuco::linear_probing<cg_size, hash>>;
   using multiset = multiset_type<key_type, probing>;
