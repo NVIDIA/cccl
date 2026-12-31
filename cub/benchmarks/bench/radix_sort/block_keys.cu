@@ -51,16 +51,18 @@ void block_radix_sort_keys(nvbench::state& state, nvbench::type_list<Key, nvbenc
   });
 }
 
-#if _CCCL_HAS_NVFP16() && _CCCL_CTK_AT_LEAST(12, 2)
+#if !defined(TUNE_T) && _CCCL_HAS_NVFP16() && _CCCL_CTK_AT_LEAST(12, 2)
 #  if _CCCL_HAS_NVBF16()
-using key_types = nvbench::type_list<__half, __nv_bfloat16>;
+using key_types = nvbench::tl::concat<fundamental_types, nvbench::type_list<__half, __nv_bfloat16>>;
 #  else
-using key_types = nvbench::type_list<__half>;
+using key_types = nvbench::tl::concat<fundamental_types, nvbench::type_list<__half>>;
 #  endif
+#else
+using key_types = fundamental_types;
+#endif
 using block_sizes = nvbench::enum_type_list<128, 256>;
 
 NVBENCH_BENCH_TYPES(block_radix_sort_keys, NVBENCH_TYPE_AXES(key_types, block_sizes))
   .set_name("base")
   .set_type_axes_names({"T{ct}", "BlockSize"});
-#endif
 } // namespace
