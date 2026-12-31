@@ -130,8 +130,8 @@ def test_independent_progress(tmp_path, first_warp, barrier_ids):
         )
         cubin.with_suffix(".sass").write_text(sass)
         barriers = re.findall(r"\bBAR\.[^;]*;", sass)
-        assert len(barriers) == 2
-        assert all(
-            re.fullmatch(r"BAR\.SYNC\S*\s+0x5, 0x40\s*;", line)
-            for line in barriers
-        )
+        # SM8x can also emit a shared helper with the count in a register.
+        # Require both immediate waits and reject any uncounted barrier.
+        counts = re.findall(r"\bBAR\.SYNC\S*\s+0x5,\s*(0x40|R\d+)\s*;", sass)
+        assert len(counts) == len(barriers)
+        assert counts.count("0x40") >= 2
