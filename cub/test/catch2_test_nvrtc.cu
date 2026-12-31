@@ -125,7 +125,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
       using merge_t = cub::BlockMerge<int, Threads, 1, Algorithm>;
       using shared_merge_t = cub::BlockMerge<int, Threads, 1, Algorithm, 1, 1, false>;
       __shared__ typename merge_t::TempStorage storage;
-      __shared__ int keys[Threads + 1];
+      __shared__ int keys[Threads];
       __shared__ int offsets[3];
 
       constexpr int half = Threads / 2;
@@ -134,7 +134,6 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
       keys[tid] = key;
       if (tid == 0)
       {
-        keys[Threads] = 0;
         offsets[0] = 0;
         offsets[1] = half;
         offsets[2] = Threads;

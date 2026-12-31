@@ -34,7 +34,7 @@ __global__ void merge_sorted_runs(const int* input, int* output)
 {
   using Merge = cub::BlockMerge<int, 128, 4, cub::BlockMergeAlgorithm::PING_PONG, 1, 1, false>;
   __shared__ Merge::TempStorage storage;
-  __shared__ int keys[(128 * 4) + 1];
+  __shared__ int keys[128 * 4];
   __shared__ int offsets[17];
 
   const int tid  = static_cast<int>(threadIdx.x);
@@ -48,10 +48,6 @@ __global__ void merge_sorted_runs(const int* input, int* output)
   {
     offsets[tid] = tid * 32;
   }
-  if (tid == 0)
-  {
-    keys[512] = 0; // Initialize the extra readable slot after the live keys.
-  }
   ::__syncthreads();
 
   int items[4];
@@ -63,6 +59,7 @@ __global__ void merge_sorted_runs(const int* input, int* output)
 }
 // [block-merge-example]
 
+#include <cub/block/block_load.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/uninitialized.cuh>
 
@@ -122,7 +119,6 @@ CUB_TEST("BlockMerge API example", "[block][merge][api]", CUB_SMALL)
   REQUIRE(sorted_runs == input);
 }
 
-// No global key allocation or readable slack element is required for an empty input.
 template <cub::BlockMergeAlgorithm Algorithm>
 _CCCL_KERNEL_ATTRIBUTES void merge_empty_global(int* output, bool shared_output)
 {
@@ -225,7 +221,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_nontrivial_keys(
 {
   using Merge = cub::BlockMerge<lifetime_key, 32, 2, Algorithm>;
   __shared__ typename Merge::TempStorage scratch;
-  __shared__ cub::Uninitialized<lifetime_key[65]> shared_input;
+  __shared__ cub::Uninitialized<lifetime_key[64]> shared_input;
   __shared__ int offsets[9];
   const int tid     = static_cast<int>(threadIdx.x);
   auto* const bytes = reinterpret_cast<unsigned char*>(&scratch);
@@ -244,10 +240,6 @@ _CCCL_KERNEL_ATTRIBUTES void merge_nontrivial_keys(
   {
     const auto run = cuda::std::upper_bound(offsets, offsets + runs, index) - offsets - 1;
     ::new (keys + index) lifetime_key{(index - offsets[run]) / 2, index};
-  }
-  if (tid == 0)
-  {
-    ::new (keys + total) lifetime_key{};
   }
   ::__syncthreads();
 
@@ -315,7 +307,7 @@ CUB_TEST("BlockMerge starts nontrivial key lifetimes in raw scratch",
     expected[128 + (index * 2)]     = keys[index].first;
     expected[128 + (index * 2) + 1] = keys[index].second;
   }
-  c2h::device_vector<unsigned char> storage(65 * sizeof(lifetime_key), thrust::no_init);
+  c2h::device_vector<unsigned char> storage(64 * sizeof(lifetime_key), thrust::no_init);
   c2h::device_vector<int> actual(256, thrust::no_init);
   merge_nontrivial_keys<algorithm><<<1, 32>>>(
     thrust::raw_pointer_cast(storage.data()),
@@ -330,26 +322,25 @@ CUB_TEST("BlockMerge starts nontrivial key lifetimes in raw scratch",
   REQUIRE(expected == actual);
 }
 
-// The mutable input allocation contains only the valid prefix and its slack key, rather than a full tile.
 template <cub::BlockMergeAlgorithm Algorithm>
 _CCCL_KERNEL_ATTRIBUTES void
 merge_minimal_shared_input(int* output, int total, int runs, bool shared_output, bool private_storage)
 {
   using Merge                  = cub::BlockMerge<int, 32, 2, Algorithm, 1, 1, false>;
   using DefaultMerge           = cub::BlockMerge<int, 32, 2, Algorithm>;
-  constexpr auto tile_bytes    = 65 * sizeof(int);
+  constexpr auto tile_bytes    = 64 * sizeof(int);
   constexpr auto scratch_bytes = Algorithm == cub::BlockMergeAlgorithm::PING_PONG ? tile_bytes : sizeof(cub::NullType);
   static_assert(sizeof(typename Merge::TempStorage) == scratch_bytes);
   static_assert(sizeof(typename DefaultMerge::TempStorage)
                 == (Algorithm == cub::BlockMergeAlgorithm::PING_PONG ? 2 * tile_bytes : tile_bytes));
 
   __shared__ typename Merge::TempStorage storage;
-  __shared__ int keys[2];
+  __shared__ int keys[1];
   __shared__ int offsets[5];
   const int tid = static_cast<int>(threadIdx.x);
-  if (tid < 2)
+  if (tid < total)
   {
-    keys[tid] = tid < total ? 7 : 0;
+    keys[tid] = 7;
   }
   if (tid < 5)
   {
@@ -358,14 +349,11 @@ merge_minimal_shared_input(int* output, int total, int runs, bool shared_output,
   ::__syncthreads();
 
   auto merge = private_storage ? Merge{} : Merge{storage};
-  int items[2]{};
+  int items[2];
   if (shared_output)
   {
     const int* merged = merge.MergeToShared(keys, offsets, runs);
-    if (tid == 0 && total != 0)
-    {
-      items[0] = merged[0];
-    }
+    cub::LoadDirectBlocked(tid, merged, items, total, 0);
   }
   else
   {

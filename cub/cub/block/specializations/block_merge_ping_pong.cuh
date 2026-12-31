@@ -37,7 +37,7 @@ class block_merge_ping_pong
   static constexpr int items_per_thread = MergePolicy::items_per_thread;
 
 public:
-  using storage_t _CCCL_NODEBUG = typename MergePolicy::template storage_t<layout_t::tile_size + 1>;
+  using storage_t _CCCL_NODEBUG = typename MergePolicy::template storage_t<layout_t::tile_size>;
 
 private:
   storage_t& temp_storage;
@@ -149,10 +149,6 @@ public:
     key_t* input        = keys;
     key_t* output       = temp_storage.keys;
 
-    if (effective > 1 && linear_tid == 0)
-    {
-      ::new (output + total) key_t{};
-    }
     for (int span = 1, round = 0; span < effective; span *= 2, ++round)
     {
       if (paired)

@@ -99,8 +99,8 @@ struct block_merge_layout
   static_assert(::cuda::in_range(BlockThreads, 1, 1024));
   static_assert(::cuda::in_range(ItemsPerThread, 1, (::cuda::std::numeric_limits<int>::max)() - 2),
                 "Per-thread merge capacity must fit in int");
-  static_assert(ItemsPerThread <= ((::cuda::std::numeric_limits<int>::max)() - 1) / BlockThreads,
-                "Tile storage including the slack key must fit in int");
+  static_assert(ItemsPerThread <= (::cuda::std::numeric_limits<int>::max)() / BlockThreads,
+                "Tile size must fit in the int run offsets");
 
   static constexpr int tile_size   = BlockThreads * ItemsPerThread;
   static constexpr int warps       = BlockThreads / warp_threads;
@@ -207,8 +207,7 @@ struct block_merge_layout
   }
 };
 
-// One serial merge cursor, shared by both strategies. The one-past-run refills are readable because callers initialize
-// a slack key after the tile's live prefix.
+// Both strategies create a cursor only for a nonempty pair. Clamp reads to its last key when a run is exhausted.
 template <typename KeyT, typename CompareOp>
 class block_merge_cursor
 {
@@ -239,8 +238,8 @@ public:
       , index2{pair.middle + (diagonal - (index1 - pair.begin))}
       , end1{pair.middle}
       , end2{pair.end}
-      , key1(tile[index1])
-      , key2(tile[index2])
+      , key1(tile[(::cuda::min) (index1, end2 - 1)])
+      , key2(tile[(::cuda::min) (index2, end2 - 1)])
       , compare_op(compare)
   {}
 
@@ -251,11 +250,11 @@ public:
 
     if (take2)
     {
-      key2 = keys[++index2];
+      key2 = keys[(::cuda::min) (++index2, end2 - 1)];
     }
     else
     {
-      key1 = keys[++index1];
+      key1 = keys[(::cuda::min) (++index1, end2 - 1)];
     }
     return result;
   }
@@ -302,28 +301,28 @@ struct block_merge_policy
 };
 } // namespace detail
 
-//! @brief Cooperatively merges 1 to 32 sorted sequences of keys from shared or global memory.
+//! @brief Merges k sorted sequences (k <= 32) of keys from shared or global memory.
 //!
-//! Each sorted sequence is called a run. Run @c r occupies the range <tt>[offsets[r], offsets[r + 1])</tt> of the input
-//! buffer. For example, merging [0, 1, 4, 5] with [2, 3] uses keys = [0, 1, 4, 5, 2, 3] and offsets = [0, 4, 6]. Equal
-//! keys from an earlier run precede equal keys from a later run.
+//! We denote each sorted sequence as a run. Each run is placed adjacently to one another, in CSR format. Run @c r
+//! occupies the range <tt>[offsets[r], offsets[r + 1])</tt> of the input buffer. For example, merging [0, 1, 4, 5] with
+//! [2, 3] uses keys = [0, 1, 4, 5, 2, 3] and offsets = [0, 4, 6]. Equal keys from an earlier run precede equal keys
+//! from a later run.
 //!
 //! @rst
-//! Input handling depends on its address space and const qualification. Mutable shared input may be overwritten and
-//! needs one extra initialized key at ``keys[offsets[num_runs]]`` for cursor refills. Global input and const shared
-//! input are copied into ``TempStorage`` and remain unchanged. These inputs need only the valid keys. The offsets may
-//! be in shared or global memory and remain unchanged.
+//! If you pass mutable input in shared memory, ``BlockMerge`` may overwrite it. For input in global memory or read-only
+//! input in shared memory, ``BlockMerge`` copies the keys into ``TempStorage`` and leaves the original keys unchanged.
+//! Offsets may reside in shared or global memory and remain unchanged.
 //!
 //! By default, ``TempStorage`` includes a tile for staging input. Set ``RequiresInputStorage`` to ``false`` to omit
 //! this tile when the input is always a non-null pointer to mutable shared memory. A null input pointer is valid only
 //! when ``RequiresInputStorage`` is ``true`` and the key count is zero. Input keys, offsets, per-thread output arrays
 //! and temporary storage must occupy disjoint storage.
 //!
-//! All threads participate with identical pointers, offsets, run count, and comparator. The caller initializes the
+//! All threads participate with identical pointers, offsets, run counts, and comparator. The caller initializes the
 //! input and offsets and synchronizes any writes performed by the block before calling the collective. The run count
-//! must satisfy ``1 <= num_runs <= 32``. The ``num_runs + 1`` offsets are nondecreasing, start at zero, and end at the
-//! number of valid keys. This count must fit in ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread`` keys. Each run
-//! must be sorted according to the comparator.
+//! must satisfy ``1 <= num_runs <= 32``. The ``num_runs + 1`` offsets are nondecreasing, start at zero, and end with
+//! the number of valid keys. This count must fit in ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread`` keys. Each
+//! run must be sorted according to the comparator.
 //!
 //! Both output APIs use the selected merge strategy. ``Merge`` returns consecutive keys in each thread's array and
 //! value-initializes unused entries. ``MergeToShared`` always returns a pointer in shared memory, even for global
@@ -386,7 +385,7 @@ class BlockMerge
 
   struct staged_storage_t : algorithm_storage_t
   {
-    KeyT input[merge_policy_t::layout_t::tile_size + 1];
+    KeyT input[merge_policy_t::layout_t::tile_size];
   };
 
   using temp_storage_t _CCCL_NODEBUG =
@@ -426,11 +425,6 @@ class BlockMerge
       {
         _CUB::detail::uninitialized_copy_single(input_storage + rank, items[item]);
       }
-    }
-    if (linear_tid == 0)
-    {
-      const KeyT slack{};
-      _CUB::detail::uninitialized_copy_single(input_storage + total, slack);
     }
     ::__syncthreads();
 

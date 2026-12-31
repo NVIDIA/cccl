@@ -95,7 +95,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
   using merge_t         = cub::BlockMerge<T, Geometry::x, Geometry::items, Algorithm, Geometry::y, Geometry::z>;
   struct input_storage
   {
-    T keys[count + 1];
+    T keys[count];
     int offsets[offset_stride];
   };
   __shared__ cub::Uninitialized<input_storage> shared;
@@ -116,9 +116,9 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
   {
     if (!global_input)
     {
-      for (int i = tid; i <= count; i += threads)
+      for (int i = tid; i < count; i += threads)
       {
-        data.keys[i] = i < count ? input[(block * count) + i] : T{};
+        data.keys[i] = input[(block * count) + i];
       }
     }
     ::__syncthreads();
@@ -607,17 +607,13 @@ merge_paired_runs(const int* input, const int* offsets, int runs, bool shared_ou
   using backend = cuda::std::conditional_t<Algorithm == cub::BlockMergeAlgorithm::PING_PONG,
                                            cub::detail::block_merge_ping_pong<policy>,
                                            cub::detail::block_merge_register_staged<policy>>;
-  __shared__ int keys[641];
+  __shared__ int keys[640];
   __shared__ typename backend::storage_t storage;
 
   const int tid = static_cast<int>(threadIdx.x);
   for (int index = tid; index < 640; index += 128)
   {
     keys[index] = input[index];
-  }
-  if (tid == 0)
-  {
-    keys[640] = 0;
   }
   ::__syncthreads();
   backend merge{storage, tid};
