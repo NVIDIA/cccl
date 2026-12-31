@@ -49,7 +49,7 @@ private:
   {
     if (initialize_output)
     {
-      ::new (static_cast<void*>(destination)) key_t(value);
+      ::new (destination) key_t(value);
     }
     else
     {
@@ -151,7 +151,7 @@ public:
 
     if (effective > 1 && linear_tid == 0)
     {
-      ::new (static_cast<void*>(output + total)) key_t{};
+      ::new (output + total) key_t{};
     }
     for (int span = 1, round = 0; span < effective; span *= 2, ++round)
     {

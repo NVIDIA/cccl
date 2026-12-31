@@ -4,6 +4,8 @@
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_merge.cuh>
 #include <cub/block/block_store.cuh>
+#include <cub/block/specializations/block_merge_ping_pong.cuh>
+#include <cub/block/specializations/block_merge_register_staged.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_ptx.cuh>
 
@@ -23,9 +25,10 @@
 #include <random>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
-#include <c2h/generators.h>
-#include <c2h/vector.h>
+#include <c2h/generator_common.h>
+#include <c2h/vector_generators.h>
 
 // %PARAM% GEOMETRY geometry 0:1:2:3:4
 #ifndef GEOMETRY
@@ -97,7 +100,6 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
   };
   __shared__ cub::Uninitialized<input_storage> shared;
   __shared__ typename merge_t::TempStorage temporary;
-  __shared__ typename merge_t::InputStorage staging;
   auto& data      = shared.Alias();
   const int tid   = cub::RowMajorTid(Geometry::x, Geometry::y, Geometry::z);
   const int block = static_cast<int>(blockIdx.x);
@@ -121,7 +123,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
     ::__syncthreads();
     T items[Geometry::items];
     const T* merged = nullptr;
-    auto merge      = PrivateStorage ? merge_t{} : merge_t{temporary, staging};
+    auto merge      = PrivateStorage ? merge_t{} : merge_t{temporary};
 
     T* keys            = global_input ? input + (block * count) : data.keys;
     const int* offsets = global_offsets ? boundaries + (block * offset_stride) : data.offsets;
@@ -144,7 +146,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
       const bool valid_output =
         !shared_output || cuda::device::is_address_from(merged, cuda::device::address_space::shared);
       const bool input_preserved =
-        !const_input || global_input || cuda::std::equal(data.keys, data.keys + count, input + block * count);
+        !const_input || global_input || cuda::std::equal(data.keys, data.keys + count, input + (block * count));
       shared_results[block] = valid_output && input_preserved;
     }
 
@@ -152,7 +154,8 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
     {
       cub::LoadDirectBlocked(tid, merged, items, data.offsets[runs], T{});
     }
-    cub::StoreDirectBlocked(tid, output + (block * reuse_count + repeat) * count, items);
+    const int output_offset = ((block * reuse_count) + repeat) * count;
+    cub::StoreDirectBlocked(tid, output + output_offset, items);
     ::__syncthreads();
   }
 }
@@ -606,7 +609,7 @@ merge_paired_runs(const int* input, const int* offsets, int runs, bool shared_ou
   __shared__ int keys[641];
   __shared__ typename backend::storage_t storage;
 
-  const int tid = threadIdx.x;
+  const int tid = static_cast<int>(threadIdx.x);
   for (int index = tid; index < 640; index += 128)
   {
     keys[index] = input[index];
@@ -670,7 +673,7 @@ _CCCL_KERNEL_ATTRIBUTES void
 check_run_order(const int* keys, const int* offsets, int* results, int runs, int total, bool descending)
 {
   using policy  = cub::detail::block_merge_policy<int, 32, 2>;
-  const int tid = threadIdx.x;
+  const int tid = static_cast<int>(threadIdx.x);
   results[tid]  = policy::is_sorted(keys, offsets, runs, total, tid, merge_order{descending});
 }
 

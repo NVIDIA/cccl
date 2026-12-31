@@ -67,9 +67,9 @@ class block_merge_register_staged
       const int pairs        = effective / group_size;
       const int begin_lane   = lane * group_size;
       const int end_lane     = (lane + 1) * group_size;
-      const int begin        = ::cuda::device::warp_shuffle_idx(offset, begin_lane % 32u).data;
-      const int shuffled_end = ::cuda::device::warp_shuffle_idx(offset, end_lane % 32u).data;
-      const int end          = end_lane >= 32 ? offsets[runs] : shuffled_end;
+      const int begin        = ::cuda::device::warp_shuffle_idx(offset, begin_lane % warp_threads).data;
+      const int shuffled_end = ::cuda::device::warp_shuffle_idx(offset, end_lane % warp_threads).data;
+      const int end          = end_lane >= warp_threads ? offsets[runs] : shuffled_end;
       const int length       = lane < pairs ? end - begin : 0;
       const int warp_max     = warp_reduce_t{warp_storage[warp_id]}.Max(length);
       const int max_length   = ::cuda::device::warp_shuffle_idx(warp_max, 0).data;

@@ -42,7 +42,7 @@
 #include <cuda/std/__type_traits/is_default_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_trivially_destructible.h>
-#include <cuda/std/__type_traits/remove_const.h>
+#include <cuda/std/__type_traits/remove_cv.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -60,8 +60,8 @@ enum class BlockMergeAlgorithm
 
   //! @rst
   //! Stage each merge round in per-thread registers before writing back to the input tile. Intermediate rounds use two
-  //! block barriers to separate reads from writes. The final round can return register output directly. Shared output
-  //! requires a final write-back and synchronization.
+  //! block barriers to separate reads from writes. The final round can return register output directly, while shared
+  //! output requires a final write-back and synchronization.
   //!
   //! This strategy is useful when shared memory limits occupancy or tile size. It uses additional registers and
   //! barriers, which can reduce throughput.
@@ -304,20 +304,20 @@ struct block_merge_policy
 
 //! @brief Cooperatively merges 1 to 32 sorted sequences of keys from shared or global memory.
 //!
-//! Each sorted sequence is called a run. Run ``r`` occupies the range ``[offsets[r], offsets[r + 1])`` of the input
+//! Each sorted sequence is called a run. Run @c r occupies the range <tt>[offsets[r], offsets[r + 1])</tt> of the input
 //! buffer. For example, merging [0, 1, 4, 5] with [2, 3] uses keys = [0, 1, 4, 5, 2, 3] and offsets = [0, 4, 6]. Equal
 //! keys from an earlier run precede equal keys from a later run.
 //!
 //! @rst
 //! Input handling depends on its address space and const qualification. Mutable shared input may be overwritten and
 //! needs one extra initialized key at ``keys[offsets[num_runs]]`` for cursor refills. Global input and const shared
-//! input are copied into ``InputStorage`` and remain unchanged. These inputs need only the valid keys. The offsets may
+//! input are copied into ``TempStorage`` and remain unchanged. These inputs need only the valid keys. The offsets may
 //! be in shared or global memory and remain unchanged.
 //!
-//! The default constructor allocates both storage buffers internally. When providing shared storage, pass only
-//! ``TempStorage`` for mutable shared input, or pass both ``TempStorage`` and ``InputStorage`` to support all inputs. A
-//! null input pointer requires ``InputStorage`` and a valid key count of zero. Input keys, offsets, per-thread output
-//! arrays and both storage buffers must occupy disjoint storage.
+//! By default, ``TempStorage`` includes a tile for staging input. Set ``RequiresInputStorage`` to ``false`` to omit
+//! this tile when the input is always a non-null pointer to mutable shared memory. A null input pointer is valid only
+//! when ``RequiresInputStorage`` is ``true`` and the key count is zero. Input keys, offsets, per-thread output arrays
+//! and temporary storage must occupy disjoint storage.
 //!
 //! All threads participate with identical pointers, offsets, run count, and comparator. The caller initializes the
 //! input and offsets and synchronizes any writes performed by the block before calling the collective. The run count
@@ -336,14 +336,14 @@ struct block_merge_policy
 //! Examples
 //! ++++++++
 //!
-//! Global input is copied into caller-provided staging storage:
+//! Global input is copied into shared memory in the caller's ``TempStorage``:
 //!
 //! .. literalinclude:: ../../../cub/test/catch2_test_block_merge_api.cu
 //!    :language: c++
 //!    :start-after: [block-merge-global-example]
 //!    :end-before: [block-merge-global-example]
 //!
-//! Mutable shared input can be merged without an initial copy:
+//! Mutable shared input can be merged without reserving a staging tile:
 //!
 //! .. literalinclude:: ../../../cub/test/catch2_test_block_merge_api.cu
 //!    :language: c++
@@ -354,15 +354,17 @@ struct block_merge_policy
 //! @tparam KeyT Key type.
 //! @tparam BlockDimX X dimension of the block.
 //! @tparam ItemsPerThread Maximum number of output keys per thread.
-//! @tparam Algorithm Shared-memory strategy. Defaults to `BlockMergeAlgorithm::PING_PONG`.
+//! @tparam Algorithm Shared-memory strategy. Defaults to @c BlockMergeAlgorithm::PING_PONG.
 //! @tparam BlockDimY Y dimension of the block. Defaults to 1.
 //! @tparam BlockDimZ Z dimension of the block. Defaults to 1.
+//! @tparam RequiresInputStorage Reserve a tile for global or const shared input. Defaults to @c true.
 template <typename KeyT,
           int BlockDimX,
           int ItemsPerThread,
           BlockMergeAlgorithm Algorithm = BlockMergeAlgorithm::PING_PONG,
           int BlockDimY                 = 1,
-          int BlockDimZ                 = 1>
+          int BlockDimZ                 = 1,
+          bool RequiresInputStorage     = true>
 class BlockMerge
 {
   static_assert(::cuda::in_range(BlockDimX, 1, 1024) && ::cuda::in_range(BlockDimY, 1, 1024)
@@ -381,15 +383,22 @@ class BlockMerge
   using internal_block_merge_t _CCCL_NODEBUG =
     ::cuda::std::conditional_t<Algorithm == BlockMergeAlgorithm::PING_PONG, ping_pong_t, register_staged_t>;
   using algorithm_storage_t _CCCL_NODEBUG = typename internal_block_merge_t::storage_t;
-  algorithm_storage_t& temp_storage;
-  KeyT* const input_storage = nullptr;
-  const int linear_tid      = _CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ);
 
-  template <typename Storage>
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static Storage& private_storage()
+  struct staged_storage_t : algorithm_storage_t
   {
-    __shared__ Storage storage;
-    return storage;
+    KeyT input[merge_policy_t::layout_t::tile_size + 1];
+  };
+
+  using temp_storage_t _CCCL_NODEBUG =
+    ::cuda::std::conditional_t<RequiresInputStorage, staged_storage_t, algorithm_storage_t>;
+
+  temp_storage_t& temp_storage;
+  const int linear_tid = _CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ);
+
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static temp_storage_t& private_storage()
+  {
+    __shared__ Uninitialized<temp_storage_t> storage;
+    return storage.Alias();
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int validate_offsets(const int* offsets, const int num_runs)
@@ -403,9 +412,9 @@ class BlockMerge
     return total;
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT* stage_input(const KeyT* keys, const int total)
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT*
+  stage_input(const KeyT* keys, const int total, KeyT* input_storage)
   {
-    _CCCL_ASSERT(input_storage != nullptr, "BlockMerge without InputStorage requires mutable shared input");
     KeyT items[ItemsPerThread];
     _CUB::LoadDirectStriped<block_threads>(linear_tid, keys, items, total, KeyT{});
 
@@ -432,52 +441,51 @@ class BlockMerge
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT* prepare_input(InputT* keys, const int total)
   {
     static_assert(::cuda::std::is_same_v<::cuda::std::remove_cv_t<InputT>, KeyT>);
-    // Keep shared and global paths separate so pointer-space assumptions only apply to the matching loads.
-    if (keys != nullptr && ::cuda::device::is_address_from(keys, ::cuda::device::address_space::shared))
+    if constexpr (!RequiresInputStorage)
     {
-      if constexpr (::cuda::std::is_const_v<InputT>)
-      {
-        return stage_input(keys, total);
-      }
-      else
-      {
-        return keys;
-      }
+      static_assert(!::cuda::std::is_const_v<InputT>, "BlockMerge requires staging storage for const input");
+      _CCCL_ASSERT(keys != nullptr && ::cuda::device::is_address_from(keys, ::cuda::device::address_space::shared),
+                   "BlockMerge without staging storage requires non-null mutable shared input");
+      return keys;
     }
+    else
+    {
+      // Keep shared and global paths separate so pointer-space assumptions only apply to the matching loads.
+      if (keys != nullptr && ::cuda::device::is_address_from(keys, ::cuda::device::address_space::shared))
+      {
+        if constexpr (::cuda::std::is_const_v<InputT>)
+        {
+          return stage_input(keys, total, temp_storage.input);
+        }
+        else
+        {
+          return keys;
+        }
+      }
 
-    _CCCL_ASSERT(
-      total == 0 || (keys != nullptr && ::cuda::device::is_address_from(keys, ::cuda::device::address_space::global)),
-      "Input keys must be in shared or global memory");
-    return stage_input(keys, total);
+      _CCCL_ASSERT(
+        total == 0 || (keys != nullptr && ::cuda::device::is_address_from(keys, ::cuda::device::address_space::global)),
+        "Input keys must be in shared or global memory");
+      return stage_input(keys, total, temp_storage.input);
+    }
   }
 
 public:
-  //! @brief Shared scratch for the merge algorithm. Only ping-pong needs an additional tile of keys.
-  using TempStorage = Uninitialized<algorithm_storage_t>;
-
-  //! @brief Shared staging space for global or const shared input, including one extra key for cursor refills.
-  using InputStorage = Uninitialized<KeyT[merge_policy_t::layout_t::tile_size + 1]>;
+  //! @brief Shared scratch for the merge algorithm and an optional input staging tile.
+  using TempStorage = Uninitialized<temp_storage_t>;
 
   //! @name Collective constructors
   //! @{
 
-  //! @brief Constructs the collective with internally allocated shared storage for all input types.
+  //! @brief Constructs the collective with internally allocated shared storage.
   _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockMerge()
-      : BlockMerge{private_storage<TempStorage>(), private_storage<InputStorage>()}
+      : temp_storage{private_storage()}
   {}
 
-  //! @brief Constructs the collective for non-null, mutable shared input only.
-  //! @param[in,out] temp_storage Caller-provided shared scratch for the merge algorithm.
+  //! @brief Constructs the collective with caller-provided shared storage.
+  //! @param[in,out] temp_storage Shared storage for this collective.
   _CCCL_DEVICE_API _CCCL_FORCEINLINE explicit BlockMerge(TempStorage& temp_storage)
       : temp_storage{temp_storage.Alias()}
-  {}
-
-  //! @brief Constructs the collective for shared or global input.
-  //! @param[in,out] temp_storage Caller-provided shared scratch for the merge algorithm.
-  //! @param[in,out] input_storage Separate shared staging space, unused for mutable shared input.
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockMerge(TempStorage& temp_storage, InputStorage& input_storage)
-      : temp_storage{temp_storage.Alias()}
-      , input_storage{input_storage.Alias()}
   {}
 
   //! @}
@@ -485,8 +493,8 @@ public:
   //! @{
 
   //! @brief Returns consecutive output keys per thread, value-initializing unused register entries.
-  //! @param[in,out] keys Shared or global input keys; only mutable shared input is overwritten.
-  //! @param[in] offsets Run boundaries in shared or global memory, disjoint from keys, output and both storage buffers.
+  //! @param[in,out] keys Input keys. If @c RequiresInputStorage is @c false, use mutable shared memory.
+  //! @param[in] offsets Run boundaries in shared or global memory, disjoint from keys, output and temporary storage.
   //! @param[in] num_runs Number of sorted runs.
   //! @param[out] out Per-thread blocked output.
   //! @param[in] compare_op Strict weak ordering used to sort every input run; defaults to ascending order.
@@ -506,11 +514,11 @@ public:
   }
 
   //! @brief Returns the shared buffer containing the merged live prefix.
-  //! @param[in,out] keys Shared or global input keys; only mutable shared input is overwritten.
-  //! @param[in] offsets Run boundaries in shared or global memory, disjoint from keys, output and both storage buffers.
+  //! @param[in,out] keys Input keys. If @c RequiresInputStorage is @c false, use mutable shared memory.
+  //! @param[in] offsets Run boundaries in shared or global memory, disjoint from keys, output and temporary storage.
   //! @param[in] num_runs Number of sorted runs.
   //! @param[in] compare_op Strict weak ordering used to sort every input run; defaults to ascending order.
-  //! @return A pointer into keys, TempStorage or InputStorage, valid until the containing buffer is reused.
+  //! @return A pointer into @c keys or @c TempStorage, valid until the containing buffer is reused.
   template <typename CompareOp = ::cuda::std::less<>, typename InputT>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE const KeyT*
   MergeToShared(InputT* keys, const int* offsets, const int num_runs, CompareOp compare_op = CompareOp{})

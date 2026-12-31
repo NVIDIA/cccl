@@ -123,8 +123,8 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     __device__ void test_block_merge(int* input, int* errors)
     {
       using merge_t = cub::BlockMerge<int, Threads, 1, Algorithm>;
+      using shared_merge_t = cub::BlockMerge<int, Threads, 1, Algorithm, 1, 1, false>;
       __shared__ typename merge_t::TempStorage storage;
-      __shared__ typename merge_t::InputStorage staging;
       __shared__ int keys[Threads + 1];
       __shared__ int offsets[3];
 
@@ -143,14 +143,14 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
 
       int item[1];
       const int* merged = merge_t{}.MergeToShared(static_cast<const int*>(keys), offsets, 2);
-      merge_t{storage, staging}.Merge(static_cast<const int*>(input), offsets, 2, item);
+      merge_t{storage}.Merge(static_cast<const int*>(input), offsets, 2, item);
       if (merged[tid] != tid || item[0] != tid || keys[tid] != key)
       {
         ::atomicAdd(errors, 1);
       }
       ::__syncthreads();
 
-      merge_t{storage}.Merge(keys, offsets, 2, item);
+      shared_merge_t{}.Merge(keys, offsets, 2, item);
       merged = merge_t{}.MergeToShared(input, offsets, 2);
       if (item[0] != tid || merged[tid] != tid || input[tid] != tid || (tid <= 2 && offsets[tid] != tid * half))
       {
