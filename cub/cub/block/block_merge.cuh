@@ -207,7 +207,7 @@ struct block_merge_layout
   }
 };
 
-// Both strategies create a cursor only for a nonempty pair. Clamp reads to its last key when a run is exhausted.
+// Both strategies create a cursor for a nonempty pair. Clamp reads up to its last key when a run is exhausted.
 template <typename KeyT, typename CompareOp>
 class block_merge_cursor
 {
@@ -320,14 +320,16 @@ struct block_merge_policy
 //!
 //! All threads participate with identical pointers, offsets, run counts, and comparator. The caller initializes the
 //! input and offsets and synchronizes any writes performed by the block before calling the collective. The run count
-//! must satisfy ``1 <= num_runs <= 32``. The ``num_runs + 1`` offsets are nondecreasing, start at zero, and end with
-//! the number of valid keys. This count must fit in ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread`` keys. Each
-//! run must be sorted according to the comparator.
+//! must satisfy ``1 <= num_runs <= 32``. The ``num_runs + 1`` offsets are nondecreasing and start at zero. The last
+//! offset gives the total number of keys to merge, ``N = offsets[num_runs]``. This count must not exceed the block
+//! capacity of ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread``. Each run must be sorted according to the
+//! comparator.
 //!
 //! Both output APIs use the selected merge strategy. ``Merge`` returns consecutive keys in each thread's array and
 //! value-initializes unused entries. ``MergeToShared`` always returns a pointer in shared memory, even for global
-//! input. Its valid prefix contains the merged keys. The remaining entries are unspecified. The result remains valid
-//! until the input or storage buffer containing it is reused. A block barrier is required before reusing any buffer.
+//! input. The first ``N`` entries contain the merged keys. Any remaining entries are unspecified. The result remains
+//! valid until the input or storage buffer containing it is reused. A block barrier is required before reusing any
+//! buffer.
 //!
 //! Keys must be default-constructible, implicitly copy-constructible, copy-assignable, trivially destructible, and
 //! comparable by a strict weak ordering.
@@ -444,7 +446,7 @@ class BlockMerge
     }
     else
     {
-      // Keep shared and global paths separate so pointer-space assumptions only apply to the matching loads.
+      // Keep shared and global paths separate so assumptions only apply to the matching loads.
       if (keys != nullptr && ::cuda::device::is_address_from(keys, ::cuda::device::address_space::shared))
       {
         if constexpr (::cuda::std::is_const_v<InputT>)
@@ -489,9 +491,9 @@ public:
   //! @brief Returns consecutive output keys per thread, value-initializing unused register entries.
   //! @param[in,out] keys Input keys. If @c RequiresInputStorage is @c false, use mutable shared memory.
   //! @param[in] offsets Run boundaries in shared or global memory, disjoint from keys, output and temporary storage.
-  //! @param[in] num_runs Number of sorted runs.
+  //! @param[in] num_runs Number of sorted sequences to merge.
   //! @param[out] out Per-thread blocked output.
-  //! @param[in] compare_op Strict weak ordering used to sort every input run; defaults to ascending order.
+  //! @param[in] compare_op Comparator used to order the merged keys. Defaults to ascending order.
   template <typename CompareOp = ::cuda::std::less<>, typename InputT>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Merge(InputT* keys,
@@ -507,11 +509,11 @@ public:
     internal_block_merge_t{temp_storage, linear_tid}.merge(input, offsets, num_runs, out, compare_op);
   }
 
-  //! @brief Returns the shared buffer containing the merged live prefix.
+  //! @brief Returns a pointer to the @c N merged keys in shared memory, where <tt>N = offsets[num_runs]</tt>.
   //! @param[in,out] keys Input keys. If @c RequiresInputStorage is @c false, use mutable shared memory.
   //! @param[in] offsets Run boundaries in shared or global memory, disjoint from keys, output and temporary storage.
-  //! @param[in] num_runs Number of sorted runs.
-  //! @param[in] compare_op Strict weak ordering used to sort every input run; defaults to ascending order.
+  //! @param[in] num_runs Number of sorted sequences to merge.
+  //! @param[in] compare_op Comparator used to order the merged keys. Defaults to ascending order.
   //! @return A pointer into @c keys or @c TempStorage, valid until the containing buffer is reused.
   template <typename CompareOp = ::cuda::std::less<>, typename InputT>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE const KeyT*

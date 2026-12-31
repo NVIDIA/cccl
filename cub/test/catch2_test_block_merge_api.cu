@@ -5,7 +5,7 @@
 #include <cub/block/block_merge.cuh>
 #include <cub/block/block_store.cuh>
 
-// Each tile contains sixteen consecutive sorted runs of 32 keys in global memory.
+// Each tile contains sixteen consecutive sorted sequences of 32 keys in global memory.
 __global__ void merge_global_runs(const int* input, int* output)
 {
   using Merge = cub::BlockMerge<int, 128, 4>;
@@ -29,7 +29,7 @@ __global__ void merge_global_runs(const int* input, int* output)
 // [block-merge-global-example]
 
 // [block-merge-example]
-// Each tile contains sixteen consecutive sorted runs of 32 keys.
+// Each tile contains sixteen consecutive sorted sequences of 32 keys.
 __global__ void merge_sorted_runs(const int* input, int* output)
 {
   using Merge = cub::BlockMerge<int, 128, 4, cub::BlockMergeAlgorithm::PING_PONG, 1, 1, false>;
