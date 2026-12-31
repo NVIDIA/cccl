@@ -179,15 +179,20 @@ C2H_TEST_LIST("fixed_capacity_map finds keys in padded slots", "[container]", in
 {
   using key_type    = ::cuda::std::uint8_t;
   using mapped_type = ::cuda::std::uint32_t;
-  using probing     = cudax::cuco::linear_probing<TestType::value, cuda::hash<key_type>>;
+  using map_type    = cudax::cuco::fixed_capacity_map<
+    key_type,
+    mapped_type,
+    ::cuda::std::dynamic_extent,
+    ::cuda::thread_scope_device,
+    ::cuda::std::equal_to<key_type>,
+    cudax::cuco::linear_probing<TestType::value, cuda::hash<key_type>>>;
+  using value_type = typename map_type::value_type;
 
   constexpr int num_keys = 100;
   constexpr auto empty   = static_cast<mapped_type>(-1);
   const cuda::stream stream{cuda::device_ref{0}};
   auto mr = cuda::device_default_memory_pool(stream.device());
-  cudax::cuco::fixed_capacity_map map{
-    stream, mr, 2 * num_keys, cudax::cuco::empty_key<key_type>{0xFF}, cudax::cuco::empty_value{empty}, {}, probing{}};
-  using value_type = typename decltype(map)::value_type;
+  map_type map{stream, mr, 2 * num_keys, cudax::cuco::empty_key<key_type>{0xFF}, cudax::cuco::empty_value{empty}};
 
   // Set only the gap between the sentinel fields, independent of allocator reuse.
   constexpr auto gap = offsetof(value_type, second) - sizeof(key_type);
