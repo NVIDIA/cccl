@@ -174,3 +174,33 @@ C2H_TEST("fixed_capacity_map find", "[container]", key_types, cg_sizes, bucket_s
     cleared.data() + num_keys,
     is_not_sentinel<key_type>{sentinel}));
 }
+
+C2H_TEST_LIST("fixed_capacity_map finds keys in padded slots", "[container]", int_c<1>, int_c<4>)
+{
+  using key_type    = ::cuda::std::uint8_t;
+  using mapped_type = ::cuda::std::uint32_t;
+  using probing     = cudax::cuco::linear_probing<TestType::value, cuda::hash<key_type>>;
+
+  constexpr int num_keys = 100;
+  constexpr auto empty   = static_cast<mapped_type>(-1);
+  const cuda::stream stream{cuda::device_ref{0}};
+  auto mr = cuda::device_default_memory_pool(stream.device());
+  cudax::cuco::fixed_capacity_map map{
+    stream, mr, 2 * num_keys, cudax::cuco::empty_key<key_type>{0xFF}, cudax::cuco::empty_value{empty}, {}, probing{}};
+  using value_type = typename decltype(map)::value_type;
+
+  // Set only the gap between the sentinel fields, independent of allocator reuse.
+  constexpr auto gap = offsetof(value_type, second) - sizeof(key_type);
+  static_assert(gap == 3);
+  auto* padding = reinterpret_cast<unsigned char*>(map.data()) + sizeof(key_type);
+  REQUIRE(cudaMemset2DAsync(padding, sizeof(value_type), 0xA5, gap, map.capacity(), stream.get()) == cudaSuccess);
+
+  const auto keys  = cuda::counting_iterator<key_type>{0};
+  const auto pairs = cuda::transform_iterator{keys, iota_pair<value_type>{}};
+  REQUIRE(map.insert(stream, pairs, pairs + num_keys) == num_keys);
+
+  auto found = cuda::make_buffer<mapped_type>(stream, mr, num_keys, empty);
+  map.find(stream, keys, keys + num_keys, found.begin());
+  const auto matches = match_found<mapped_type>{found.data(), num_keys, empty};
+  REQUIRE(::thrust::all_of(::thrust::cuda::par.on(stream.get()), keys, keys + num_keys, matches));
+}

@@ -34,7 +34,10 @@
 #include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__cstring/memcpy.h>
 #include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__type_traits/aligned_storage.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/is_base_of.h>
@@ -1353,7 +1356,7 @@ public:
   }
 
   //!
-  //! @brief Inserts the specified element with one single CAS operation.
+  //! @brief Inserts the specified element atomically with a whole-slot CAS.
   //!
   //! @tparam Value Input type which is convertible to '__value_type'
   //!
@@ -1369,11 +1372,40 @@ public:
     using packed_type =
       ::cuda::std::__make_nbit_uint_t<sizeof(__value_type) * ::cuda::std::numeric_limits<unsigned char>::digits>;
 
-    auto* const __slot_ptr      = reinterpret_cast<packed_type*>(__address);
-    auto __expected_packed      = ::cuda::std::bit_cast<packed_type>(__expected);
-    const auto __desired_packed = ::cuda::std::bit_cast<packed_type>(__native_value(__desired));
+    constexpr bool __has_padding = [] {
+      if constexpr (__has_payload)
+      {
+        return sizeof(__value_type) != sizeof(_Key) + sizeof(typename __value_type::second_type);
+      }
+      return false;
+    }();
 
-    const auto success = detail::__atomic_compare_exchange<_Scope>(__slot_ptr, __expected_packed, __desired_packed);
+    // Copy the fields without changing the supplied word's padding.
+    const auto __pack = [](const __value_type& __slot, packed_type __bits) {
+      if constexpr (__has_padding)
+      {
+        const auto __base = reinterpret_cast<::cuda::std::uintptr_t>(::cuda::std::addressof(__slot));
+        const auto __copy = [&](const void* __field, ::cuda::std::size_t __size) {
+          const auto __offset = reinterpret_cast<::cuda::std::uintptr_t>(__field) - __base;
+          ::cuda::std::memcpy(reinterpret_cast<unsigned char*>(&__bits) + __offset, __field, __size);
+        };
+        __copy(::cuda::std::addressof(__slot.first), sizeof(__slot.first));
+        __copy(::cuda::std::addressof(__slot.second), sizeof(__slot.second));
+        return __bits;
+      }
+      return ::cuda::std::bit_cast<packed_type>(__slot);
+    };
+
+    auto* const __slot_ptr      = reinterpret_cast<packed_type*>(__address);
+    auto __expected_packed      = __pack(__expected, 0);
+    const auto __desired_packed = __pack(__native_value(__desired), 0);
+
+    // Retry with the observed word only if both fields still match.
+    bool success = false;
+    do
+    {
+      success = detail::__atomic_compare_exchange<_Scope>(__slot_ptr, __expected_packed, __desired_packed);
+    } while (!success && __has_padding && __pack(__expected, __expected_packed) == __expected_packed);
 
     if (success)
     {

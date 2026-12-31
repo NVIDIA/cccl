@@ -10,6 +10,9 @@
 
 cudax_add_cuco_tests(fixed_capacity_map)
 
+# A failed packed CAS can leave the cooperative insert retrying the same empty slot.
+set_property(TEST cudax.test.cuco.fixed_capacity_map.find PROPERTY TIMEOUT 60)
+
 # cudax_add_cuco_fail_test
 function(cudax_add_cuco_fail_test target_name_var test_name source)
   set(test_target cudax.test.${test_name})
