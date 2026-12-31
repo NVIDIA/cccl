@@ -33,9 +33,9 @@ namespace bench = cudax::cuco::benchmark;
 template <typename Key, typename Value, typename Dist>
 void fixed_capacity_map_insert(nvbench::state& state, nvbench::type_list<Key, Value, Dist>)
 {
-  if constexpr (sizeof(Key) != sizeof(Value))
+  if (sizeof(Key) != sizeof(Value) && bench::defaults::is_default_map_type_sweep(state))
   {
-    state.skip("Key and Value must have the same size.");
+    state.skip("Select a Key or Value type to benchmark mixed sizes.");
   }
   else
   {
