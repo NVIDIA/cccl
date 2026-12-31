@@ -28,21 +28,27 @@
 #  include <cuda/__memory_resource/allocation_alignment.h>
 #  include <cuda/__stream/stream_ref.h>
 #  include <cuda/__utility/no_init.h>
+#  include <cuda/std/__algorithm/min.h>
 #  include <cuda/std/__atomic/scopes.h>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__exception/throw_error.h>
 #  include <cuda/std/__execution/env.h>
 #  include <cuda/std/__fwd/span.h>
+#  include <cuda/std/__limits/numeric_limits.h>
 #  include <cuda/std/span>
 
 #  include <cuda/experimental/__cuco/bloom_filter_policy.cuh>
 #  include <cuda/experimental/__cuco/bloom_filter_ref.cuh>
+#  include <cuda/experimental/__cuco/detail/utility/strong_type.cuh>
 
 #  include <cuda/std/__cccl/prologue.h>
 
 namespace cuda::experimental::cuco
 {
+//! @brief Storage budget in bytes for a dynamically sized Bloom filter.
+CUDAX_CUCO_DEFINE_STRONG_TYPE(bloom_filter_bytes, ::cuda::std::size_t);
+
 //! @brief A GPU-accelerated Bloom filter.
 //!
 //! The `bloom_filter` supports two operation contexts:
@@ -111,6 +117,15 @@ private:
   ::cuda::device_buffer<word_type> __words; ///< Storage of the current `bloom_filter` object
   ref_type<> __ref; ///< Device ref of the current `bloom_filter` object
 
+  [[nodiscard]] _CCCL_HOST_API static size_type __blocks_from_bytes(bloom_filter_bytes __bytes)
+  {
+    if (__bytes < min_bytes() || __bytes > max_bytes())
+    {
+      _CCCL_THROW_STD(invalid_argument, "Bloom filter storage budget is outside the supported byte range");
+    }
+    return __bytes / min_bytes();
+  }
+
   //! @brief Allocates properly aligned storage for `__num_blocks` filter blocks.
   [[nodiscard]] _CCCL_HOST_API static ::cuda::device_buffer<word_type>
   __make_storage(::cuda::stream_ref __stream, _MemoryResource __mr, size_type __num_blocks)
@@ -141,6 +156,36 @@ private:
   }
 
 public:
+  //! @brief Minimum storage budget in bytes, equal to one filter block.
+  [[nodiscard]] _CCCL_HOST_API static constexpr size_type min_bytes() noexcept
+  {
+    return sizeof(filter_block_type);
+  }
+
+  //! @brief Largest whole-block budget in bytes supported by the policy and size type.
+  [[nodiscard]] _CCCL_HOST_API static constexpr size_type max_bytes() noexcept
+  {
+    constexpr auto __max_blocks = (::cuda::std::numeric_limits<size_type>::max)() / min_bytes();
+    return ::cuda::std::min<size_type>(policy_type::max_filter_blocks, __max_blocks) * min_bytes();
+  }
+
+  //! @brief Constructs a dynamically sized Bloom filter within a byte budget.
+  //!
+  //! The budget is rounded down to whole blocks. The initial clear is enqueued on `__stream`.
+  //!
+  //! @throw `std::invalid_argument` if the budget is outside `[min_bytes(), max_bytes()]` before rounding
+  //!
+  //! @param __stream CUDA stream used to allocate and initialize the filter
+  //! @param __mr Memory resource used for allocating device-accessible storage
+  //! @param __bytes Storage budget in bytes
+  //! @param __policy Fingerprint generation policy
+  _CCCL_TEMPLATE(::cuda::std::size_t _N = _NumBlocks)
+  _CCCL_REQUIRES((_N == ::cuda::std::dynamic_extent))
+  _CCCL_HOST_API bloom_filter(
+    ::cuda::stream_ref __stream, _MemoryResource __mr, bloom_filter_bytes __bytes, const _Policy& __policy = {})
+      : bloom_filter(__stream, __mr, __blocks_from_bytes(__bytes), __policy)
+  {}
+
   //! @brief Constructs a Bloom filter with a runtime-determined number of blocks.
   //!
   //! @note Construction is stream-ordered: the initial clear is enqueued on `__stream` without
