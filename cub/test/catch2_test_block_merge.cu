@@ -111,6 +111,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
   }
 
   // Repeat using the same storage to cover synchronization before shared-memory reuse.
+  _CCCL_PRAGMA_UNROLL_FULL()
   for (int repeat = 0; repeat < reuse_count; ++repeat)
   {
     if (!global_input)
