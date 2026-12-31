@@ -55,35 +55,52 @@ template <typename _SimdStorage>
 using __simd_storage_u32_t _CCCL_NODEBUG = __array_u32_t<__simd_storage_size_u32<_SimdStorage>>;
 
 template <typename _SimdStorage>
-inline constexpr size_t __simd_storage_copy_size_u32 = 0;
+inline constexpr size_t __simd_storage_data_bytes = 0;
 
 template <typename _Tp, __simd_size_type _Np>
-inline constexpr size_t __simd_storage_copy_size_u32<__simd_storage<_Tp, __fixed_size<_Np>>> = _Np * sizeof(_Tp);
+inline constexpr size_t __simd_storage_data_bytes<__simd_storage<_Tp, __fixed_size<_Np>>> = _Np * sizeof(_Tp);
 
-template <typename _SimdStorage, typename _SimdStorageU32 = __simd_storage_u32_t<_SimdStorage>>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _SimdStorageU32 __to_unsigned_storage(const _SimdStorage& __s) noexcept
+// By default, copy all SIMD lanes. For cases with element size = 16-bit, it is possible to exclude the last SIMD lane
+// from the copy to generate better code
+template <size_t _PairCount = 0, typename _SimdStorage>
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto __to_unsigned_storage(const _SimdStorage& __s) noexcept
 {
-  _SimdStorageU32 __tmp{};
-  const auto __input_data = ::cuda::std::assume_aligned<alignof(_SimdStorage)>(__s.__data);
-  ::cuda::std::memcpy(__tmp.data(), __input_data, __simd_storage_copy_size_u32<_SimdStorage>);
-  return __tmp;
+  constexpr size_t __lane_bytes = __simd_storage_data_bytes<_SimdStorage>;
+  if constexpr (_PairCount != 0)
+  {
+    static_assert(sizeof(typename _SimdStorage::value_type) == sizeof(uint16_t));
+    static_assert(_PairCount == __lane_bytes / sizeof(uint32_t));
+    __array_u32_t<_PairCount> __tmp{};
+    // cuda::std::assume_aligned generates local memory on SM90
+    ::cuda::std::memcpy(__tmp.data(), __s.__data, _PairCount * sizeof(uint32_t));
+    return __tmp;
+  }
+  else
+  {
+    __simd_storage_u32_t<_SimdStorage> __tmp{};
+    const auto __input_data = ::cuda::std::assume_aligned<alignof(_SimdStorage)>(__s.__data);
+    ::cuda::std::memcpy(__tmp.data(), __input_data, __lane_bytes);
+    return __tmp;
+  }
 }
 
-template <typename _SimdStorage, typename _SimdStorageU32 = __simd_storage_u32_t<_SimdStorage>>
+// By default, copy all SIMD lanes. For cases with element size = 16-bit, it is possible to exclude the last SIMD lane
+// from the copy to generate better code
+template <typename _SimdStorage, size_t _Words>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _SimdStorage
-__copy_from_unsigned_storage(const _SimdStorageU32& __tmp) noexcept
+__copy_from_unsigned_storage(const __array_u32_t<_Words>& __tmp) noexcept
 {
-  constexpr size_t __lane_bytes = __simd_storage_copy_size_u32<_SimdStorage>;
-  // nvcc keeps complete halfword pairs packed with bit_cast. Byte lanes and partial pairs can require extra packing.
-  if constexpr (sizeof(typename _SimdStorage::value_type) == sizeof(uint16_t) && __lane_bytes % sizeof(uint32_t) == 0)
+  constexpr size_t __lane_bytes = __simd_storage_data_bytes<_SimdStorage>;
+  if constexpr (sizeof(typename _SimdStorage::value_type) == sizeof(uint16_t)
+                && _Words == __lane_bytes / sizeof(uint32_t))
   {
-    // Include any tail padding imposed by the alignment of the destination.
     __array_u32_t<sizeof(_SimdStorage) / sizeof(uint32_t)> __words{};
-    ::cuda::std::memcpy(__words.data(), __tmp.data(), __lane_bytes);
+    ::cuda::std::memcpy(__words.data(), __tmp.data(), _Words * sizeof(uint32_t));
     return ::cuda::std::bit_cast<_SimdStorage>(__words);
   }
   else
   {
+    static_assert(_Words * sizeof(uint32_t) >= __lane_bytes);
     _SimdStorage __result{};
     const auto __result_ptr = ::cuda::std::assume_aligned<alignof(_SimdStorage)>(__result.__data);
     ::cuda::std::memcpy(__result_ptr, __tmp.data(), __lane_bytes);

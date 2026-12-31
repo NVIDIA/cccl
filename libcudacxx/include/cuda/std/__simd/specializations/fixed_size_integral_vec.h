@@ -21,11 +21,9 @@
 #  pragma system_header
 #endif // no system header
 
-// automatic vectorization for small integers is not supported (until CUDA 13.2)
-// TODO(fbusato): remove this path once the feature is supported
-// TODO(fbusato): extend to other GPU archs in the future
-
 #include <cuda/__cmath/ceil_div.h>
+#include <cuda/std/__algorithm/max.h>
+#include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__fwd/simd.h>
 #include <cuda/std/__simd/abi.h>
 #include <cuda/std/__simd/specializations/fixed_size_storage.h>
@@ -220,7 +218,39 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
     return __base::__minus(__lhs, __rhs);
   }
 
-  // Min/max operations
+  // Keep complete 16-bit pairs packed. Process the last lane of an odd-sized vector separately
+  // to avoid local memory accesses on SM90.
+  [[nodiscard]] _CCCL_DEVICE_API static __simd_storage_t
+  __min_16bit(const __simd_storage_t& __lhs, const __simd_storage_t& __rhs) noexcept
+  {
+    constexpr auto __pair_count = _Np / 2;
+    const auto __lhs_u          = ::cuda::std::simd::__to_unsigned_storage<__pair_count>(__lhs);
+    const auto __rhs_u          = ::cuda::std::simd::__to_unsigned_storage<__pair_count>(__rhs);
+    const auto __pairs          = ::cuda::std::simd::__vmin_16bit_x2<_Tp>(__lhs_u, __rhs_u);
+    auto __result               = ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(__pairs);
+    if constexpr (_Np % 2 != 0)
+    {
+      constexpr auto __last   = _Np - 1;
+      __result.__data[__last] = (::cuda::std::min) (__lhs.__data[__last], __rhs.__data[__last]);
+    }
+    return __result;
+  }
+
+  [[nodiscard]] _CCCL_DEVICE_API static __simd_storage_t
+  __max_16bit(const __simd_storage_t& __lhs, const __simd_storage_t& __rhs) noexcept
+  {
+    constexpr auto __pair_count = _Np / 2;
+    const auto __lhs_u          = ::cuda::std::simd::__to_unsigned_storage<__pair_count>(__lhs);
+    const auto __rhs_u          = ::cuda::std::simd::__to_unsigned_storage<__pair_count>(__rhs);
+    const auto __pairs          = ::cuda::std::simd::__vmax_16bit_x2<_Tp>(__lhs_u, __rhs_u);
+    auto __result               = ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(__pairs);
+    if constexpr (_Np % 2 != 0)
+    {
+      constexpr auto __last   = _Np - 1;
+      __result.__data[__last] = (::cuda::std::max) (__lhs.__data[__last], __rhs.__data[__last]);
+    }
+    return __result;
+  }
 
   [[nodiscard]]
   _CCCL_HOST_DEVICE_API static constexpr __simd_storage_t
@@ -228,19 +258,15 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
   {
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
     {
-      [[maybe_unused]] const auto __lhs_u = ::cuda::std::simd::__to_unsigned_storage(__lhs);
-      [[maybe_unused]] const auto __rhs_u = ::cuda::std::simd::__to_unsigned_storage(__rhs);
       if constexpr (sizeof(_Tp) == 2)
       {
-#  if !_CCCL_HAS_SIMD_16BIT_MIN_MAX_COMPILER_OPTIMIZATION()
-        NV_IF_TARGET(NV_PROVIDES_SM_90,
-                     (return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
-                               ::cuda::std::simd::__vmin_16bit_x2<_Tp>(__lhs_u, __rhs_u));))
-#  endif // !_CCCL_HAS_SIMD_16BIT_MIN_MAX_COMPILER_OPTIMIZATION()
+        NV_IF_TARGET(NV_PROVIDES_SM_90, (return __min_16bit(__lhs, __rhs);))
       }
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
+        [[maybe_unused]] const auto __lhs_u = ::cuda::std::simd::__to_unsigned_storage(__lhs);
+        [[maybe_unused]] const auto __rhs_u = ::cuda::std::simd::__to_unsigned_storage(__rhs);
         _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
                                                        ::cuda::std::simd::__vmin_8bit_x4<_Tp>(__lhs_u, __rhs_u));)
       }
@@ -255,19 +281,15 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
   {
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
     {
-      [[maybe_unused]] const auto __lhs_u = ::cuda::std::simd::__to_unsigned_storage(__lhs);
-      [[maybe_unused]] const auto __rhs_u = ::cuda::std::simd::__to_unsigned_storage(__rhs);
       if constexpr (sizeof(_Tp) == 2)
       {
-#  if !_CCCL_HAS_SIMD_16BIT_MIN_MAX_COMPILER_OPTIMIZATION()
-        NV_IF_TARGET(NV_PROVIDES_SM_90,
-                     (return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
-                               ::cuda::std::simd::__vmax_16bit_x2<_Tp>(__lhs_u, __rhs_u));))
-#  endif // !_CCCL_HAS_SIMD_16BIT_MIN_MAX_COMPILER_OPTIMIZATION()
+        NV_IF_TARGET(NV_PROVIDES_SM_90, (return __max_16bit(__lhs, __rhs);))
       }
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
+        [[maybe_unused]] const auto __lhs_u = ::cuda::std::simd::__to_unsigned_storage(__lhs);
+        [[maybe_unused]] const auto __rhs_u = ::cuda::std::simd::__to_unsigned_storage(__rhs);
         _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
                                                        ::cuda::std::simd::__vmax_8bit_x4<_Tp>(__lhs_u, __rhs_u));)
       }
