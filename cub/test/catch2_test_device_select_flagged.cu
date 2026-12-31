@@ -490,6 +490,26 @@ CUB_TEST("DeviceSelect::Flagged works in place", "[device][select_flagged]", CUB
   REQUIRE(reference == in);
 }
 
+CUB_TEST("DeviceSelect::Flagged compacts in place across runs of empty tiles", "[device][select_flagged]", CUB_SMALL)
+{
+  constexpr int num_items = (1 << 17) + 1;
+  c2h::device_vector<int> in(num_items);
+  c2h::gen(C2H_SEED(1), in);
+
+  c2h::host_vector<int> h_flags(num_items, 0);
+  std::fill_n(h_flags.begin() + num_items / 4, num_items / 4, 1);
+  h_flags[num_items - 1]        = 1;
+  c2h::device_vector<int> flags = h_flags;
+  const auto reference          = get_reference(in, flags);
+
+  c2h::device_vector<int> num_selected_out(1, -1);
+  select_flagged(in.begin(), flags.begin(), thrust::raw_pointer_cast(num_selected_out.data()), num_items);
+
+  REQUIRE(num_selected_out[0] == static_cast<int>(reference.size()));
+  in.resize(reference.size());
+  REQUIRE(reference == in);
+}
+
 CUB_TEST("DeviceSelect::Flagged works in place with flags that alias input", "[device][select_flagged]", CUB_SMALL)
 {
   using type = int;

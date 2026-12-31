@@ -442,7 +442,25 @@ struct AgentSelectIf
     constexpr bool prefetch_before_items =
       can_initialize_before_items && AgentSelectIfPolicyT::LOAD_PREFETCH != LoadPrefetch::none;
 
-    if constexpr (prefetch_before_items)
+    if constexpr (SELECT_METHOD == selection_method::USE_SELECT_FLAGS && SelectionOpt != SelectImpl::Partition
+                  && !prefetch_before_items && AgentSelectIfPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_DIRECT && !IsLastTile)
+    {
+      InitializeSelections<IsFirstTile, IsLastTile>(
+        tile_offset, num_tile_items, items, selection_flags, constant_v<SELECT_METHOD>);
+
+      // A direct load needs no cooperation from threads with no selected items.
+      bool any_selected = false;
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int item = 0; item < ITEMS_PER_THREAD; ++item)
+      {
+        any_selected |= static_cast<bool>(selection_flags[item]);
+      }
+      if (any_selected)
+      {
+        LoadItems<IsLastTile>(tile_offset, num_tile_items, items);
+      }
+    }
+    else if constexpr (prefetch_before_items)
     {
       _CUB::detail::BlockPrefetch<BLOCK_THREADS, AgentSelectIfPolicyT::LOAD_PREFETCH>::Prefetch(
         (GetInputIterator() + streaming_context.input_offset()) + tile_offset, num_tile_items);
@@ -457,8 +475,7 @@ struct AgentSelectIf
     }
     else
     {
-      // Preserve the legacy item-before-selection load order so benchmarks measure only prefetching, not a separate
-      // load-order change. This ordering is not known to be faster when prefetching is disabled.
+      // Keep the legacy item-before-selection load order for the remaining policies.
       LoadItems<IsLastTile>(tile_offset, num_tile_items, items);
 
       if constexpr (can_initialize_before_items)
