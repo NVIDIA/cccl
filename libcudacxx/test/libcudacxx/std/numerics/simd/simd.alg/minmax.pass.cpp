@@ -18,13 +18,36 @@
 // template<class T, class Abi> constexpr pair<basic_vec<T, Abi>, basic_vec<T, Abi>>
 // minmax(const basic_vec<T, Abi>& a, const basic_vec<T, Abi>& b) noexcept;
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/limits>
 #include <cuda/std/simd>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include "../simd_test_utils.h"
 #include "test_macros.h"
+
+template <typename T, int N>
+TEST_HOST_DEVICE_FUNC constexpr void test_limits()
+{
+  using Vec  = simd::vec<T, N>;
+  const T lo = cuda::std::numeric_limits<T>::lowest();
+  const T hi = cuda::std::numeric_limits<T>::max();
+  cuda::std::array<T, N> a{};
+  cuda::std::array<T, N> b{};
+  for (int i = 0; i < N; ++i)
+  {
+    a[i] = i % 2 == 0 ? lo : hi;
+    b[i] = static_cast<T>(i + 1);
+  }
+  const auto result = simd::minmax(Vec{a}, Vec{b});
+  for (int i = 0; i < N; ++i)
+  {
+    assert(result.first[i] == (i % 2 == 0 ? lo : b[i]));
+    assert(result.second[i] == (i % 2 == 0 ? b[i] : hi));
+  }
+}
 
 template <typename T, int N>
 TEST_HOST_DEVICE_FUNC constexpr void test_type()
@@ -45,6 +68,15 @@ TEST_HOST_DEVICE_FUNC constexpr void test_type()
   {
     assert(q.first[i] == cuda::std::min(ia[i], ib[i]));
     assert(q.second[i] == cuda::std::max(ia[i], ib[i]));
+  }
+
+  test_limits<T, N>();
+  if constexpr (N == 4)
+  {
+    // The shared tests cover widths 1 and 4. Check the other widths once per type.
+    test_limits<T, 2>();
+    test_limits<T, 3>();
+    test_limits<T, 5>();
   }
 }
 

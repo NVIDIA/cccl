@@ -20,6 +20,7 @@
 #include <cuda/std/type_traits>
 
 #include "../simd_test_utils.h"
+#include "math_test_utils.h"
 #include "test_macros.h"
 
 template <typename T, int N>
@@ -38,6 +39,11 @@ TEST_HOST_DEVICE_FUNC void test_non_scalar()
   {
     assert(fmax_result[i] == cuda::std::fmax(lhs[i], rhs[i]));
   }
+
+  for (const auto& [x, y] : min_max_inputs<T>())
+  {
+    check_min_max_values(simd::fmax(Vec{x}, Vec{y}), cuda::std::fmax(x, y));
+  }
 }
 
 template <typename T, int N>
@@ -45,7 +51,7 @@ TEST_HOST_DEVICE_FUNC void test_scalar()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
   Vec lhs(positive_math_values<T>{});
-  Vec rhs(T{0.5});
+  Vec rhs(math_values<T>{});
   T scalar{0.5};
 
   static_assert(cuda::std::is_same_v<decltype(cuda::std::simd::fmax(lhs, scalar)), Vec>);
