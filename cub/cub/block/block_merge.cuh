@@ -303,10 +303,9 @@ struct block_merge_policy
 
 //! @brief Merges k sorted sequences (k <= 32) of keys from shared or global memory.
 //!
-//! We denote each sorted sequence as a run. Each run is placed adjacently to one another, in CSR format. Run @c r
-//! occupies the range <tt>[offsets[r], offsets[r + 1])</tt> of the input buffer. For example, merging [0, 1, 4, 5] with
-//! [2, 3] uses keys = [0, 1, 4, 5, 2, 3] and offsets = [0, 4, 6]. Equal keys from an earlier run precede equal keys
-//! from a later run.
+//! The input buffer stores the sorted sequences consecutively in CSR format. Input sequence @c i occupies the range
+//! <tt>[offsets[i], offsets[i + 1])</tt>. For example, merging [0, 1, 4, 5] with [2, 3] uses keys = [0, 1, 4, 5, 2, 3]
+//! and offsets = [0, 4, 6]. Equal keys from an earlier input sequence precede equal keys from a later input sequence.
 //!
 //! @rst
 //! If you pass mutable input in shared memory, ``BlockMerge`` may overwrite it. For input in global memory or read-only
