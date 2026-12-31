@@ -74,6 +74,13 @@ def test_exact_coverage(monkeypatch, threads):
         groups.dispatch("unit_count", lambda view: None)
 
 
+def test_single_group_coverage_error(monkeypatch):
+    facts = LaunchFacts(exact_block_dim=(64, 1, 1))
+    monkeypatch.setattr(lowering, "current_kernel_launch_facts", lambda: facts)
+    with pytest.raises(ValueError, match=r"group_as\(1\) requires exactly 32"):
+        coop.this_block().group_as(1).count()
+
+
 def test_launch_bound_is_insufficient(monkeypatch):
     facts = LaunchFacts(max_block_dim=(160, 1, 1))
     monkeypatch.setattr(lowering, "current_kernel_launch_facts", lambda: facts)

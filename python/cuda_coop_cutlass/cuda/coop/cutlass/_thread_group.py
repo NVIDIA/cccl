@@ -464,8 +464,9 @@ class WarpPartition:
         Use ``view.rank("block")`` to tell them apart at run time.
 
         Query the specialized view only inside its callback. For queries
-        after dispatch, use the original partition. Write results through
-        the arguments. The callback must return ``None``.
+        after dispatch, use the original partition. Write results to tensors
+        or through pointers passed as arguments. The callback must return
+        ``None``.
 
         Nested dispatch is unsupported. Keep block barriers
         outside these branches where every thread reaches the same call.

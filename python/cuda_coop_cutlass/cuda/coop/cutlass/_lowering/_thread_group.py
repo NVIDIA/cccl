@@ -149,8 +149,9 @@ def _validate_partition(group):
     threads = block.hierarchy.block_thread_count
     required = 32 * sum(group.warp_counts)
     if threads != required:
+        counts = ", ".join(map(str, group.warp_counts))
         raise ValueError(
-            f"group_as{group.warp_counts} requires exactly {required} "
+            f"group_as({counts}) requires exactly {required} "
             f"block threads, got {threads}"
         )
 
