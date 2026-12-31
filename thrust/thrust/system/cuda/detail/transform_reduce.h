@@ -78,20 +78,8 @@ THRUST_RUNTIME_FUNCTION T transform_reduce_n_impl(
     (tmp_ptr, tmp_size, first, ret_ptr, num_items_fixed, binary_op, unary_op, init, stream));
   cuda_cub::throw_on_error(status, "after reduction step 2");
 
-  // Synchronize the stream and get the value.
-
-  status = cuda_cub::synchronize(policy);
-  cuda_cub::throw_on_error(status, "reduce failed to synchronize");
-
-  // `tmp.begin()` yields a `normal_iterator`, which dereferences to a
-  // `reference`, which has an `operator&` that returns a `pointer`, which
-  // has a `.get` method that returns a raw pointer, which we can (finally)
-  // `static_cast` to `void*`.
-  //
-  // The array was dynamically allocated, so we assume that it's suitably
-  // aligned for any type of data. `malloc`/`cudaMalloc`/`new`/`std::allocator`
-  // make this guarantee.
-  return thrust::cuda_cub::get_value(policy, thrust::detail::aligned_reinterpret_cast<T*>(tmp.data().get()));
+  // get_value copies the result on the same stream and synchronizes it.
+  return thrust::cuda_cub::get_value(policy, ret_ptr);
 }
 } // namespace detail
 

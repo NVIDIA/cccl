@@ -110,15 +110,14 @@ template <class Type>
 _CCCL_HOST_API
 _CCCL_FORCEINLINE cudaError_t trivial_copy_from_device(Type* dst, Type const* src, size_t count, cudaStream_t stream)
 {
-  cudaError status = cudaSuccess;
   if (count == 0)
   {
-    return status;
+    return cudaSuccess;
   }
 
-  status = ::cudaMemcpyAsync(dst, src, sizeof(Type) * count, cudaMemcpyDefault, stream);
-  static_cast<void>(cudaStreamSynchronize(stream));
-  return status;
+  const cudaError_t copy_status = ::cudaMemcpyAsync(dst, src, sizeof(Type) * count, cudaMemcpyDefault, stream);
+  const cudaError_t sync_status = ::cudaStreamSynchronize(stream);
+  return copy_status == cudaSuccess ? sync_status : copy_status;
 }
 
 template <class Type>
