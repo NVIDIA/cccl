@@ -37,7 +37,7 @@ _CCCL_REQUIRES(__is_simd_math_v<__simd_math_result_t<_Vp0, _Vp1>, _Vp0, _Vp1>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto fmin(const _Vp0& __x, const _Vp1& __y) noexcept
 {
   using _Result = __simd_math_result_t<_Vp0, _Vp1>;
-  return __simd_fmin_impl(_Result{__x}, _Result{__y}); // ADL
+  return __simd_fmin_impl(_Result{__x}, _Result{__y}); // NOLINT(cccl-avoid-adl)
 }
 
 _CCCL_TEMPLATE(typename _Vp0, typename _Vp1)
@@ -45,7 +45,7 @@ _CCCL_REQUIRES(__is_simd_math_v<__simd_math_result_t<_Vp0, _Vp1>, _Vp0, _Vp1>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto fmax(const _Vp0& __x, const _Vp1& __y) noexcept
 {
   using _Result = __simd_math_result_t<_Vp0, _Vp1>;
-  return __simd_fmax_impl(_Result{__x}, _Result{__y}); // ADL
+  return __simd_fmax_impl(_Result{__x}, _Result{__y}); // NOLINT(cccl-avoid-adl)
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD_SIMD

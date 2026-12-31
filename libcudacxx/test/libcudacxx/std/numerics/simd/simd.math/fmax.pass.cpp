@@ -27,14 +27,14 @@ template <typename T, int N>
 TEST_HOST_DEVICE_FUNC void test_non_scalar()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
-  Vec lhs(positive_math_values<T>{});
-  Vec rhs(T{0.5});
+  const Vec lhs(positive_math_values<T>{});
+  const Vec rhs(T{0.5});
 
   static_assert(cuda::std::is_same_v<decltype(cuda::std::simd::fmax(lhs, rhs)), Vec>);
   static_assert(cuda::std::is_same_v<decltype(cuda::std::fmax(lhs, rhs)), Vec>);
   static_assert(noexcept(cuda::std::simd::fmax(lhs, rhs)));
 
-  Vec fmax_result = cuda::std::simd::fmax(lhs, rhs);
+  const Vec fmax_result = cuda::std::simd::fmax(lhs, rhs);
   for (int i = 0; i < N; ++i)
   {
     assert(fmax_result[i] == cuda::std::fmax(lhs[i], rhs[i]));
@@ -50,8 +50,8 @@ template <typename T, int N>
 TEST_HOST_DEVICE_FUNC void test_scalar()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
-  Vec lhs(positive_math_values<T>{});
-  Vec rhs(math_values<T>{});
+  const Vec lhs(positive_math_values<T>{});
+  const Vec rhs(math_values<T>{});
   T scalar{0.5};
 
   static_assert(cuda::std::is_same_v<decltype(cuda::std::simd::fmax(lhs, scalar)), Vec>);
@@ -59,8 +59,8 @@ TEST_HOST_DEVICE_FUNC void test_scalar()
   static_assert(noexcept(cuda::std::simd::fmax(scalar, rhs)));
   static_assert(noexcept(cuda::std::simd::fmax(lhs, scalar)));
 
-  Vec fmax_vec_scalar = cuda::std::simd::fmax(lhs, scalar);
-  Vec fmax_scalar_vec = cuda::std::simd::fmax(scalar, rhs);
+  const Vec fmax_vec_scalar = cuda::std::simd::fmax(lhs, scalar);
+  const Vec fmax_scalar_vec = cuda::std::simd::fmax(scalar, rhs);
   for (int i = 0; i < N; ++i)
   {
     assert(fmax_vec_scalar[i] == cuda::std::fmax(lhs[i], scalar));

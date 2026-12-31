@@ -38,8 +38,9 @@ TEST_HOST_DEVICE_FUNC constexpr void test_limits()
   cuda::std::array<T, N> b{};
   for (int i = 0; i < N; ++i)
   {
-    a[i] = i % 2 == 0 ? lo : hi;
-    b[i] = static_cast<T>(i + 1);
+    const int value = i + 1;
+    a[i]            = i % 2 == 0 ? lo : hi;
+    b[i]            = static_cast<T>(value);
   }
   const auto result = simd::minmax(Vec{a}, Vec{b});
   for (int i = 0; i < N; ++i)
@@ -54,16 +55,16 @@ TEST_HOST_DEVICE_FUNC constexpr void test_type()
 {
   using Vec  = simd::basic_vec<T, simd::fixed_size<N>>;
   using Pair = cuda::std::pair<Vec, Vec>;
-  Vec a(T{6});
-  Vec b(T{3});
+  const Vec a(T{6});
+  const Vec b(T{3});
   unused(a, b);
 
   static_assert(cuda::std::is_same_v<decltype(simd::minmax(a, b)), Pair>);
   static_assert(noexcept(simd::minmax(a, b)));
 
-  Vec ia = make_iota_vec<T, N>();
-  Vec ib = make_iota_reverse_vec<T, N>();
-  Pair q = simd::minmax(ia, ib);
+  const Vec ia = make_iota_vec<T, N>();
+  const Vec ib = make_iota_reverse_vec<T, N>();
+  const Pair q = simd::minmax(ia, ib);
   for (int i = 0; i < N; ++i)
   {
     assert(q.first[i] == cuda::std::min(ia[i], ib[i]));
@@ -85,7 +86,7 @@ DEFINE_BASIC_VEC_TEST_RUNTIME()
 
 int main(int, char**)
 {
-  assert(test());
+  assert(test()); // NOLINT(misc-static-assert)
   static_assert(test());
   assert(test_runtime());
   return 0;

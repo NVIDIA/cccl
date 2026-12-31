@@ -72,15 +72,15 @@ inline constexpr __simd_operations_kind __simd_operations_kind_v<_Tp, __fixed_si
 template <typename _Tp, __simd_size_type _Np>
 struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integral> : __fixed_size_operations<_Tp, _Np>
 {
-  using __base           = __fixed_size_operations<_Tp, _Np>;
-  using __simd_storage_t = __simd_storage<_Tp, __fixed_size<_Np>>;
+  using __base _CCCL_NODEBUG           = __fixed_size_operations<_Tp, _Np>;
+  using __simd_storage_t _CCCL_NODEBUG = __simd_storage<_Tp, __fixed_size<_Np>>;
 
   // all computation is done on uint32_t, so the alignment must be at least the alignment of uint32_t
   static_assert(alignof(__simd_storage_t) >= alignof(uint32_t));
 
   static constexpr __simd_size_type __ratio = sizeof(uint32_t) / sizeof(_Tp);
   static constexpr __simd_size_type __usize = ::cuda::ceil_div(_Np, __ratio);
-  using __unsigned_storage_t                = array<uint32_t, __usize>;
+  using __unsigned_storage_t _CCCL_NODEBUG  = array<uint32_t, __usize>;
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr __simd_storage_t
   __bitwise_not(const __simd_storage_t& __s) noexcept
