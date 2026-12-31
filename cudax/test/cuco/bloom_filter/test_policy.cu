@@ -5,6 +5,7 @@
 #include <cuda/std/array>
 #include <cuda/std/bit>
 #include <cuda/std/cstdint>
+#include <cuda/std/type_traits>
 
 #include <cuda/experimental/__cuco/bloom_filter_policy.cuh>
 
@@ -12,17 +13,31 @@
 
 namespace cuco = cuda::experimental::cuco;
 
-using policy12 = cuco::bloom_filter_policy<int, cuda::hash<int, cuda::hash_algorithm::xxhash_64>, unsigned int, 8, 12>;
+using policy12 = cuco::bloom_filter_policy<int, cuda::hash<int, cuda::hash_algorithm::xxhash_64>, 4, 8, 12>;
+
+C2H_TEST("bloom_filter word widths select native atomic types and preserve a 32-byte block", "[bloom_filter]")
+{
+  using hash_type      = cuda::hash<int, cuda::hash_algorithm::xxhash_64>;
+  using default_policy = cuco::bloom_filter_policy<int>;
+  using wide_policy    = cuco::bloom_filter_policy<int, hash_type, 8>;
+
+  STATIC_REQUIRE(default_policy::word_bytes == 4);
+  STATIC_REQUIRE(cuda::std::is_same_v<default_policy::word_type, unsigned int>);
+  STATIC_REQUIRE(default_policy::words_per_block == 8);
+  STATIC_REQUIRE(wide_policy::word_bytes == 8);
+  STATIC_REQUIRE(cuda::std::is_same_v<wide_policy::word_type, unsigned long long>);
+  STATIC_REQUIRE(wide_policy::words_per_block == 4);
+}
 
 C2H_TEST("bloom_filter default contains layout assigns one sector per thread", "[bloom_filter]")
 {
   using hash_type      = cuda::hash<int, cuda::hash_algorithm::xxhash_64>;
-  using small_policy   = cuco::bloom_filter_policy<int, hash_type, unsigned int, 4>;
+  using small_policy   = cuco::bloom_filter_policy<int, hash_type, 4, 4>;
   using default_policy = cuco::bloom_filter_policy<int>;
-  using large_policy   = cuco::bloom_filter_policy<int, hash_type, unsigned int, 16>;
-  using largest_policy = cuco::bloom_filter_policy<int, hash_type, unsigned int, 32>;
-  using wide_policy    = cuco::bloom_filter_policy<int, hash_type, unsigned long long, 16>;
-  using custom_policy  = cuco::bloom_filter_policy<int, hash_type, unsigned int, 16, 16, 16, 1, 4>;
+  using large_policy   = cuco::bloom_filter_policy<int, hash_type, 4, 16>;
+  using largest_policy = cuco::bloom_filter_policy<int, hash_type, 4, 32>;
+  using wide_policy    = cuco::bloom_filter_policy<int, hash_type, 8, 16>;
+  using custom_policy  = cuco::bloom_filter_policy<int, hash_type, 4, 16, 16, 16, 1, 4>;
 
   STATIC_REQUIRE(small_policy::contains_horizontal_layout == 1);
   STATIC_REQUIRE(small_policy::contains_vertical_layout == 4);

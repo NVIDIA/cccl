@@ -33,7 +33,6 @@
 
 #include <c2h/vector.h>
 using cuda::std::int32_t;
-using cuda::std::uint32_t;
 using cuda::std::uint64_t;
 
 namespace cg   = cooperative_groups;
@@ -114,20 +113,15 @@ struct config_0
 
 using cases_0 = c2h::type_list<
   config_0<int32_t, cuco::bloom_filter_policy<int32_t>>,
-  config_0<
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 1, 1, 1, 1, 1, 1>>,
+  config_0<int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 1, 1, 1, 1, 1, 1>>,
   config_0<
     uint64_t,
-    cuco::
-      bloom_filter_policy<uint64_t, cuda::hash<uint64_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 12, 8, 1, 4, 2>>,
-  config_0<
-    float,
-    cuco::
-      bloom_filter_policy<float, cuda::hash<float, cuda::hash_algorithm::xxhash_64>, unsigned long long, 4, 4, 2, 2, 1, 2>>,
-  config_0<
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 2, 2, 1, 8>>>;
+    cuco::bloom_filter_policy<uint64_t, cuda::hash<uint64_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 12, 8, 1, 4, 2>>,
+  config_0<float,
+           cuco::bloom_filter_policy<float, cuda::hash<float, cuda::hash_algorithm::xxhash_64>, 8, 4, 4, 2, 2, 1, 2>>,
+  config_0<int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 2, 2, 1, 8>>>;
 
 C2H_TEST("bloom_filter: host bulk add equals device ref add", "[bloom_filter]", cases_0)
 {
@@ -229,20 +223,15 @@ struct config_1
 
 using cases_1 = c2h::type_list<
   config_1<int32_t, cuco::bloom_filter_policy<int32_t>>,
-  config_1<
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 1, 1, 1, 1, 1, 1>>,
+  config_1<int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 1, 1, 1, 1, 1, 1>>,
   config_1<
     uint64_t,
-    cuco::
-      bloom_filter_policy<uint64_t, cuda::hash<uint64_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 12, 8, 1, 4, 2>>,
-  config_1<
-    float,
-    cuco::
-      bloom_filter_policy<float, cuda::hash<float, cuda::hash_algorithm::xxhash_64>, unsigned long long, 4, 4, 2, 2, 1, 2>>,
-  config_1<
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 2, 2, 1, 8>>>;
+    cuco::bloom_filter_policy<uint64_t, cuda::hash<uint64_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 12, 8, 1, 4, 2>>,
+  config_1<float,
+           cuco::bloom_filter_policy<float, cuda::hash<float, cuda::hash_algorithm::xxhash_64>, 8, 4, 4, 2, 2, 1, 2>>,
+  config_1<int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 2, 2, 1, 8>>>;
 
 C2H_TEST("bloom_filter: host bulk contains equals device ref contains", "[bloom_filter]", cases_1)
 {

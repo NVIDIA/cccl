@@ -27,6 +27,7 @@
 #include <cuda/std/__bit/integral.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/pair.h>
 #include <cuda/std/array>
@@ -61,8 +62,7 @@ namespace cuda::experimental::cuco::__bloom_filter_ns
 //! `cuda::experimental::cuco::bloom_filter_policy` instead.
 //!
 //! @tparam _Hash 64-bit hash functor whose call operator returns `cuda::std::uint64_t`
-//! @tparam _Word Underlying word type of a filter block. Must be `unsigned int` or
-//! `unsigned long long` for native atomic operations
+//! @tparam _WordBytes Word size in bytes. Use `4` for `unsigned int` or `8` for `unsigned long long`
 //! @tparam _WordsPerBlock Words per filter block. Must be a power of two and <= 32
 //! @tparam _PatternBits Number of fingerprint bits (k in the paper)
 //! @tparam _AddHorizontalLayout Cooperative-group size used for `add` (the paper's Theta)
@@ -72,7 +72,7 @@ namespace cuda::experimental::cuco::__bloom_filter_ns
 //! @tparam _ConditionalAdd Whether `add` skips redundant atomic writes
 //! @tparam _EarlyExitContains Whether `contains` short-circuits on the first missing slice
 template <class _Hash,
-          class _Word,
+          int _WordBytes,
           int _WordsPerBlock,
           int _PatternBits,
           int _AddHorizontalLayout,
@@ -84,9 +84,12 @@ template <class _Hash,
 class __bloom_filter_policy
 {
 public:
-  using hasher    = _Hash; ///< 64-bit hash functor type
-  using word_type = _Word; ///< Underlying filter-block word type
+  using hasher = _Hash; ///< 64-bit hash functor type
 
+  //! Native atomic word type for the selected width
+  using word_type = ::cuda::std::conditional_t<_WordBytes == 4, unsigned int, unsigned long long>;
+
+  static constexpr int word_bytes      = _WordBytes; ///< Size of a filter word in bytes
   static constexpr int words_per_block = _WordsPerBlock; ///< Number of words per filter block
   static constexpr int pattern_bits    = _PatternBits; ///< Fingerprint bits per key
 
@@ -137,9 +140,7 @@ private:
 
   static_assert(::cuda::is_power_of_two(words_per_block) && words_per_block <= 32,
                 "words_per_block must be a power of two and at most 32");
-  static_assert(::cuda::std::is_same_v<word_type, unsigned int>
-                  || ::cuda::std::is_same_v<word_type, unsigned long long>,
-                "word_type must be unsigned int or unsigned long long");
+  static_assert(word_bytes == 4 || word_bytes == 8, "word_bytes must be 4 or 8");
   static_assert(pattern_bits >= min_pattern_bits, "pattern_bits must be at least words_per_block");
   static_assert(pattern_bits <= max_pattern_bits,
                 "pattern_bits must not exceed the total number of bits in a filter block");

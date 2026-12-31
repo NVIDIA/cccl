@@ -49,24 +49,19 @@ using configs = c2h::type_list<
   // Default policy: 8 x uint32_t words, fully horizontal add, fully vertical contains
   config<cuda::std::int32_t, cudax::cuco::bloom_filter_policy<cuda::std::int32_t>>,
   // Multi-sector blocks use one contains thread per sector by default
-  config<cuda::std::int32_t,
-         cudax::cuco::bloom_filter_policy<cuda::std::int32_t, hash64<cuda::std::int32_t>, unsigned int, 16>>,
-  config<cuda::std::int32_t,
-         cudax::cuco::bloom_filter_policy<cuda::std::int32_t, hash64<cuda::std::int32_t>, unsigned long long, 16>>,
+  config<cuda::std::int32_t, cudax::cuco::bloom_filter_policy<cuda::std::int32_t, hash64<cuda::std::int32_t>, 4, 16>>,
+  config<cuda::std::int32_t, cudax::cuco::bloom_filter_policy<cuda::std::int32_t, hash64<cuda::std::int32_t>, 8, 16>>,
   // Degenerate single-word block
   config<cuda::std::int32_t,
-         cudax::cuco::
-           bloom_filter_policy<cuda::std::int32_t, hash64<cuda::std::int32_t>, cuda::std::uint32_t, 1, 1, 1, 1, 1, 1>>,
+         cudax::cuco::bloom_filter_policy<cuda::std::int32_t, hash64<cuda::std::int32_t>, 4, 1, 1, 1, 1, 1, 1>>,
   // Mixed layouts with a pattern-bit count that is not a multiple of the block width
   config<cuda::std::uint64_t,
-         cudax::cuco::
-           bloom_filter_policy<cuda::std::uint64_t, hash64<cuda::std::uint64_t>, cuda::std::uint32_t, 8, 12, 4, 2, 4, 2>>,
+         cudax::cuco::bloom_filter_policy<cuda::std::uint64_t, hash64<cuda::std::uint64_t>, 4, 8, 12, 4, 2, 4, 2>>,
   // 64-bit words with a partially horizontal add
-  config<float, cudax::cuco::bloom_filter_policy<float, hash64<float>, unsigned long long, 4, 4, 2, 2, 1, 2>>,
+  config<float, cudax::cuco::bloom_filter_policy<float, hash64<float>, 8, 4, 4, 2, 2, 1, 2>>,
   // Partially horizontal add with a fully vertical contains
   config<cuda::std::int32_t,
-         cudax::cuco::
-           bloom_filter_policy<cuda::std::int32_t, hash64<cuda::std::int32_t>, cuda::std::uint32_t, 8, 8, 2, 2, 1, 8>>,
+         cudax::cuco::bloom_filter_policy<cuda::std::int32_t, hash64<cuda::std::int32_t>, 4, 8, 8, 2, 2, 1, 8>>,
   // 1-byte keys
   config<cuda::std::uint8_t, cudax::cuco::bloom_filter_policy<cuda::std::uint8_t>>,
   // 2-byte keys
@@ -75,7 +70,7 @@ using configs = c2h::type_list<
   config<cuda::std::int32_t,
          cudax::cuco::bloom_filter_policy<cuda::std::int32_t,
                                           hash64<cuda::std::int32_t>,
-                                          cuda::std::uint32_t,
+                                          4,
                                           8,
                                           8,
                                           8,

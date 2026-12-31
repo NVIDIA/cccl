@@ -22,7 +22,6 @@
 #endif // no system header
 
 #include <cuda/__functional/hash.h>
-#include <cuda/std/cstdint>
 
 #include <cuda/experimental/__cuco/bloom_filter_modes.cuh>
 #include <cuda/experimental/__cuco/detail/bloom_filter/bloom_filter_policy.cuh>
@@ -42,9 +41,9 @@ namespace cuda::experimental::cuco
 //! @tparam _Key Key type to hash
 //! @tparam _Hash 64-bit hash functor type. Defaults to
 //! `cuda::hash<_Key, cuda::hash_algorithm::xxhash_64>`
-//! @tparam _Word Underlying word type of a filter block. Must be `unsigned int` or
-//! `unsigned long long`; defaults to `cuda::std::uint32_t`
-//! @tparam _WordsPerBlock Words per filter block. Defaults to the number of `_Word`s that fit in
+//! @tparam _WordBytes Word size in bytes. Use `4` (default) for `unsigned int` or `8` for
+//! `unsigned long long`
+//! @tparam _WordsPerBlock Words per filter block. Defaults to the number of words that fit in
 //! one 32-byte sector
 //! @tparam _PatternBits Fingerprint bits per key (the paper's k). Defaults to `_WordsPerBlock`
 //! @tparam _AddHorizontalLayout Cooperative-group size for `add` (the paper's Theta). Defaults to
@@ -61,18 +60,18 @@ namespace cuda::experimental::cuco
 //! slice
 template <class _Key,
           class _Hash                                 = ::cuda::hash<_Key, ::cuda::hash_algorithm::xxhash_64>,
-          class _Word                                 = ::cuda::std::uint32_t,
-          int _WordsPerBlock                          = static_cast<int>(32 / sizeof(_Word)),
+          int _WordBytes                              = 4,
+          int _WordsPerBlock                          = 32 / _WordBytes,
           int _PatternBits                            = _WordsPerBlock,
           int _AddHorizontalLayout                    = _WordsPerBlock,
           int _AddVerticalLayout                      = 1,
-          int _ContainsHorizontalLayout               = static_cast<int>((_WordsPerBlock * sizeof(_Word) + 31) / 32),
+          int _ContainsHorizontalLayout               = (_WordsPerBlock * _WordBytes + 31) / 32,
           int _ContainsVerticalLayout                 = _WordsPerBlock / _ContainsHorizontalLayout,
           conditional_add_mode _ConditionalAdd        = conditional_add_mode::off,
           early_exit_contains_mode _EarlyExitContains = early_exit_contains_mode::off>
 using bloom_filter_policy = __bloom_filter_ns::__bloom_filter_policy<
   _Hash,
-  _Word,
+  _WordBytes,
   _WordsPerBlock,
   _PatternBits,
   _AddHorizontalLayout,
