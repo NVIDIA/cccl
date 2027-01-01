@@ -29,13 +29,22 @@
               "type": "integer",
               "minimum": 1
             }
+          },
+          "cause": {
+            "type": "string",
+            "enum": [
+              "changes",
+              "already_failing",
+              "intermittent"
+            ]
           }
         },
         "required": [
           "title",
           "evidence",
           "explanation",
-          "job_ids"
+          "job_ids",
+          "cause"
         ]
       }
     }

@@ -7,6 +7,7 @@
 //   github, context, core   as actions/github-script provides them
 //   runId                   the workflow run to examine
 //   pullNumber              the pull request whose diff to collect; may be empty
+//   compareWithPreviousRun  whether to find the previous run of the same workflow and branch
 //   outputDir               the directory to write to; emptied first
 //
 // Files written to outputDir:
@@ -17,6 +18,8 @@
 //
 // Step outputs:
 //   has_evidence                whether any log or annotation was collected
+//   previous_run_id             the newest earlier run of the same workflow and branch that
+//                               saved an analysis; set only with compareWithPreviousRun
 //   unlisted_failed_job_count   failed jobs that jobs.json does not list
 
 'use strict';
@@ -47,7 +50,7 @@ const JOBS = `
     } } }
   }`;
 
-module.exports = async ({ github, context, core, runId, pullNumber, outputDir }) => {
+module.exports = async ({ github, context, core, runId, pullNumber, compareWithPreviousRun, outputDir }) => {
   if (!/^[1-9][0-9]*$/.test(runId)) throw new Error('runId must be a positive integer');
   const { owner, repo } = context.repo;
   const save = (name, text) => fs.writeFileSync(`${outputDir}/${name}`, text);
@@ -90,11 +93,35 @@ module.exports = async ({ github, context, core, runId, pullNumber, outputDir })
 
   if (pullNumber) {
     try {
-      save('pr.diff', await rest(github.rest.pulls.get, {
-        pull_number: pullNumber, mediaType: { format: 'diff' },
+      // The pull request can have newer commits than the run, so take the diff of the run's commit.
+      const { base } = await rest(github.rest.pulls.get, { pull_number: pullNumber });
+      save('pr.diff', await rest(github.rest.repos.compareCommitsWithBasehead, {
+        basehead: `${base.ref}...${run.head_sha}`, mediaType: { format: 'diff' },
       }));
     } catch (error) {
       core.warning(`Unable to collect the pull request diff; continuing without it. (${error.message})`);
+    }
+  }
+
+  if (compareWithPreviousRun && run.workflow_id) {
+    try {
+      const { workflow_runs } = await rest(github.rest.actions.listWorkflowRuns, {
+        workflow_id: run.workflow_id, branch: run.head_branch, status: 'completed',
+        created: `<${run.created_at}`, per_page: 5,
+      });
+      for (const previous of workflow_runs) {
+        // Stop at a run that passed: no failure from before it is still failing.
+        if (previous.conclusion === 'success') break;
+        const { artifacts } = await rest(github.rest.actions.listWorkflowRunArtifacts, {
+          run_id: previous.id, name: 'ci-failure-analysis',
+        });
+        if (artifacts.length > 0) {
+          core.setOutput('previous_run_id', previous.id);
+          break;
+        }
+      }
+    } catch (error) {
+      core.warning(`Unable to find the previous run; continuing without its analysis. (${error.message})`);
     }
   }
 
