@@ -46,6 +46,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     #include <cub/block/block_histogram.cuh>
     #include <cub/block/block_load.cuh>
     #include <cub/block/block_store.cuh>
+    #include <cub/block/block_merge.cuh>
     #include <cub/block/block_merge_sort.cuh>
     #include <cub/block/block_radix_rank.cuh>
     #include <cub/block/block_radix_sort.cuh>
@@ -117,6 +118,45 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     static_assert(cub::detail::AlignBytes<ulong2>::ALIGN_BYTES == alignof(ulong2));
     static_assert(alignof(cub::detail::AlignBytes<long2>::Type) == alignof(long2));
     static_assert(alignof(cub::detail::AlignBytes<ulong2>::Type) == alignof(ulong2));
+
+    template <int Threads, cub::BlockMergeAlgorithm Algorithm>
+    __device__ void test_block_merge(int* input, int* errors)
+    {
+      using merge_t = cub::BlockMerge<int, Threads, 1, Algorithm>;
+      using shared_merge_t = cub::BlockMerge<int, Threads, 1, Algorithm, 1, 1, false>;
+      __shared__ typename merge_t::TempStorage storage;
+      __shared__ int keys[Threads];
+      __shared__ int offsets[3];
+
+      constexpr int half = Threads / 2;
+      const int tid = static_cast<int>(threadIdx.x);
+      const int key = (tid + half) % Threads;
+      keys[tid] = key;
+      if (tid == 0)
+      {
+        offsets[0] = 0;
+        offsets[1] = half;
+        offsets[2] = Threads;
+      }
+      ::__syncthreads();
+
+      int item[1];
+      const int* merged = merge_t{}.MergeToShared(static_cast<const int*>(keys), offsets, 2);
+      merge_t{storage}.Merge(static_cast<const int*>(input), offsets, 2, item);
+      if (merged[tid] != tid || item[0] != tid || keys[tid] != key)
+      {
+        ::atomicAdd(errors, 1);
+      }
+      ::__syncthreads();
+
+      shared_merge_t{}.Merge(keys, offsets, 2, item);
+      merged = merge_t{}.MergeToShared(input, offsets, 2);
+      if (item[0] != tid || merged[tid] != tid || input[tid] != tid || (tid <= 2 && offsets[tid] != tid * half))
+      {
+        ::atomicAdd(errors, 1);
+      }
+      ::__syncthreads();
+    }
 
     extern "C" __global__ void kernel(int *ptr, int *errors)
     {
@@ -360,7 +400,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
         // Test warp store
         warp_store_t(warp_store_storage).Store(ptr, items);
       }
-      __syncthreads();
+      ::__syncthreads();
 
       using block_load_t = cub::BlockLoad<int, threads_per_block, items_per_thread>;
       using block_load_storage_t = block_load_t::TempStorage;
@@ -404,6 +444,9 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
           atomicAdd(errors, 1);
         }
       }
+
+      ::test_block_merge<threads_per_block, cub::BlockMergeAlgorithm::PING_PONG>(ptr, errors);
+      ::test_block_merge<threads_per_block, cub::BlockMergeAlgorithm::REGISTER_STAGED>(ptr, errors);
 
       // Test radix sort upsweep: each of the 16 digits occurs 32 times in the 4 lowest bits of 0, ..., 511
       radix_sort_upsweep_t radix_sort_upsweep(radix_sort_upsweep_storage, ptr, 0, 4);
