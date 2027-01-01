@@ -223,37 +223,37 @@ namespace detail
 template <typename T, typename U, typename = T>
 struct numeric_traits_base
 {
-  using type = BaseTraits<NOT_A_NUMBER, false, T, T>;
+  using type _CCCL_NODEBUG = BaseTraits<NOT_A_NUMBER, false, T, T>;
 };
 
 template <typename T>
 struct numeric_traits_base<T, T, char>
 {
-  using type =
+  using type _CCCL_NODEBUG =
     BaseTraits<::cuda::std::numeric_limits<T>::is_signed ? SIGNED_INTEGER : UNSIGNED_INTEGER, true, unsigned char, T>;
 };
 
 template <typename T>
 struct numeric_traits_base<T, T, bool>
 {
-  using type = BaseTraits<UNSIGNED_INTEGER, true, typename UnitWord<T>::VolatileWord, T>;
+  using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, typename UnitWord<T>::VolatileWord, T>;
 };
 
 // clang-format off
-template <typename T> struct numeric_traits_base<T, T, signed char>         { using type = BaseTraits<SIGNED_INTEGER, true, unsigned char, T>; };
-template <typename T> struct numeric_traits_base<T, T, short>               { using type = BaseTraits<SIGNED_INTEGER, true, unsigned short, T>; };
-template <typename T> struct numeric_traits_base<T, T, int>                 { using type = BaseTraits<SIGNED_INTEGER, true, unsigned int, T>; };
-template <typename T> struct numeric_traits_base<T, T, long>                { using type = BaseTraits<SIGNED_INTEGER, true, unsigned long, T>; };
-template <typename T> struct numeric_traits_base<T, T, long long>           { using type = BaseTraits<SIGNED_INTEGER, true, unsigned long long, T>; };
+template <typename T> struct numeric_traits_base<T, T, signed char>         { using type _CCCL_NODEBUG = BaseTraits<SIGNED_INTEGER, true, unsigned char, T>; };
+template <typename T> struct numeric_traits_base<T, T, short>               { using type _CCCL_NODEBUG = BaseTraits<SIGNED_INTEGER, true, unsigned short, T>; };
+template <typename T> struct numeric_traits_base<T, T, int>                 { using type _CCCL_NODEBUG = BaseTraits<SIGNED_INTEGER, true, unsigned int, T>; };
+template <typename T> struct numeric_traits_base<T, T, long>                { using type _CCCL_NODEBUG = BaseTraits<SIGNED_INTEGER, true, unsigned long, T>; };
+template <typename T> struct numeric_traits_base<T, T, long long>           { using type _CCCL_NODEBUG = BaseTraits<SIGNED_INTEGER, true, unsigned long long, T>; };
 
-template <typename T> struct numeric_traits_base<T, T, unsigned char>       { using type = BaseTraits<UNSIGNED_INTEGER, true, unsigned char, T>; };
-template <typename T> struct numeric_traits_base<T, T, unsigned short>      { using type = BaseTraits<UNSIGNED_INTEGER, true, unsigned short, T>; };
-template <typename T> struct numeric_traits_base<T, T, unsigned int>        { using type = BaseTraits<UNSIGNED_INTEGER, true, unsigned int, T>; };
-template <typename T> struct numeric_traits_base<T, T, unsigned long>       { using type = BaseTraits<UNSIGNED_INTEGER, true, unsigned long, T>; };
-template <typename T> struct numeric_traits_base<T, T, unsigned long long>  { using type = BaseTraits<UNSIGNED_INTEGER, true, unsigned long long, T>; };
+template <typename T> struct numeric_traits_base<T, T, unsigned char>       { using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, unsigned char, T>; };
+template <typename T> struct numeric_traits_base<T, T, unsigned short>      { using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, unsigned short, T>; };
+template <typename T> struct numeric_traits_base<T, T, unsigned int>        { using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, unsigned int, T>; };
+template <typename T> struct numeric_traits_base<T, T, unsigned long>       { using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, unsigned long, T>; };
+template <typename T> struct numeric_traits_base<T, T, unsigned long long>  { using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, unsigned long long, T>; };
 
-template <typename T> struct numeric_traits_base<T, T, float>               { using type = BaseTraits<FLOATING_POINT, true, unsigned int, T>; };
-template <typename T> struct numeric_traits_base<T, T, double>              { using type = BaseTraits<FLOATING_POINT, true, unsigned long long, T>; };
+template <typename T> struct numeric_traits_base<T, T, float>               { using type _CCCL_NODEBUG = BaseTraits<FLOATING_POINT, true, unsigned int, T>; };
+template <typename T> struct numeric_traits_base<T, T, double>              { using type _CCCL_NODEBUG = BaseTraits<FLOATING_POINT, true, unsigned long long, T>; };
 // clang-format on
 } // namespace detail
 
