@@ -201,6 +201,9 @@ def test_explicit_queries_reject_reversed_scopes(op):
     ):
         with pytest.raises(ValueError, match="cannot query"):
             getattr(unit, op)(scope)
+    for scope in (this_warp(), block):
+        with pytest.raises(ValueError, match="physical group requires"):
+            getattr(this_warp(), op)(scope)
     for scope in (block, coop.block, coop.gpu_thread, lanes):
         with pytest.raises(ValueError, match="immediate parent"):
             getattr(lanes, op + "_as")(int, scope)

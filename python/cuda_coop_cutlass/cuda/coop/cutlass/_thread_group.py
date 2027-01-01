@@ -281,6 +281,10 @@ class ThreadGroup(PlanningThreadGroup):
     def _query_level(self, level):
         # Only string selectors infer the direction from the two levels.
         if isinstance(level, ThreadGroup):
+            if self.mapping is None:
+                raise ValueError(
+                    "a physical group requires a hierarchy level or string"
+                )
             if level != self.parent:
                 raise ValueError(
                     "expected the immediate parent of a mapped group"
@@ -303,8 +307,13 @@ class ThreadGroup(PlanningThreadGroup):
         Parameters
         ----------
         level : str, hierarchy level or ThreadGroup, optional
-            An :ref:`explicit enclosing scope <coop-explicit-queries>` or a
-            string selector. The strings are ``"thread"`` (the default),
+            For an :ref:`explicit query <coop-explicit-queries>`, a physical
+            group takes its own level or a higher level. For example,
+            ``this_warp().rank(coop.block)`` gives the warp's rank in its
+            block. A mapped group takes its immediate parent group or that
+            parent's level.
+
+            The string selectors are ``"thread"`` (the default),
             ``"warp"``, ``"block"``, ``"cluster"`` and ``"grid"``. The name
             ``"gpu_thread"`` also means ``"thread"``. A grid query needs a
             launch that states the grid size with constants.
@@ -334,7 +343,8 @@ class ThreadGroup(PlanningThreadGroup):
         Parameters
         ----------
         level : str, hierarchy level or ThreadGroup, optional
-            A string selector or an enclosing scope, as for
+            A string selector or a hierarchy level. Only a mapped group
+            also accepts its immediate parent as a ``ThreadGroup``. See
             :meth:`~cuda.coop.cutlass.ThreadGroup.rank`.
 
         Returns
