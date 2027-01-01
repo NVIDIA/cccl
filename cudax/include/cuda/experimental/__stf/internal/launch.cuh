@@ -399,25 +399,10 @@ public:
     static_assert(is_extended_device_lambda_closure_type || is_extended_host_device_lambda_closure_type,
                   "Cannot run launch() on the host");
 
-    EXPECT(e_place != exec_place::host(), "Attempt to run a launch on the host.");
-
     auto& dot        = *ctx.get_dot();
     auto& statistics = reserved::task_statistics::instance();
 
     auto t = ctx.task(e_place);
-
-    _CCCL_ASSERT(e_place.affine_data_place() == t.get_affine_data_place(), "Affine data places must match");
-
-    /*
-     * If we have a grid (including 1-element grids), the implicit affine partitioner is the blocked_partition.
-     *
-     * An explicit composite data place is required per data dependency to customize this behaviour.
-     */
-    if (e_place.size() > 1)
-    {
-      // Create a composite data place defined by the grid of places + the partitioning function
-      t.set_affine_data_place(data_place::composite(blocked_partition(), e_place.as_grid()));
-    }
 
     t.add_deps(deps);
     if (!symbol.empty())
@@ -425,10 +410,17 @@ public:
       t.set_symbol(symbol);
     }
 
-    const bool scheduled = t.schedule_task();
-    // Execution place may have changed during scheduling task
-    e_place                = t.get_exec_place();
-    const bool record_time = scheduled || statistics.is_calibrating_to_file();
+    t.resolve_place();
+    const auto& resolved_place = t.get_exec_place();
+    EXPECT(!resolved_place.is_host(), "Attempt to run a launch on the host.");
+
+    // A grid uses the blocked partition unless a dependency specifies a data place.
+    if (resolved_place.size() > 1)
+    {
+      t.set_affine_data_place(data_place::composite(blocked_partition(), resolved_place.as_grid()));
+    }
+
+    const bool record_time = t.prepare_timing();
 
     nvtx_range nr(t.get_symbol().c_str());
 
@@ -454,7 +446,7 @@ public:
       }
     };
 
-    const size_t grid_size = e_place.size();
+    const size_t grid_size = resolved_place.size();
 
     // Build the policy before start(): occupancy queries can throw, and we must
     // not leave a started task without teardown guards. args_type only needs the
@@ -462,7 +454,8 @@ public:
     using th_t      = typename thread_hierarchy_spec_t::thread_hierarchy_t;
     using args_type = decltype(__make_kernel_args(th_t(), data2inst<decltype(t), Deps...>(t)));
 
-    auto interpreted_policy = interpreted_execution_policy(spec, e_place, reserved::launch_kernel<Fun, args_type>);
+    auto interpreted_policy =
+      interpreted_execution_policy(spec, resolved_place, reserved::launch_kernel<Fun, args_type>);
 
     // Free launch-scoped managed temps between end_uncleared and clear on both paths.
     auto free_launch_temps = [&] {
@@ -550,9 +543,9 @@ public:
       }
     }
 
-    for (size_t p_rank = 0; p_rank < e_place.size(); ++p_rank)
+    for (size_t p_rank = 0; p_rank < grid_size; ++p_rank)
     {
-      auto p = e_place.get_place(p_rank);
+      auto p = resolved_place.get_place(p_rank);
       if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
       {
         reserved::launch_impl(interpreted_policy, p, f, args, t.get_stream(p_rank), p_rank);

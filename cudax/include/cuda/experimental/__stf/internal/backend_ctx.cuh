@@ -45,9 +45,7 @@
 #include <cuda/experimental/__stf/internal/execution_policy.cuh> // backend_ctx<T>::launch() uses execution_policy
 #include <cuda/experimental/__stf/internal/interpreted_execution_policy.cuh>
 #include <cuda/experimental/__stf/internal/reduction_base.cuh>
-#include <cuda/experimental/__stf/internal/reorderer.cuh> // backend_ctx_untyped::impl uses reorderer
 #include <cuda/experimental/__stf/internal/repeat.cuh>
-#include <cuda/experimental/__stf/internal/scheduler.cuh> // backend_ctx_untyped::impl uses scheduler
 #include <cuda/experimental/__stf/internal/slice.cuh> // backend_ctx<T> uses shape_of
 #include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
@@ -138,12 +136,10 @@ protected:
     friend class backend_ctx_untyped;
 
     impl(async_resources_handle async_resources = async_resources_handle(), bool initialize_cuda_runtime = true)
-        : auto_scheduler(reserved::scheduler::make(getenv("CUDASTF_SCHEDULE")))
-        , auto_reorderer(reserved::reorderer::make(getenv("CUDASTF_TASK_ORDER")))
         // Record whether the handle was supplied by the caller *before* we
         // move it into ``async_resources``. Relies on declaration order:
         // ``user_provided_handle`` is declared before ``async_resources``.
-        , user_provided_handle(bool(async_resources))
+        : user_provided_handle(bool(async_resources))
         , async_resources(async_resources ? mv(async_resources) : async_resources_handle())
     {
       if (initialize_cuda_runtime)
@@ -350,7 +346,6 @@ protected:
     void cleanup()
     {
       attached_allocators.clear();
-      // Leave custom_allocator, auto_scheduler, and auto_reordered as they were.
     }
 
     /* Current context-wide allocator (same as default_allocator unless it is changed) */
@@ -363,8 +358,6 @@ protected:
     ::std::vector<block_allocator_untyped> attached_allocators;
     reserved::composite_slice_cache composite_cache;
 
-    ::std::unique_ptr<reserved::scheduler> auto_scheduler;
-    ::std::unique_ptr<reserved::reorderer> auto_reorderer;
     // Stats-related stuff
     ::std::unordered_map<::std::pair<int, int>,
                          ::std::pair<size_t, size_t>,
@@ -771,29 +764,9 @@ public:
     return pimpl->async_resources;
   }
 
-  bool reordering_tasks() const
-  {
-    assert(pimpl);
-    return pimpl->auto_reorderer != nullptr;
-  }
-
   auto& get_composite_cache()
   {
     return pimpl->composite_cache;
-  }
-
-  ::std::pair<exec_place, bool> schedule_task(const task& t) const
-  {
-    assert(pimpl);
-    assert(pimpl->auto_scheduler);
-    return pimpl->auto_scheduler->schedule_task(t);
-  }
-
-  void reorder_tasks(::std::vector<int>& tasks, ::std::unordered_map<int, reserved::reorderer_payload>& task_map)
-  {
-    assert(pimpl);
-    assert(pimpl->auto_reorderer);
-    pimpl->auto_reorderer->reorder_tasks(tasks, task_map);
   }
 
   void increment_task_count()

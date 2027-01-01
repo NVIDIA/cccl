@@ -893,6 +893,44 @@ the entire workload. Since no explicit synchronization with the
 underlying CUDA stream is needed, ``ctx.host_launch`` is thus compatible
 with the CUDA graph backend (i.e., a context of type ``graph_ctx``).
 
+Choosing an execution place from the task
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Use ``exec_place_deferred`` to choose a place once the task's symbol and
+dependencies are known. It takes a callable that accepts a ``const task&``
+and returns an ``exec_place``. For example, the following selector distributes
+large loops over a grid and runs smaller loops on one GPU.
+
+.. code:: cpp
+
+   auto gpu = exec_place::current_device();
+   auto grid = exec_place::all_devices();
+   exec_place_deferred where([gpu, grid](const task& t) {
+       const auto data = t.get_task_deps().front().get_data();
+       return data.get_data_interface().data_footprint() > 65536 ? grid : gpu;
+   });
+
+   ctx.parallel_for(blocked_partition(), where, lX.shape(), lX.rw())
+     ->*[] __device__(size_t i, auto x) { x(i) += 1; };
+
+CUDASTF invokes the callable on the submitting thread before partitioning
+work or acquiring data. Each task keeps its own result. Copies of
+``where`` share the callable, so later tasks can make different choices.
+Graph replay reuses the place selected during graph construction.
+
+Return a concrete place supported by the operation, such as a GPU,
+a green context or a grid. A selector can choose the entire grid. Its
+members must already be concrete when the grid is built, so placing
+``exec_place_deferred`` inside a grid throws before the selector runs.
+A grid needs a partitioner in ``parallel_for``. A task's explicit data
+affinity takes precedence over the selected place's default.
+
+The selector can inspect dependencies in declaration order. For a slice,
+the footprint counts elements. Keep references to the task and its
+dependencies local to the call. When submitting concurrently, synchronize
+access to shared selector state. Give any data symbols you plan to read
+nonempty names before starting the submitting threads.
+
 Data places in tasks
 ^^^^^^^^^^^^^^^^^^^^
 
@@ -1914,13 +1952,9 @@ application quiesces all submitter threads first (e.g. by joining them):
 - ``freeze``/``unfreeze`` of a logical data concurrently with task submission
   on that same logical data (see the freeze section above for the
   single-threaded contract).
-- The deferred task API (``deferred_task``, ``deferred_parallel_for``, ...) is
-  single-threaded by design.
-- Opt-in diagnostic and heuristic features are currently single-threaded:
-  DOT sections (``ctx.dot_section``), task calibration/statistics
-  (``CUDASTF_CALIBRATION_FILE``), and the automatic schedulers/reorderers
-  (``CUDASTF_SCHEDULE``, ``CUDASTF_TASK_ORDER``). Plain DOT tracing
-  (``CUDASTF_DOT_FILE``) of concurrently submitted tasks is supported.
+- DOT sections (``ctx.dot_section``) and task calibration
+  (``CUDASTF_CALIBRATION_FILE``) require single-threaded submission. Plain DOT
+  tracing (``CUDASTF_DOT_FILE``) of concurrently submitted tasks is supported.
 
 Affinity (``ctx.push_affinity`` / ``ctx.pop_affinity``) is thread-local: it
 applies to constructs submitted by the calling thread only.

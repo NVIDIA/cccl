@@ -45,7 +45,6 @@
 #include <cuda/experimental/__stf/internal/logical_data.cuh>
 #include <cuda/experimental/__stf/internal/parallel_for_scope.cuh>
 #include <cuda/experimental/__stf/internal/reduction_base.cuh>
-#include <cuda/experimental/__stf/internal/reorderer.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/internal/task_dep.cuh>
@@ -59,10 +58,7 @@
 #include <cuda/experimental/__stf/utility/exception_policy.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
-#include <deque>
-#include <functional>
-#include <unordered_map>
-#include <vector>
+#include <string>
 
 #ifdef UNITTESTED_FILE
 #  include <cuda/std/__memory/unique_ptr.h>
@@ -256,41 +252,8 @@ public:
   template <typename... Deps>
   _CCCL_HOST_API stream_task<Deps...> task(exec_place e_place, task_dep<Deps>... deps)
   {
-    EXPECT(state().deferred_tasks.empty(), "Mixing deferred and immediate tasks is not supported yet.");
     return stream_task<Deps...>(
       get_backend(), ::cuda::experimental::stf::mv(e_place), ::cuda::experimental::stf::mv(deps)...);
-  }
-
-  template <typename... Deps>
-  _CCCL_HOST_API deferred_stream_task<Deps...> deferred_task(exec_place e_place, task_dep<Deps>... deps)
-  {
-    auto result = deferred_stream_task<Deps...>(
-      *this, ::cuda::experimental::stf::mv(e_place), ::cuda::experimental::stf::mv(deps)...);
-
-    int id = result.get_mapping_id();
-    state().deferred_tasks.push_back(id);
-    state().task_map.emplace(id, result);
-
-    return result;
-  }
-
-  template <typename... Deps>
-  _CCCL_HOST_API deferred_stream_task<Deps...> deferred_task(task_dep<Deps>... deps)
-  {
-    return deferred_task(::cuda::experimental::stf::exec_place::current_device(),
-                         ::cuda::experimental::stf::mv(deps)...);
-  }
-
-  template <typename... Deps>
-  _CCCL_HOST_API auto deferred_host_launch(task_dep<Deps>... deps)
-  {
-    auto result = deferred_host_launch_scope<Deps...>(this, ::cuda::experimental::stf::mv(deps)...);
-    int id      = result.get_mapping_id();
-
-    state().deferred_tasks.push_back(id);
-    state().task_map.emplace(id, result);
-
-    return result;
   }
 
   _CCCL_HOST_API cudaStream_t fence()
@@ -312,215 +275,6 @@ public:
 
     return dstream.stream;
   }
-
-  /*
-   * host_launch : launch a "kernel" in a callback
-   */
-
-  template <typename shape_t, typename P, typename... Data>
-  class deferred_parallel_for_scope : public deferred_stream_task<>
-  {
-    struct payload_t : public deferred_stream_task<>::payload_t
-    {
-      _CCCL_HOST_API payload_t(stream_ctx& ctx, exec_place e_place, shape_t shape, task_dep<Data>... deps)
-          : task(ctx,
-                 ::cuda::experimental::stf::mv(e_place),
-                 ::cuda::experimental::stf::mv(shape),
-                 ::cuda::experimental::stf::mv(deps)...)
-      {}
-
-      reserved::parallel_for_scope<stream_ctx, shape_t, P, Data...> task;
-      ::std::function<void(reserved::parallel_for_scope<stream_ctx, shape_t, P, Data...>&)> todo;
-
-      _CCCL_HOST_API void set_symbol(::std::string s) override
-      {
-        task.set_symbol(::cuda::experimental::stf::mv(s));
-      }
-
-      _CCCL_HOST_API const ::std::string& get_symbol() const override
-      {
-        return task.get_symbol();
-      }
-
-      _CCCL_HOST_API int get_mapping_id() const override
-      {
-        return task.get_mapping_id();
-      }
-
-      _CCCL_HOST_API void run() override
-      {
-        todo(task);
-      }
-
-      _CCCL_HOST_API void populate_deps_scheduling_info() override
-      {
-        const auto& deps = get_task_deps();
-        ::cuda::experimental::stf::reserved::ensure_task_deps_initialized(deps);
-        for (const auto& dep : deps)
-        {
-          dep.set_symbol(dep.get_data().get_symbol());
-          dep.set_data_footprint(dep.get_data().get_data_interface().data_footprint());
-        }
-      }
-
-      _CCCL_HOST_API const task_dep_vector_untyped& get_task_deps() const override
-      {
-        return task.get_task_deps();
-      }
-
-      _CCCL_HOST_API void set_exec_place(exec_place e_place) override
-      {
-        task.set_exec_place(::cuda::experimental::stf::mv(e_place));
-      }
-    };
-
-    _CCCL_HOST_API payload_t& my_payload() const
-    {
-      // Safe to do the cast because we've set the pointer earlier ourselves
-      return *static_cast<payload_t*>(payload.get());
-    }
-
-  public:
-    _CCCL_HOST_API
-    deferred_parallel_for_scope(stream_ctx& ctx, exec_place e_place, shape_t shape, task_dep<Data>... deps)
-        : deferred_stream_task<>(::std::make_shared<payload_t>(
-            ctx,
-            ::cuda::experimental::stf::mv(e_place),
-            ::cuda::experimental::stf::mv(shape),
-            ::cuda::experimental::stf::mv(deps)...))
-    {}
-
-    ///@{
-    /**
-     * @name Set the symbol of the task. This is used for profiling and debugging.
-     *
-     * @param s
-     * @return deferred_parallel_for_scope&
-     */
-    _CCCL_HOST_API deferred_parallel_for_scope& set_symbol(::std::string s) &
-    {
-      payload->set_symbol(::cuda::experimental::stf::mv(s));
-      return *this;
-    }
-
-    _CCCL_HOST_API deferred_parallel_for_scope&& set_symbol(::std::string s) &&
-    {
-      set_symbol(::cuda::experimental::stf::mv(s));
-      return ::cuda::experimental::stf::mv(*this);
-    }
-    ///@}
-
-    _CCCL_HOST_API void populate_deps_scheduling_info()
-    {
-      payload->populate_deps_scheduling_info();
-    }
-
-    template <typename Fun>
-    _CCCL_HOST_API void operator->*(Fun fun)
-    {
-      my_payload().todo =
-        [f = ::cuda::experimental::stf::mv(fun)](reserved::parallel_for_scope<stream_ctx, shape_t, P, Data...>& task) {
-          task->*f;
-        };
-    }
-  };
-
-  template <typename... Data>
-  class deferred_host_launch_scope : public deferred_stream_task<>
-  {
-    struct payload_t : public deferred_stream_task<>::payload_t
-    {
-      _CCCL_HOST_API payload_t(stream_ctx& ctx, task_dep<Data>... deps)
-          : task(ctx, ::cuda::experimental::stf::mv(deps)...)
-      {}
-
-      reserved::host_launch_scope<stream_ctx, false, Data...> task;
-      ::std::function<void(reserved::host_launch_scope<stream_ctx, false, Data...>&)> todo;
-
-      _CCCL_HOST_API void set_symbol(::std::string s) override
-      {
-        task.set_symbol(s);
-      }
-
-      _CCCL_HOST_API const ::std::string& get_symbol() const override
-      {
-        return task.get_symbol();
-      }
-
-      _CCCL_HOST_API int get_mapping_id() const override
-      {
-        return task.get_mapping_id();
-      }
-
-      _CCCL_HOST_API void run() override
-      {
-        todo(task);
-      }
-
-      _CCCL_HOST_API void populate_deps_scheduling_info() override
-      {
-        const auto& deps = get_task_deps();
-        ::cuda::experimental::stf::reserved::ensure_task_deps_initialized(deps);
-        for (const auto& dep : deps)
-        {
-          dep.set_symbol(dep.get_data().get_symbol());
-          dep.set_data_footprint(dep.get_data().get_data_interface().data_footprint());
-        }
-      }
-
-      _CCCL_HOST_API const task_dep_vector_untyped& get_task_deps() const override
-      {
-        return task.get_task_deps();
-      }
-
-      _CCCL_HOST_API void set_exec_place(exec_place) override {}
-    };
-
-    _CCCL_HOST_API payload_t& my_payload() const
-    {
-      // Safe to do the cast because we've set the pointer earlier ourselves
-      return *static_cast<payload_t*>(payload.get());
-    }
-
-  public:
-    _CCCL_HOST_API deferred_host_launch_scope(stream_ctx& ctx, task_dep<Data>... deps)
-        : deferred_stream_task<>(::std::make_shared<payload_t>(ctx, ::cuda::experimental::stf::mv(deps)...))
-    {}
-
-    ///@{
-    /**
-     * @name Set the symbol of the task. This is used for profiling and debugging.
-     *
-     * @param s
-     * @return deferred_host_launch_scope&
-     */
-    _CCCL_HOST_API deferred_host_launch_scope& set_symbol(::std::string s) &
-    {
-      payload->set_symbol(::cuda::experimental::stf::mv(s));
-      return *this;
-    }
-
-    _CCCL_HOST_API deferred_host_launch_scope&& set_symbol(::std::string s) &&
-    {
-      set_symbol(::cuda::experimental::stf::mv(s));
-      return ::cuda::experimental::stf::mv(*this);
-    }
-    ///@}
-
-    _CCCL_HOST_API void populate_deps_scheduling_info()
-    {
-      payload->populate_deps_scheduling_info();
-    }
-
-    template <typename Fun>
-    _CCCL_HOST_API void operator->*(Fun fun)
-    {
-      my_payload().todo =
-        [f = ::cuda::experimental::stf::mv(fun)](reserved::host_launch_scope<stream_ctx, false, Data...>& task) {
-          task->*f;
-        };
-    }
-  };
 
   _CCCL_HOST_API void finalize()
   {
@@ -556,91 +310,11 @@ public:
     }
   }
 
-  _CCCL_HOST_API float get_submission_time_ms() const
-  {
-    assert(state().submitted_stream);
-    return state().submission_time;
-  }
-
   _CCCL_HOST_API void submit()
   {
     auto& state = this->state();
     _CCCL_ASSERT(!state.submitted_stream, "");
     _CCCL_ASSERT(get_phase() < backend_ctx_untyped::phase::submitted, "");
-
-    cudaEvent_t startEvent = nullptr;
-    cudaEvent_t stopEvent  = nullptr;
-
-    // Submission timing forces the current device to 0; remember the caller's
-    // device so we can restore it on exit (0 means we never switched).
-    int prev_device = 0;
-
-    // The events are releases: a failing destroy leaks that event and is reported, one policy per
-    // release. Restoring the caller's device is not: if it fails, the caller continues on the wrong
-    // device and fails somewhere unrelated, so that one reports and aborts.
-    SCOPE(exit)
-    {
-      if (startEvent)
-      {
-        sump::notify->*[&] {
-          ::cuda::experimental::stf::cuda_try<cudaEventDestroy>(startEvent);
-        };
-      }
-      if (stopEvent)
-      {
-        sump::notify->*[&] {
-          ::cuda::experimental::stf::cuda_try<cudaEventDestroy>(stopEvent);
-        };
-      }
-      if (prev_device != 0)
-      {
-        sump::abort->*[&] {
-          ::cuda::experimental::stf::cuda_try<cudaSetDevice>(prev_device);
-        };
-      }
-    };
-
-    ::std::unordered_map<int, reserved::reorderer_payload> payloads;
-    if (reordering_tasks())
-    {
-      build_task_graph();
-      for (const int id : state.deferred_tasks)
-      {
-        const auto& t = state.task_map.at(id);
-        payloads.emplace(id, t.get_reorderer_payload());
-      }
-      this->reorder_tasks(state.deferred_tasks, payloads);
-
-      for (auto& [id, payload] : payloads)
-      {
-        if (payload.device != -1)
-        {
-          state.task_map.at(id).set_exec_place(::cuda::experimental::places::exec_place::device(payload.device));
-        }
-      }
-
-      prev_device = ::cuda::experimental::stf::cuda_try<cudaGetDevice>();
-      ::cuda::experimental::stf::cuda_try<cudaSetDevice>(0);
-      ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(fence());
-      // cudaEventCreate is an overload set; use cudaEventCreateWithFlags instead.
-      startEvent = ::cuda::experimental::stf::cuda_try<cudaEventCreateWithFlags>(cudaEventDefault);
-      stopEvent  = ::cuda::experimental::stf::cuda_try<cudaEventCreateWithFlags>(cudaEventDefault);
-      ::cuda::experimental::stf::cuda_try<cudaEventRecord>(startEvent, fence());
-    }
-
-    for (const int id : state.deferred_tasks)
-    {
-      auto& task = state.task_map.at(id);
-      task.run();
-    }
-
-    if (reordering_tasks())
-    {
-      ::cuda::experimental::stf::cuda_try<cudaSetDevice>(0);
-      ::cuda::experimental::stf::cuda_try<cudaEventRecord>(stopEvent, fence());
-      ::cuda::experimental::stf::cuda_try<cudaEventSynchronize>(stopEvent);
-      state.submission_time = ::cuda::experimental::stf::cuda_try<cudaEventElapsedTime>(startEvent, stopEvent);
-    }
 
     // Write-back data and erase automatically created data instances
     state.erase_all_logical_data();
@@ -654,29 +328,6 @@ public:
 
   // no-op : so that we can use the same code with stream_ctx and graph_ctx
   _CCCL_HOST_API void change_stage() {}
-
-  template <typename S, typename... Deps>
-  _CCCL_HOST_API auto deferred_parallel_for(exec_place e_place, S shape, task_dep<Deps>... deps)
-  {
-    auto result = deferred_parallel_for_scope<S, null_partition, Deps...>(
-      *this,
-      ::cuda::experimental::stf::mv(e_place),
-      ::cuda::experimental::stf::mv(shape),
-      ::cuda::experimental::stf::mv(deps)...);
-    int id = result.get_mapping_id();
-    state().deferred_tasks.push_back(id);
-    state().task_map.emplace(id, result);
-
-    return result;
-  }
-
-  template <typename S, typename... Deps>
-  _CCCL_HOST_API auto deferred_parallel_for(S shape, task_dep<Deps>... deps)
-  {
-    return deferred_parallel_for(::cuda::experimental::stf::exec_place::current_device(),
-                                 ::cuda::experimental::stf::mv(shape),
-                                 ::cuda::experimental::stf::mv(deps)...);
-  }
 
   template <typename T>
   _CCCL_HOST_API auto wait(cuda::experimental::stf::logical_data<T>& ldata)
@@ -721,8 +372,6 @@ private:
     _CCCL_HOST_API void cleanup()
     {
       // Reset this object
-      deferred_tasks.clear();
-      task_map.clear();
       submitted_stream = nullptr;
       base_impl::cleanup();
     }
@@ -753,10 +402,7 @@ private:
       return true;
     }
 
-    ::std::vector<int> deferred_tasks; // vector of mapping_ids
-    ::std::unordered_map<int, deferred_stream_task<>> task_map; // maps from a mapping_id to the deferred_task
     cudaStream_t submitted_stream = nullptr; // stream used in submit
-    float submission_time         = 0.0;
 
     // If the context is attached to a user stream, we should use it for
     // finalize() or fence()
@@ -779,92 +425,6 @@ private:
   _CCCL_HOST_API const impl& state() const
   {
     return dynamic_cast<const impl&>(get_state());
-  }
-
-  /// @brief Build the task graph by populating the predecessor and successor lists.
-  /// The logic here is copied from acquire_release.h notify_access(), although this doesn't handle redux at the
-  /// moment
-  _CCCL_HOST_API void build_task_graph()
-  {
-    auto& state = this->state();
-
-    // Maps from a logical data to its last writer. The int is the mapping_id
-    ::std::unordered_map<::std::string, ::std::deque<int>> current_readers;
-    ::std::unordered_map<::std::string, int> current_writer;
-    ::std::unordered_map<::std::string, int> previous_writer;
-
-    for (const int id : state.deferred_tasks)
-    {
-      auto& t = state.task_map.at(id);
-      assert(id == t.get_mapping_id());
-
-      for (const auto& dep : t.get_task_deps())
-      {
-        const access_mode mode = dep.get_access_mode();
-
-        const logical_data_untyped data = dep.get_data();
-        const auto& symbol              = data.get_symbol();
-        const auto it                   = current_writer.find(symbol);
-        const bool write                = mode == access_mode::rw || mode == access_mode::write;
-
-        if (write)
-        {
-          if (it == current_writer.end())
-          { // WAR
-            if (auto readers_it = current_readers.find(symbol); readers_it != current_readers.end())
-            {
-              for (auto& readers_queue = readers_it->second; !readers_queue.empty();)
-              {
-                const int reader_id = readers_queue.back();
-                readers_queue.pop_back();
-
-                auto& reader_task = state.task_map.at(reader_id);
-                t.add_predecessor(reader_id);
-                reader_task.add_successor(id);
-              }
-            }
-          }
-          else
-          { // WAW
-            const int writer_id = it->second;
-            auto& writer_task   = state.task_map.at(writer_id);
-
-            t.add_predecessor(writer_id);
-            writer_task.add_successor(id);
-
-            previous_writer[symbol] = writer_id;
-          }
-          current_writer[symbol] = id;
-        }
-        else
-        {
-          current_readers[symbol].emplace_back(id);
-          if (it == current_writer.end())
-          { // RAR
-
-            auto previous_writer_it = previous_writer.find(symbol);
-            if (previous_writer_it != previous_writer.end())
-            {
-              const int previous_writer_id = previous_writer_it->second;
-              auto& previous_writer_task   = state.task_map.at(previous_writer_id);
-
-              t.add_predecessor(previous_writer_id);
-              previous_writer_task.add_successor(id);
-            }
-          }
-          else
-          { // RAW
-            const int writer_id     = it->second;
-            auto& writer_task       = state.task_map.at(writer_id);
-            previous_writer[symbol] = writer_id;
-            current_writer.erase(symbol);
-
-            t.add_predecessor(writer_id);
-            writer_task.add_successor(id);
-          }
-        }
-      }
-    }
   }
 };
 
