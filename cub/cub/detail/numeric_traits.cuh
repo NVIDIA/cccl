@@ -25,6 +25,12 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
 
+#if _CCCL_CUDA_COMPILER(NVCC, <, 12, 2)
+// Older nvcc emits invalid host code for byteswap if from_chars first
+// instantiates numeric_limits<unsigned char> through a conditional type.
+static_assert(::cuda::std::numeric_limits<unsigned char>::is_specialized);
+#endif // _CCCL_CUDA_COMPILER(NVCC, <, 12, 2)
+
 CUB_NAMESPACE_BEGIN
 #ifndef _CCCL_DOXYGEN_INVOKED // Do not document
 /******************************************************************************

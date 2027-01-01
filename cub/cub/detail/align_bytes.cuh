@@ -101,6 +101,9 @@ __CUB_ALIGN_BYTES(double4_16a, 16)
 __CUB_ALIGN_BYTES(double4_32a, 32)
 #  endif // _CCCL_CTK_AT_LEAST(13, 0)
 
+// Clang diagnoses the deprecated CUDA vector typedefs when it instantiates Type.
+_CCCL_SUPPRESS_DEPRECATED_PUSH
+_CCCL_SUPPRESS_DEPRECATED_NVRTC_DIAG
 /// Keep the constant on the unary class template so it is only instantiated on use.
 template <typename T>
 struct AlignBytes
@@ -111,6 +114,7 @@ struct AlignBytes
   /// The "truly aligned" type
   using Type = typename align_bytes_impl<T>::Type;
 };
+_CCCL_SUPPRESS_DEPRECATED_POP
 
 // clang-format off
 template <typename T> struct AlignBytes<volatile T> : AlignBytes<T> {};

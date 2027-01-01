@@ -8,6 +8,9 @@
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 
+// Keep the pragmas outside the templates for older nvcc versions.
+_CCCL_SUPPRESS_DEPRECATED_PUSH
+_CCCL_SUPPRESS_DEPRECATED_NVRTC_DIAG
 template <typename T, unsigned Alignment, template <typename> class Trait = cub::detail::AlignBytes>
 void check_alignment()
 {
@@ -23,7 +26,7 @@ void check_alignment()
   STATIC_REQUIRE(&Trait<const volatile T>::ALIGN_BYTES == &traits::ALIGN_BYTES);
 }
 
-CUB_TEST("AlignBytes preserves CUDA alignment and forwards cv-qualified types", "[util][type]", CUB_SMALL)
+CUB_TEST_CASE("AlignBytes preserves CUDA alignment and forwards cv-qualified types", "[util][type]", CUB_SMALL)
 {
   struct alignas(32) custom_type
   {};
@@ -36,11 +39,9 @@ CUB_TEST("AlignBytes preserves CUDA alignment and forwards cv-qualified types", 
   check_alignment<long2, 2 * sizeof(long)>();
   check_alignment<ulong2, 2 * sizeof(unsigned long)>();
 
-  _CCCL_SUPPRESS_DEPRECATED_PUSH
   check_alignment<long4, 16>();
   check_alignment<double4, 16>();
   STATIC_REQUIRE(cuda::std::is_same_v<cub::AlignBytes<int2>, cub::detail::AlignBytes<int2>>);
-  _CCCL_SUPPRESS_DEPRECATED_POP
 
 #if _CCCL_CTK_AT_LEAST(13, 0)
   check_alignment<long4_16a, 16>();
@@ -49,3 +50,4 @@ CUB_TEST("AlignBytes preserves CUDA alignment and forwards cv-qualified types", 
   check_alignment<double4_32a, 32>();
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
 }
+_CCCL_SUPPRESS_DEPRECATED_POP
