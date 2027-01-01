@@ -70,7 +70,7 @@
 #endif // UNITTESTED_FILE
 
 #include "cuda/experimental/__stf/stackable/conditional_nodes.cuh"
-#include "cuda/experimental/__stf/stackable/stackable_ctx_impl.cuh"
+#include "cuda/experimental/__stf/stackable/stackable_ctx_impl.cuh" // IWYU pragma: export
 #include "cuda/experimental/__stf/stackable/stackable_task_dep.cuh"
 #include "cuda/experimental/__stf/utility/source_location.cuh"
 
@@ -94,10 +94,14 @@
 //! sctx.pop();   // Exit nested context, execute graph
 //! ```
 //!
-//! By default, a task using a logical data in a nested context will
-//! automatically issue a `push` in a `rw` mode. Advanced users can still push in
-//! read-only mode to ensure data can be used concurrently from different nested
-//! contexts.
+//! A first read in a graph scope imports a single instance for reading.
+//! A later write promotes the active implicit imports to read/write before
+//! launch. Explicit read imports and shared reads cannot be promoted.
+//! An explicit read fixes the scope and its descendants. It fails if this
+//! scope already imported the data for writing. set_read_only() applies to
+//! every scope, including the one that owns the data.
+//! A first write-only access still imports without fetching the old value.
+//! Subsequent reads consume the new value and leave that import write-only.
 
 namespace cuda::experimental::stf
 {
@@ -116,7 +120,8 @@ _CCCL_HOST_API inline bool access_mode_is_mutating(access_mode m)
 
 _CCCL_HOST_API inline bool access_mode_permits(access_mode granted, access_mode requested)
 {
-  return !access_mode_is_mutating(requested) || access_mode_is_mutating(granted);
+  return !::cuda::experimental::stf::access_mode_is_mutating(requested)
+      || ::cuda::experimental::stf::access_mode_is_mutating(granted);
 }
 
 //! Logical data type used in a stackable_ctx context type.
@@ -142,7 +147,7 @@ public:
    * in the root, and import them. */
   _CCCL_HOST_API
   stackable_logical_data(stackable_ctx sctx, int ctx_offset, bool ld_from_shape, logical_data<T> ld, bool can_export)
-      : owner_(::std::make_shared<owner>(::std::make_shared<state>(mv(sctx))))
+      : owner_(::std::make_shared<owner>(::std::make_shared<state>(::cuda::experimental::stf::mv(sctx))))
   {
     static_assert(::cuda::std::is_move_constructible_v<stackable_logical_data>);
     static_assert(::cuda::std::is_move_assignable_v<stackable_logical_data>);
@@ -158,21 +163,17 @@ public:
     }
     _CCCL_ASSERT(!owner_->payload->data_nodes[static_cast<size_t>(data_root_offset)].has_value(), "");
 
-    owner_->payload->data_nodes[static_cast<size_t>(data_root_offset)].emplace(mv(ld));
+    owner_->payload->data_nodes[static_cast<size_t>(data_root_offset)].emplace(::cuda::experimental::stf::mv(ld));
 
     if (ctx_offset != data_root_offset)
     {
       ::std::stack<int> path;
-      for (int current = ctx_offset; current != data_root_offset;
-           current     = owner_->payload->sctx.get_parent_offset(current))
-      {
-        _CCCL_ASSERT(current >= 0, "");
-        path.push(current);
-      }
-
+      owner_->payload->__import_path(ctx_offset, path);
       while (!path.empty())
       {
-        push_at(path.top(), ld_from_shape ? access_mode::write : access_mode::rw, data_place::invalid());
+        push_at(path.top(),
+                ld_from_shape ? access_mode::write : access_mode::rw,
+                ::cuda::experimental::stf::data_place::invalid());
         path.pop();
       }
     }
@@ -201,15 +202,27 @@ public:
     return get_ld(get_data_root_offset()).get_unique_id();
   }
 
-  _CCCL_HOST_API void push(int ctx_offset, access_mode m, data_place where = data_place::invalid()) const
+  _CCCL_HOST_API void
+  push(int ctx_offset, access_mode m, data_place where = ::cuda::experimental::stf::data_place::invalid()) const
   {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
-    const_cast<stackable_logical_data*>(this)->push_at(ctx_offset, m, mv(where));
+    auto& self      = *const_cast<stackable_logical_data*>(this);
+    auto __ctx_lock = self.sctx().acquire_shared_lock();
+    auto lock       = self.mut_data().acquire_exclusive_lock();
+    data().__check_read_only(m);
+    if (m == access_mode::read && ctx_offset == get_data_root_offset())
+    {
+      // There is no incoming freeze at the data root. Its scope covers the
+      // entire lifetime of the datum, including all descendant imports.
+      self.mut_data().__root_read_only_ = true;
+      return;
+    }
+    self.push_at(ctx_offset, m, ::cuda::experimental::stf::mv(where));
   }
 
-  _CCCL_HOST_API void push(access_mode m, data_place where = data_place::invalid()) const
+  _CCCL_HOST_API void push(access_mode m, data_place where = ::cuda::experimental::stf::data_place::invalid()) const
   {
-    push(data().sctx.get_head_offset(), m, mv(where));
+    push(data().sctx.get_head_offset(), m, ::cuda::experimental::stf::mv(where));
   }
 
   _CCCL_HOST_API stackable_ctx& sctx()
@@ -230,7 +243,8 @@ public:
 
   _CCCL_HOST_API auto read(data_place dp) const
   {
-    return stackable_task_dep<T, ::cuda::std::monostate, false>(*this, access_mode::read, mv(dp));
+    return stackable_task_dep<T, ::cuda::std::monostate, false>(
+      *this, access_mode::read, ::cuda::experimental::stf::mv(dp));
   }
 
   _CCCL_HOST_API auto write()
@@ -240,7 +254,8 @@ public:
 
   _CCCL_HOST_API auto write(data_place dp)
   {
-    return stackable_task_dep<T, ::cuda::std::monostate, false>(*this, access_mode::write, mv(dp));
+    return stackable_task_dep<T, ::cuda::std::monostate, false>(
+      *this, access_mode::write, ::cuda::experimental::stf::mv(dp));
   }
 
   _CCCL_HOST_API auto rw()
@@ -250,7 +265,8 @@ public:
 
   _CCCL_HOST_API auto rw(data_place dp)
   {
-    return stackable_task_dep<T, ::cuda::std::monostate, false>(*this, access_mode::rw, mv(dp));
+    return stackable_task_dep<T, ::cuda::std::monostate, false>(
+      *this, access_mode::rw, ::cuda::experimental::stf::mv(dp));
   }
 
   template <typename Op>
@@ -262,7 +278,7 @@ public:
   template <typename Op>
   _CCCL_HOST_API auto reduce(Op, data_place dp)
   {
-    return stackable_task_dep<T, Op, true>(*this, access_mode::reduce, mv(dp));
+    return stackable_task_dep<T, Op, true>(*this, access_mode::reduce, ::cuda::experimental::stf::mv(dp));
   }
 
   template <typename Op>
@@ -274,7 +290,7 @@ public:
   template <typename Op>
   _CCCL_HOST_API auto reduce(Op, no_init, data_place dp)
   {
-    return stackable_task_dep<T, Op, false>(*this, access_mode::reduce_no_init, mv(dp));
+    return stackable_task_dep<T, Op, false>(*this, access_mode::reduce_no_init, ::cuda::experimental::stf::mv(dp));
   }
 
   _CCCL_HOST_API auto dep_with_mode(access_mode m)
@@ -284,7 +300,7 @@ public:
 
   _CCCL_HOST_API auto dep_with_mode(access_mode m, data_place dp)
   {
-    return stackable_task_dep<T, ::cuda::std::monostate, false>(*this, m, mv(dp));
+    return stackable_task_dep<T, ::cuda::std::monostate, false>(*this, m, ::cuda::experimental::stf::mv(dp));
   }
 
   _CCCL_HOST_API auto shape() const
@@ -311,14 +327,18 @@ public:
     mut_data().get_data_node(st.data_root_offset).ld.set_write_back(flag);
   }
 
+  //! Restrict subsequent tasks and explicit pushes through every copy of
+  //! this handle. Clearing the flag does not widen existing fixed imports.
   _CCCL_HOST_API void set_read_only(bool flag = true)
   {
+    auto lock            = mut_data().acquire_exclusive_lock();
     mut_data().read_only = flag;
   }
 
   _CCCL_HOST_API bool is_read_only() const
   {
-    return data().read_only;
+    auto lock = data().acquire_shared_lock();
+    return data().__read_only();
   }
 
   _CCCL_HOST_API auto get_symbol() const
@@ -335,62 +355,102 @@ public:
     int ctx_offset,
     const stackable_ctx& sctx_ref,
     access_mode m,
-    const data_place& dplace_hint = data_place::invalid()) const
+    const data_place& dplace_hint = ::cuda::experimental::stf::data_place::invalid()) const
+  {
+    const auto tree_lock = sctx_ref.acquire_shared_lock();
+    const auto lock      = ::std::unique_lock<::std::shared_mutex>(data().mutex);
+    return __access_locked(ctx_offset, sctx_ref, m, dplace_hint, false);
+  }
+
+private:
+  friend class stackable_ctx;
+
+  _CCCL_HOST_API ::std::shared_mutex& __access_mutex() const
+  {
+    return data().mutex;
+  }
+
+  // The batch owns the datum lock across both phases.
+  _CCCL_HOST_API bool __access_locked(
+    int ctx_offset, const stackable_ctx& sctx_ref, access_mode m, const data_place& dplace_hint, bool check_only) const
   {
     auto& self = *const_cast<stackable_logical_data*>(this); // NOLINT(cppcoreguidelines-pro-type-const-cast)
-    auto lock  = self.mut_data().acquire_exclusive_lock();
-
     _CCCL_ASSERT(m != access_mode::none && m != access_mode::relaxed, "Unsupported access mode in nested context");
 
-    _CCCL_ASSERT(!is_read_only() || m == access_mode::read, "read only data cannot be modified");
-
-    if (get_data_root_offset() == ctx_offset)
+    if (!dplace_hint.is_invalid() && dplace_hint.is_replicated() && m != access_mode::read)
     {
-      return false;
+      _CCCL_THROW(::std::invalid_argument, "replicated data places only support read access");
     }
+    data().__check_read_only(m);
 
     if (data().was_imported(ctx_offset))
     {
-      const int parent_offset = sctx_ref.get_parent_offset(ctx_offset);
-      if (parent_offset >= 0 && data().is_frozen(parent_offset))
+      // A parent reader can share a frozen read, just like a sibling import.
+      if (data().is_frozen(ctx_offset))
       {
-        const access_mode parent_frozen_mode = data().get_frozen_mode(parent_offset);
-        if (!access_mode_permits(parent_frozen_mode, m))
+        if (::cuda::experimental::stf::access_mode_is_mutating(m))
         {
-          _CCCL_THROW(::std::logic_error,
-                      ::std::string("invalid access mode transition: parent frozen with ")
-                        .append(access_mode_string(parent_frozen_mode))
-                        .append(", requesting ")
-                        .append(access_mode_string(m)));
+          _CCCL_THROW(::std::logic_error, "cannot write while a nested context holds the data");
+        }
+        if (data().get_frozen_mode(ctx_offset) != access_mode::read)
+        {
+          _CCCL_THROW(::std::logic_error, "cannot read while a nested context holds a writable import");
+        }
+        if (!check_only)
+        {
+          self.mut_data().get_data_node(ctx_offset).__promotable_ = false;
         }
       }
+      if (get_data_root_offset() == ctx_offset)
+      {
+        return false;
+      }
+      if (::cuda::experimental::stf::access_mode_is_mutating(m))
+      {
+        self.__ensure_writable(ctx_offset, check_only);
+      }
 
-      self.mark_access_at(ctx_offset, m);
+      if (!check_only)
+      {
+        self.mark_access_at(ctx_offset, m);
+      }
       return true;
     }
 
-    const access_mode push_mode =
-      is_read_only() ? access_mode::read
-                     : ((m == access_mode::write || m == access_mode::reduce) ? access_mode::write : access_mode::rw);
-
     ::std::stack<int> path;
-    for (int current = ctx_offset; !data().was_imported(current); current = sctx_ref.get_parent_offset(current))
+    const int current = data().__import_path(ctx_offset, path);
+
+    // A fixed read at the nearest binding also applies to missing levels,
+    // including placements that would normally require an eager rw import.
+    const bool __fixed = m == access_mode::read && data().__fixed_read(current);
+    const auto __place = sctx_ref.get_ctx(ctx_offset).default_exec_place().affine_data_place();
+    const bool __lazy =
+      m == access_mode::read && !__fixed && !__place.is_replicated()
+      && (dplace_hint.is_invalid() || !dplace_hint.is_replicated()) && sctx_ref.get_ctx(ctx_offset).is_graph_ctx();
+    const access_mode push_mode =
+      (__fixed || __lazy)
+        ? access_mode::read
+        : ((m == access_mode::write || m == access_mode::reduce) ? access_mode::write : access_mode::rw);
+
+    if (check_only)
     {
-      _CCCL_ASSERT(current >= 0, "");
-      path.push(current);
+      // Only the first edge leaves an existing binding. All subsequent
+      // lenders are new, with no previous grant or other borrower.
+      self.__prepare_borrow(current, push_mode, true);
+      return true;
     }
 
     // Read-only imports of a dependency at a concrete replicated place use
     // that place, so the push imports every member instance (member walk in
     // push_at) instead of rebuilding the replicas in the nested context.
-    const bool replicated_hint = push_mode == access_mode::read && !dplace_hint.is_invalid()
-                              && dplace_hint.is_replicated() && !replicated_is_deferred(dplace_hint);
-    const auto where =
-      replicated_hint ? dplace_hint : sctx_ref.get_ctx(ctx_offset).default_exec_place().affine_data_place();
+    const bool replicated_hint =
+      push_mode == access_mode::read && !dplace_hint.is_invalid() && dplace_hint.is_replicated()
+      && !::cuda::experimental::places::replicated_is_deferred(dplace_hint);
+    const auto where = replicated_hint ? dplace_hint : __place;
 
     while (!path.empty())
     {
-      self.push_at(path.top(), push_mode, where);
+      self.push_at(path.top(), push_mode, where, __lazy);
       path.pop();
     }
 
@@ -398,7 +458,6 @@ public:
     return true;
   }
 
-private:
   template <typename, typename, bool>
   friend class stackable_task_dep;
 
@@ -406,7 +465,7 @@ private:
   {
   public:
     _CCCL_HOST_API explicit state(stackable_ctx _sctx)
-        : sctx(mv(_sctx))
+        : sctx(::cuda::experimental::stf::mv(_sctx))
     {}
 
     _CCCL_HOST_API void pop_before_finalize(int ctx_offset) override
@@ -419,9 +478,8 @@ private:
 
       if (data_nodes[static_cast<size_t>(ctx_offset)].has_value())
       {
-        const access_mode frozen_mode = get_frozen_mode(parent_offset);
-        if ((frozen_mode == access_mode::rw)
-            && (data_nodes[static_cast<size_t>(ctx_offset)].value().effective_mode == access_mode::read))
+        const auto& node = get_data_node(ctx_offset);
+        if (get_frozen_mode(parent_offset) == access_mode::rw && node.saw_read && !node.saw_mutation)
         {
           static ::std::atomic<int> warning_count{0};
           if (warning_count.fetch_add(1, ::std::memory_order_relaxed) < 100)
@@ -469,14 +527,19 @@ private:
     struct data_node
     {
       _CCCL_HOST_API explicit data_node(logical_data<T> ld)
-          : ld(mv(ld))
+          : ld(::cuda::experimental::stf::mv(ld))
       {}
 
       logical_data<T> ld;
       ::cuda::std::optional<frozen_logical_data<T>> frozen_ld;
       event_list unfreeze_prereqs;
-      int get_cnt                = 0;
-      access_mode effective_mode = access_mode::none;
+      // A second holder permanently closes promotion for this freeze, even if it pops first.
+      bool __promotable_ = false;
+      int get_cnt        = 0;
+      // The pop warning summarizes separate tasks. Combining access modes
+      // with operator| is only valid for aliases within a single task.
+      bool saw_read     = false;
+      bool saw_mutation = false;
     };
 
     _CCCL_HOST_API auto& get_data_node(int offset)
@@ -520,11 +583,54 @@ private:
       return idx < data_nodes.size() && data_nodes[idx].has_value();
     }
 
+    _CCCL_HOST_API bool __read_only() const
+    {
+      return read_only || __root_read_only_;
+    }
+
+    // Check before reusing an existing grant or creating any intermediate imports.
+    _CCCL_HOST_API void __check_read_only(access_mode m) const
+    {
+      if (__read_only() && m != access_mode::read)
+      {
+        _CCCL_THROW(::std::logic_error, "read-only data cannot be modified");
+      }
+    }
+
+    // Return the nearest binding and the missing levels in import order.
+    _CCCL_HOST_API int __import_path(int offset, ::std::stack<int>& path) const
+    {
+      while (!was_imported(offset))
+      {
+        if (offset < 0)
+        {
+          _CCCL_THROW(::std::invalid_argument, "logical data is outside its home scope");
+        }
+        path.push(offset);
+        offset = sctx.get_parent_offset(offset);
+      }
+      return offset;
+    }
+
+    _CCCL_HOST_API bool __fixed_read(int offset) const
+    {
+      if (__read_only())
+      {
+        return true;
+      }
+      if (offset == data_root_offset)
+      {
+        return false;
+      }
+      const int parent = sctx.get_parent_offset(offset);
+      return !get_data_node(parent).__promotable_ && get_frozen_mode(parent) == access_mode::read;
+    }
+
     _CCCL_HOST_API void mark_access(int offset, access_mode m)
     {
-      _CCCL_ASSERT(offset >= 0, "Failed to find data node for mark_access");
-      _CCCL_ASSERT(data_nodes[static_cast<size_t>(offset)].has_value(), "Failed to find data node for mark_access");
-      data_nodes[static_cast<size_t>(offset)].value().effective_mode |= m;
+      auto& node        = get_data_node(offset);
+      node.saw_read     = node.saw_read || m == access_mode::read;
+      node.saw_mutation = node.saw_mutation || ::cuda::experimental::stf::access_mode_is_mutating(m);
     }
 
     _CCCL_HOST_API bool is_frozen(int offset) const
@@ -557,7 +663,8 @@ private:
     ::std::vector<::cuda::std::optional<data_node>> data_nodes;
     int data_root_offset = -1;
     ::std::string symbol;
-    bool read_only = false;
+    bool read_only         = false;
+    bool __root_read_only_ = false;
 
     mutable ::std::shared_mutex mutex;
   };
@@ -568,7 +675,7 @@ private:
     ::std::shared_ptr<state> payload;
 
     _CCCL_HOST_API explicit owner(::std::shared_ptr<state> st)
-        : payload(mv(st))
+        : payload(::cuda::experimental::stf::mv(st))
     {}
 
     _CCCL_HOST_API ~owner()
@@ -650,10 +757,74 @@ private:
 
   _CCCL_HOST_API void mark_access_at(int offset, access_mode m)
   {
-    mut_data().mark_access(offset, m);
+    // Access history only diagnoses unused write grants at pop.
+    if (!data().__read_only())
+    {
+      mut_data().mark_access(offset, m);
+    }
   }
 
-  _CCCL_HOST_API void push_at(int ctx_offset, access_mode m, data_place where = data_place::invalid())
+  // Check the entire chain before changing it. On the way back down append
+  // the missing writer waits at the entry of each affected child graph.
+  _CCCL_HOST_API void __ensure_writable(int __child, bool check_only = false)
+  {
+    auto& __st = mut_data();
+    if (__child == __st.data_root_offset)
+    {
+      return;
+    }
+    const int __parent = __st.sctx.get_parent_offset(__child);
+    auto& __lender     = __st.get_data_node(__parent);
+    auto& __frozen     = __lender.frozen_ld.value();
+    if (__frozen.get_access_mode() != access_mode::read)
+    {
+      return;
+    }
+    if (!__lender.__promotable_ || __lender.get_cnt != 1)
+    {
+      _CCCL_THROW(::std::logic_error, "cannot promote an explicit or shared read import");
+    }
+
+    __ensure_writable(__parent, check_only);
+    if (check_only)
+    {
+      return;
+    }
+    __st.sctx.get_node(__child)->__merge_prereqs(__frozen.__promote_read());
+    __st.mark_access(__child, access_mode::rw);
+    __lender.__promotable_ = false;
+  }
+
+  _CCCL_HOST_API void __prepare_borrow(int parent_offset, access_mode m, bool check_only)
+  {
+    auto& from_data_node = mut_data().get_data_node(parent_offset);
+    if (::cuda::experimental::stf::access_mode_is_mutating(m))
+    {
+      if (from_data_node.frozen_ld.has_value())
+      {
+        _CCCL_THROW(::std::logic_error, "cannot write a shared or read-only import");
+      }
+      __ensure_writable(parent_offset, check_only);
+    }
+    else if (from_data_node.frozen_ld.has_value())
+    {
+      const access_mode existing_frozen_mode = from_data_node.frozen_ld.value().get_access_mode();
+
+      if (existing_frozen_mode != access_mode::read || m != access_mode::read || from_data_node.get_cnt == 0)
+      {
+        _CCCL_THROW(::std::logic_error,
+                    ::std::string("incompatible access mode: existing frozen mode ")
+                      .append(access_mode_string(existing_frozen_mode))
+                      .append(" conflicts with requested mode ")
+                      .append(access_mode_string(m)));
+      }
+    }
+  }
+
+  _CCCL_HOST_API void push_at(int ctx_offset,
+                              access_mode m,
+                              data_place where = ::cuda::experimental::stf::data_place::invalid(),
+                              bool __lazy      = false)
   {
     auto& st                = mut_data();
     const int parent_offset = st.sctx.get_parent_offset(ctx_offset);
@@ -672,17 +843,38 @@ private:
 
     if (st.data_nodes[static_cast<size_t>(ctx_offset)].has_value())
     {
-      auto& existing_node = st.data_nodes[static_cast<size_t>(ctx_offset)].value();
-      _CCCL_ASSERT(access_mode_permits(existing_node.effective_mode, m), "Cannot change existing access mode");
+      if (::cuda::experimental::stf::access_mode_is_mutating(m))
+      {
+        __ensure_writable(ctx_offset);
+      }
+      else if (m == access_mode::read && ctx_offset != st.data_root_offset)
+      {
+        // A read task can consume a value written in this scope. An explicit
+        // read push instead promises that the entire import is read-only.
+        if (st.get_frozen_mode(parent_offset) != access_mode::read)
+        {
+          _CCCL_THROW(::std::logic_error, "cannot declare a writable import read-only");
+        }
+        st.get_data_node(parent_offset).__promotable_ = false;
+      }
       return;
     }
 
-    const access_mode max_required_parent_mode =
-      (m == access_mode::write || m == access_mode::reduce) ? access_mode::write : access_mode::rw;
-
-    if (!st.data_nodes[static_cast<size_t>(parent_offset)].has_value())
+    if (!st.was_imported(parent_offset))
     {
-      push_at(parent_offset, max_required_parent_mode, where);
+      // An explicit push can skip levels. Import them from the nearest
+      // binding in order, preserving a fixed read above the gap.
+      ::std::stack<int> path;
+      const int current = st.__import_path(parent_offset, path);
+      const access_mode parent_mode =
+        m == access_mode::read && st.__fixed_read(current)
+          ? access_mode::read
+          : ((m == access_mode::write || m == access_mode::reduce) ? access_mode::write : access_mode::rw);
+      while (!path.empty())
+      {
+        push_at(path.top(), parent_mode, where);
+        path.pop();
+      }
     }
 
     _CCCL_ASSERT(st.data_nodes[static_cast<size_t>(parent_offset)].has_value(), "parent data should be available here");
@@ -693,24 +885,7 @@ private:
 
     auto& from_data_node = st.data_nodes[static_cast<size_t>(parent_offset)].value();
 
-    // The parent scope holds this data with the mode its own import was granted, i.e. the mode
-    // the grandparent froze it with. A nested import cannot ask for more: a scope that only reads
-    // cannot hand out write access, since its own write-back would violate its grant. Checked
-    // here, before anything is frozen, so the misuse surfaces at push() and not at pop() inside a
-    // destructor.
-    if (const int grandparent_offset = st.sctx.get_parent_offset(parent_offset);
-        grandparent_offset >= 0 && st.is_frozen(grandparent_offset))
-    {
-      const access_mode granted = st.get_frozen_mode(grandparent_offset);
-      if (!access_mode_permits(granted, m))
-      {
-        _CCCL_THROW(::std::logic_error,
-                    ::std::string("invalid access mode escalation: the enclosing scope holds the data with mode ")
-                      .append(access_mode_string(granted))
-                      .append(", requested ")
-                      .append(access_mode_string(m)));
-      }
-    }
+    __prepare_borrow(parent_offset, m, false);
 
     if (where.is_invalid())
     {
@@ -720,30 +895,25 @@ private:
     // A replicated place can only drive a read import (the member walk
     // below); a write-capable import or the deferred form falls back to a
     // single-instance import at the first member / the default place.
-    if (where.is_replicated() && (m != access_mode::read || replicated_is_deferred(where)))
+    if (where.is_replicated()
+        && (m != access_mode::read || ::cuda::experimental::places::replicated_is_deferred(where)))
     {
-      where = replicated_is_deferred(where) ? from_ctx.default_exec_place().affine_data_place() : where.member(0);
+      where = ::cuda::experimental::places::replicated_is_deferred(where)
+              ? from_ctx.default_exec_place().affine_data_place()
+              : where.member(0);
     }
 
     _CCCL_ASSERT(!where.is_invalid(), "Invalid data place");
 
     if (!from_data_node.frozen_ld.has_value())
     {
-      from_data_node.frozen_ld = from_ctx.freeze(from_data_node.ld, m, where, false /* not a user freeze */);
-      from_data_node.get_cnt   = 0;
+      from_data_node.frozen_ld     = from_ctx.freeze(from_data_node.ld, m, where, false /* not a user freeze */);
+      from_data_node.get_cnt       = 0;
+      from_data_node.__promotable_ = __lazy;
     }
     else
     {
-      const access_mode existing_frozen_mode = from_data_node.frozen_ld.value().get_access_mode();
-
-      if (!access_mode_permits(existing_frozen_mode, m))
-      {
-        _CCCL_THROW(::std::logic_error,
-                    ::std::string("incompatible access mode: existing frozen mode ")
-                      .append(access_mode_string(existing_frozen_mode))
-                      .append(" conflicts with requested mode ")
-                      .append(access_mode_string(m)));
-      }
+      from_data_node.__promotable_ = false;
     }
 
     _CCCL_ASSERT(from_data_node.frozen_ld.has_value(), "");
@@ -754,7 +924,7 @@ private:
     data_place seed                     = where.is_replicated() ? where.member(0) : where;
     ::std::pair<T, event_list> seed_res = frozen_ld.get(seed);
     logical_data<T> ld                  = to_ctx.logical_data(seed_res.first, seed);
-    to_node->ctx_prereqs.merge(mv(seed_res.second));
+    to_node->__merge_prereqs(::cuda::experimental::stf::mv(seed_res.second));
 
     if (where.is_replicated())
     {
@@ -768,7 +938,7 @@ private:
       const size_t nmembers = where.instance_count();
       ::std::vector<data_place> done;
       done.reserve(nmembers);
-      done.push_back(mv(seed));
+      done.push_back(::cuda::experimental::stf::mv(seed));
       for (size_t r = 1; r < nmembers; r++)
       {
         data_place member = where.member(r);
@@ -777,9 +947,9 @@ private:
           continue; // equal members share one instance
         }
         ::std::pair<T, event_list> res = frozen_ld.get(member);
-        ld.adopt_shared_instance(mv(res.first), member);
-        done.push_back(mv(member));
-        to_node->ctx_prereqs.merge(mv(res.second));
+        ld.adopt_shared_instance(::cuda::experimental::stf::mv(res.first), member);
+        done.push_back(::cuda::experimental::stf::mv(member));
+        to_node->__merge_prereqs(::cuda::experimental::stf::mv(res.second));
       }
     }
 
@@ -794,7 +964,7 @@ private:
 
     to_node->track_pushed_data(owner_->payload);
 
-    st.data_nodes[static_cast<size_t>(ctx_offset)].emplace(mv(ld));
+    st.data_nodes[static_cast<size_t>(ctx_offset)].emplace(::cuda::experimental::stf::mv(ld));
   }
 
   // Aliased across shell copies; `owner` runs orphan adoption in its destructor.
@@ -822,11 +992,12 @@ public:
   using op_type                   = reduce_op;
   static constexpr bool does_work = !::cuda::std::is_same_v<reduce_op, ::cuda::std::monostate>;
 
-  _CCCL_HOST_API
-  stackable_task_dep(stackable_logical_data<T> _d, access_mode _mode, data_place _dplace = data_place::affine())
-      : d(mv(_d))
+  _CCCL_HOST_API stackable_task_dep(stackable_logical_data<T> _d,
+                                    access_mode _mode,
+                                    data_place _dplace = ::cuda::experimental::stf::data_place::affine())
+      : d(::cuda::experimental::stf::mv(_d))
       , mode(_mode)
-      , dplace(mv(_dplace))
+      , dplace(::cuda::experimental::stf::mv(_dplace))
   {}
 
   // Implicit conversion to task_dep for interop with non-stackable contexts.
@@ -1312,8 +1483,8 @@ private:
     launchable_graph_handle handle;
 
     _CCCL_HOST_API state(stackable_ctx c, launchable_graph_handle h)
-        : ctx(mv(c))
-        , handle(mv(h))
+        : ctx(::cuda::experimental::stf::mv(c))
+        , handle(::cuda::experimental::stf::mv(h))
     {}
 
     // As in release(), a failing pop_epilogue() is not recoverable: it is reported and the
@@ -1342,7 +1513,7 @@ _CCCL_HOST_API inline stackable_ctx::launchable_graph stackable_ctx::pop_prologu
   auto handle = pop_prologue();
 
   launchable_graph g;
-  g.state_ = ::std::make_shared<launchable_graph::state>(*this, mv(handle));
+  g.state_ = ::std::make_shared<launchable_graph::state>(*this, ::cuda::experimental::stf::mv(handle));
   return g;
 }
 
@@ -1384,7 +1555,7 @@ public:
     _CCCL_HOST_API condition_update_scope(stackable_ctx& ctx, cudaGraphConditionalHandle handle, Deps... deps)
         : ctx_(ctx)
         , handle_(handle)
-        , tdeps(mv(deps)...)
+        , tdeps(::cuda::experimental::stf::mv(deps)...)
     {}
 
     template <typename T>
@@ -1419,7 +1590,7 @@ public:
           return this->ctx_.cuda_kernel(deps...).set_symbol("condition_update");
         },
         tdeps)
-          ->*[cond_func = mv(cond_func), h = handle_](auto... args) {
+          ->*[cond_func = ::cuda::experimental::stf::mv(cond_func), h = handle_](auto... args) {
                 return cuda_kernel_desc{
                   reserved::condition_update_kernel<::cuda::std::decay_t<CondFunc>, kernel_tuple_t>,
                   1,
@@ -1427,7 +1598,7 @@ public:
                   0,
                   h,
                   cond_func,
-                  kernel_tuple_t{mv(args)...}};
+                  kernel_tuple_t{::cuda::experimental::stf::mv(args)...}};
               };
     }
 
@@ -1554,7 +1725,7 @@ namespace reserved
 template <typename T>
 __global__ static void kernel_set(T* addr, T val) // NOLINT(cccl-hide-from-abi)
 {
-  printf("SETTING ADDR %p at %d\n", addr, val);
+  ::printf("SETTING ADDR %p at %d\n", addr, val);
   *addr = val;
 }
 
@@ -1567,7 +1738,7 @@ __global__ static void kernel_add(T* addr, T val) // NOLINT(cccl-hide-from-abi)
 template <typename T>
 __global__ static void kernel_check_value(T* addr, T val) // NOLINT(cccl-hide-from-abi)
 {
-  printf("CHECK %d EXPECTED %d\n", *addr, val);
+  ::printf("CHECK %d EXPECTED %d\n", *addr, val);
   if (*addr != val)
   {
     ::cuda::std::terminate();
@@ -1586,9 +1757,9 @@ UNITTEST("stackable host_launch")
   };
   auto lA = ctx.logical_data(shape_of<slice<int>>(1024));
   ctx.push();
-  lA.push(access_mode::write, data_place::current_device());
+  lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
   ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
-    reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 42);
+    ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 42);
   };
   ctx.host_launch(lA.read())->*[](auto a) {
     _CCCL_ASSERT(a(0) == 42, "invalid value");
@@ -1604,9 +1775,9 @@ UNITTEST("graph_scope basic RAII")
   // Test basic RAII behavior - scope automatically calls push/pop
   {
     auto scope = ctx.graph_scope(); // push() called here
-    lA.push(access_mode::write, data_place::current_device());
+    lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
     ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
-      reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 42);
+      ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 42);
     };
     // pop() called automatically when scope goes out of scope
   }
@@ -1622,9 +1793,9 @@ UNITTEST("graph_scope direct constructor style")
   // Test direct constructor style (like std::lock_guard)
   {
     const stackable_ctx::graph_scope_guard scope{ctx}; // Direct constructor, push() called here
-    lA.push(access_mode::write, data_place::current_device());
+    lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
     ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
-      reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 24);
+      ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 24);
     };
     // pop() called automatically when scope goes out of scope
   }
@@ -1641,23 +1812,23 @@ UNITTEST("graph_scope nested scopes")
   // Test nested scopes work correctly using direct constructor style
   {
     const stackable_ctx::graph_scope_guard outer_scope{ctx}; // outer push()
-    lA.push(access_mode::write, data_place::current_device());
+    lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
     ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
-      reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 10);
+      ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 10);
     };
 
     {
       const stackable_ctx::graph_scope_guard inner_scope{ctx}; // inner push() (nested)
-      lB.push(access_mode::write, data_place::current_device());
+      lB.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
       ctx.task(lB.write())->*[](cudaStream_t stream, auto b) {
-        reserved::kernel_set<<<1, 1, 0, stream>>>(b.data_handle(), 20);
+        ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(b.data_handle(), 20);
       };
       // inner pop() called automatically here
     }
 
     // Verify outer scope still works after inner scope closed
     ctx.task(lA.read())->*[](cudaStream_t stream, auto a) {
-      reserved::kernel_check_value<<<1, 1, 0, stream>>>(a.data_handle(), 10);
+      ::cuda::experimental::stf::reserved::kernel_check_value<<<1, 1, 0, stream>>>(a.data_handle(), 10);
     };
     // outer pop() called automatically here
   }
@@ -1673,23 +1844,23 @@ UNITTEST("graph_scope multiple sequential scopes")
   // Test multiple sequential scopes
   {
     auto scope1 = ctx.graph_scope();
-    lA.push(access_mode::write, data_place::current_device());
+    lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
     ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
-      reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 100);
+      ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 100);
     };
   } // pop() for scope1
 
   {
     auto scope2 = ctx.graph_scope();
     ctx.task(lA.rw())->*[](cudaStream_t stream, auto a) {
-      reserved::kernel_add<<<1, 1, 0, stream>>>(a.data_handle(), 23);
+      ::cuda::experimental::stf::reserved::kernel_add<<<1, 1, 0, stream>>>(a.data_handle(), 23);
     };
   } // pop() for scope2
 
   {
     auto scope3 = ctx.graph_scope();
     ctx.task(lA.read())->*[](cudaStream_t stream, auto a) {
-      reserved::kernel_check_value<<<1, 1, 0, stream>>>(a.data_handle(), 123);
+      ::cuda::experimental::stf::reserved::kernel_check_value<<<1, 1, 0, stream>>>(a.data_handle(), 123);
     };
   } // pop() for scope3
 
@@ -1702,7 +1873,7 @@ _CCCL_HOST_API inline void test_graph_scope_with_tmp()
   auto lA = ctx.logical_data(shape_of<slice<int>>(1024));
 
   ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
-    reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 42);
+    ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 42);
   };
 
   {
@@ -1729,7 +1900,7 @@ _CCCL_HOST_API inline void test_graph_scope_with_tmp()
 
 UNITTEST("graph_scope with temporary data")
 {
-  test_graph_scope_with_tmp();
+  ::cuda::experimental::stf::test_graph_scope_with_tmp();
 };
 
 _CCCL_HOST_API inline void test_graph_scope()
@@ -1776,7 +1947,7 @@ _CCCL_HOST_API inline void test_graph_scope()
 
 UNITTEST("graph_scope iterative pattern")
 {
-  test_graph_scope();
+  ::cuda::experimental::stf::test_graph_scope();
 };
 
 UNITTEST("stackable task on exec_place::host()")
@@ -1789,10 +1960,10 @@ UNITTEST("stackable task on exec_place::host()")
     ctx.finalize();
   };
   auto lA = ctx.logical_data(shape_of<slice<int>>(1024));
-  ctx.task(exec_place::host(), lA.write())->*[](cudaStream_t stream, auto) {
+  ctx.task(::cuda::experimental::stf::exec_place::host(), lA.write())->*[](cudaStream_t stream, auto) {
     // A throw here unwinds through operator->*'s fail path, which is exception-safe (end() is
     // nothrow).
-    cuda_try<cudaStreamSynchronize>(stream);
+    ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(stream);
   };
 };
 
@@ -1806,10 +1977,11 @@ UNITTEST("stackable task with set_symbol and set_exec_place")
     ctx.finalize();
   };
   auto lA = ctx.logical_data(shape_of<slice<int>>(1024));
-  ctx.task(lA.write()).set_symbol("task").set_exec_place(exec_place::host())->*[](cudaStream_t stream, auto) {
-    // Same as the previous test: the host-task dispatch path is exception-safe.
-    cuda_try<cudaStreamSynchronize>(stream);
-  };
+  ctx.task(lA.write()).set_symbol("task").set_exec_place(::cuda::experimental::stf::exec_place::host())
+      ->*[](cudaStream_t stream, auto) {
+            // Same as the previous test: the host-task dispatch path is exception-safe.
+            ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(stream);
+          };
 };
 
 _CCCL_HOST_API inline void test_pop_prologue_repeated_launch()
@@ -1826,7 +1998,7 @@ _CCCL_HOST_API inline void test_pop_prologue_repeated_launch()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -1855,7 +2027,7 @@ _CCCL_HOST_API inline void test_pop_prologue_repeated_launch()
 
 UNITTEST("pop_prologue + repeated launch accumulates N times")
 {
-  test_pop_prologue_repeated_launch();
+  ::cuda::experimental::stf::test_pop_prologue_repeated_launch();
 };
 
 _CCCL_HOST_API inline void test_pop_prologue_manual_exec_launch()
@@ -1876,7 +2048,7 @@ _CCCL_HOST_API inline void test_pop_prologue_manual_exec_launch()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -1889,7 +2061,7 @@ _CCCL_HOST_API inline void test_pop_prologue_manual_exec_launch()
   cudaStream_t s     = handle.stream();
   for (int k = 0; k < N; ++k)
   {
-    cuda_try<cudaGraphLaunch>(ex, s);
+    ::cuda::experimental::stf::cuda_try<cudaGraphLaunch>(ex, s);
   }
 
   ctx.pop_epilogue();
@@ -1906,7 +2078,7 @@ _CCCL_HOST_API inline void test_pop_prologue_manual_exec_launch()
 
 UNITTEST("pop_prologue + manual cudaGraphLaunch via exec()/stream()")
 {
-  test_pop_prologue_manual_exec_launch();
+  ::cuda::experimental::stf::test_pop_prologue_manual_exec_launch();
 };
 
 _CCCL_HOST_API inline void test_pop_prologue_zero_launches()
@@ -1921,7 +2093,7 @@ _CCCL_HOST_API inline void test_pop_prologue_zero_launches()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -1935,7 +2107,7 @@ _CCCL_HOST_API inline void test_pop_prologue_zero_launches()
 
   // After pop_epilogue the context is usable again for the next pop.
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 100;
   };
@@ -1953,7 +2125,7 @@ _CCCL_HOST_API inline void test_pop_prologue_zero_launches()
 
 UNITTEST("pop_prologue + pop_epilogue with zero launches")
 {
-  test_pop_prologue_zero_launches();
+  ::cuda::experimental::stf::test_pop_prologue_zero_launches();
 };
 
 _CCCL_HOST_API inline void test_pop_prologue_handle_invalidation()
@@ -1968,7 +2140,7 @@ _CCCL_HOST_API inline void test_pop_prologue_handle_invalidation()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -1990,7 +2162,7 @@ _CCCL_HOST_API inline void test_pop_prologue_handle_invalidation()
 
 UNITTEST("pop_prologue invalidates handle after pop_epilogue")
 {
-  test_pop_prologue_handle_invalidation();
+  ::cuda::experimental::stf::test_pop_prologue_handle_invalidation();
 };
 
 _CCCL_HOST_API inline void test_pop_prologue_graph_child_embed()
@@ -2016,7 +2188,7 @@ _CCCL_HOST_API inline void test_pop_prologue_graph_child_embed()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -2028,40 +2200,40 @@ _CCCL_HOST_API inline void test_pop_prologue_graph_child_embed()
   cudaGraph_t body = handle.graph();
 
   // Build an outer graph that embeds `body` as a child node.
-  const cudaGraph_t outer = cuda_try<cudaGraphCreate>(0);
+  const cudaGraph_t outer = ::cuda::experimental::stf::cuda_try<cudaGraphCreate>(0);
   SCOPE(exit)
   {
-    cuda_safe_call<cudaGraphDestroy>(outer);
+    ::cuda::experimental::stf::cuda_safe_call<cudaGraphDestroy>(outer);
   };
-  ::std::ignore = cuda_try<cudaGraphAddChildGraphNode>(outer, nullptr, 0, body);
+  ::std::ignore = ::cuda::experimental::stf::cuda_try<cudaGraphAddChildGraphNode>(outer, nullptr, 0, body);
 
-  const cudaGraphExec_t outer_exec = cuda_try<cudaGraphInstantiateWithFlags>(outer, 0);
+  const cudaGraphExec_t outer_exec = ::cuda::experimental::stf::cuda_try<cudaGraphInstantiateWithFlags>(outer, 0);
   SCOPE(exit)
   {
-    cuda_safe_call<cudaGraphExecDestroy>(outer_exec);
+    ::cuda::experimental::stf::cuda_safe_call<cudaGraphExecDestroy>(outer_exec);
   };
 
   // Order the outer launch behind the nested context's freeze/get events:
   // record an event on handle.stream() (where graph() injected dep A) and make
   // our launch stream wait on it before launching the embedded child.
-  const cudaStream_t launch_stream = cuda_try<cudaStreamCreate>();
+  const cudaStream_t launch_stream = ::cuda::experimental::stf::cuda_try<cudaStreamCreate>();
   SCOPE(exit)
   {
-    cuda_safe_call<cudaStreamDestroy>(launch_stream);
+    ::cuda::experimental::stf::cuda_safe_call<cudaStreamDestroy>(launch_stream);
   };
   // cudaEventCreate is an overload set; the flags form is the same call with the default flags.
-  const cudaEvent_t dep_a = cuda_try<cudaEventCreateWithFlags>(cudaEventDefault);
+  const cudaEvent_t dep_a = ::cuda::experimental::stf::cuda_try<cudaEventCreateWithFlags>(cudaEventDefault);
   SCOPE(exit)
   {
-    cuda_safe_call<cudaEventDestroy>(dep_a);
+    ::cuda::experimental::stf::cuda_safe_call<cudaEventDestroy>(dep_a);
   };
-  cuda_try<cudaEventRecord>(dep_a, handle.stream());
-  cuda_try<cudaStreamWaitEvent>(launch_stream, dep_a, 0);
+  ::cuda::experimental::stf::cuda_try<cudaEventRecord>(dep_a, handle.stream());
+  ::cuda::experimental::stf::cuda_try<cudaStreamWaitEvent>(launch_stream, dep_a, 0);
 
-  cuda_try<cudaGraphLaunch>(outer_exec, launch_stream);
+  ::cuda::experimental::stf::cuda_try<cudaGraphLaunch>(outer_exec, launch_stream);
 
   // The embedded child must finish before pop_epilogue() unfreezes the data.
-  cuda_try<cudaStreamSynchronize>(launch_stream);
+  ::cuda::experimental::stf::cuda_try<cudaStreamSynchronize>(launch_stream);
 
   ctx.pop_epilogue();
 
@@ -2077,7 +2249,7 @@ _CCCL_HOST_API inline void test_pop_prologue_graph_child_embed()
 
 UNITTEST("pop_prologue graph() embedded as a child graph node")
 {
-  test_pop_prologue_graph_child_embed();
+  ::cuda::experimental::stf::test_pop_prologue_graph_child_embed();
 };
 
 _CCCL_HOST_API inline void test_launchable_graph_scope_raii()
@@ -2095,7 +2267,7 @@ _CCCL_HOST_API inline void test_launchable_graph_scope_raii()
 
   {
     stackable_ctx::launchable_graph_scope scope{ctx};
-    lA.push(access_mode::rw, data_place::current_device());
+    lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
     ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
       a(i) += 2;
     };
@@ -2119,7 +2291,7 @@ _CCCL_HOST_API inline void test_launchable_graph_scope_raii()
 
 UNITTEST("launchable_graph_scope RAII")
 {
-  test_launchable_graph_scope_raii();
+  ::cuda::experimental::stf::test_launchable_graph_scope_raii();
 };
 
 _CCCL_HOST_API inline void test_pop_prologue_shared_basic()
@@ -2136,7 +2308,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_basic()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -2161,7 +2333,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_basic()
 
   // The ctx must be usable again after the shared owner released it.
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 7;
   };
@@ -2179,7 +2351,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_basic()
 
 UNITTEST("pop_prologue_shared last copy triggers pop_epilogue")
 {
-  test_pop_prologue_shared_basic();
+  ::cuda::experimental::stf::test_pop_prologue_shared_basic();
 };
 
 _CCCL_HOST_API inline void test_pop_prologue_shared_copies()
@@ -2194,7 +2366,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_copies()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -2230,7 +2402,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_copies()
 
 UNITTEST("pop_prologue_shared multiple copies share a single graph")
 {
-  test_pop_prologue_shared_copies();
+  ::cuda::experimental::stf::test_pop_prologue_shared_copies();
 };
 
 _CCCL_HOST_API inline void test_pop_prologue_shared_stored_in_container()
@@ -2250,7 +2422,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_stored_in_container()
   ::std::vector<stackable_ctx::launchable_graph> cache;
   auto build_one = [&] {
     ctx.push();
-    lA.push(access_mode::rw, data_place::current_device());
+    lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
     ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
       a(i) += 1;
     };
@@ -2280,7 +2452,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_stored_in_container()
 
 UNITTEST("pop_prologue_shared storable across scopes / in containers")
 {
-  test_pop_prologue_shared_stored_in_container();
+  ::cuda::experimental::stf::test_pop_prologue_shared_stored_in_container();
 };
 
 _CCCL_HOST_API inline void test_pop_prologue_shared_manual_epilogue_meh()
@@ -2298,7 +2470,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_manual_epilogue_meh()
   auto lA = ctx.logical_data(array).set_symbol("A");
 
   ctx.push();
-  lA.push(access_mode::rw, data_place::current_device());
+  lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
   ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
     a(i) += 1;
   };
@@ -2317,7 +2489,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_manual_epilogue_meh()
 
 UNITTEST("pop_prologue_shared tolerates manual pop_epilogue")
 {
-  test_pop_prologue_shared_manual_epilogue_meh();
+  ::cuda::experimental::stf::test_pop_prologue_shared_manual_epilogue_meh();
 };
 
 #    if _CCCL_CTK_AT_LEAST(12, 4) && !defined(CUDASTF_DISABLE_CODE_GENERATION)
@@ -2363,7 +2535,7 @@ _CCCL_HOST_API inline void test_pop_prologue_with_while_graph_scope_meh()
 
 UNITTEST("pop_prologue with while_graph_scope re-launched multiple times")
 {
-  test_pop_prologue_with_while_graph_scope_meh();
+  ::cuda::experimental::stf::test_pop_prologue_with_while_graph_scope_meh();
 };
 #    endif // _CCCL_CTK_AT_LEAST(12, 4) && !defined(CUDASTF_DISABLE_CODE_GENERATION)
 

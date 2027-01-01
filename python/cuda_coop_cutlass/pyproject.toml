@@ -40,6 +40,7 @@ dynamic = ["version"]
 readme = { file = "README.md", content-type = "text/markdown" }
 
 [project.optional-dependencies]
+bench = ["cuda-bench[cu13,compare]>=0.3.0"]
 cu13 = [
   # On Linux, CuTe DSL 4.9 links with an embedded CUDA 13.4 nvJitLink that
   # rejects LTO-IR produced by NVRTC 13.5+, so cap NVRTC below 13.5 there.
@@ -51,8 +52,13 @@ cu13 = [
 ]
 test = [
   "cuda-pathfinder>=1.3.4",
-  "mypy",
-  "numpy",
+  "ml_dtypes",
+  # mypy 2.5 rejects the scan stubs with [performance-limit]. Remove the pin once #13367 is merged.
+  "mypy<2.5",
+  # NumPy 2.6 breaks public typing checks: ufunc names lose Literal types,
+  # and invalid uint64 calls produce different mypy diagnostics.
+  # Remove this cap once the stubs and diagnostic expectations support 2.6.
+  "numpy<2.6",
   "packaging",
   "pytest",
   "pytest-cov",

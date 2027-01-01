@@ -75,7 +75,9 @@ set(
   local_stf/stackable_node_pool_growth.cu
   local_stf/stream_ctx_lifetime_btb.cu
   local_stf/stackable_read_only.cu
+  local_stf/stackable_read_promotion.cu
   local_stf/stackable_threads.cu
+  local_stf/stackable_threads_promotion.cu
   local_stf/stackable_threads_task.cu
   local_stf/stackable_token.cu
   local_stf/stackable_while_token.cu
@@ -129,6 +131,7 @@ set(
   stress/many_read.cu
   stress/task_bench.cu
   threads/axpy-threads-2.cu
+  threads/threads-allocators.cu
   # threads/axpy-threads.cu
   utility/exception_policy_c_headers.cu
   utility/timing_with_fences.cu
@@ -219,6 +222,7 @@ set(
   # threads/axpy-threads-pfor.cu   # Currently has a difficult-to-reproduce concurrency problem
   threads/axpy-threads-graph.cu
   threads/axpy-threads-graph-capture.cu
+  threads/threads-graph-launch.cu
   threads/graph_shared_data_threads.cu
 )
 

@@ -34,9 +34,8 @@
 #  include <ciso646>
 #endif // ^^^ __has_include(<ciso646>) ^^^
 
-#define _CCCL_HOST_STD_LIB(...) _CCCL_VERSION_COMPARE(_CCCL_HOST_STD_LIB_##__VA_ARGS__)
-
 #if _CCCL_HOSTED()
+#  define _CCCL_HOST_STD_LIB(...) _CCCL_VERSION_COMPARE(_CCCL_HOST_STD_LIB_##__VA_ARGS__)
 #  ifdef _MSVC_STL_VERSION
 #    undef _CCCL_HOST_STD_LIB_STL
 #    define _CCCL_HOST_STD_LIB_STL(_QUERY, ...) _QUERY(_CCCL_MAKE_VERSION, _MSVC_STL_VERSION, 0, __VA_ARGS__)
@@ -53,7 +52,10 @@
         _QUERY(_CCCL_MAKE_VERSION, _LIBCPP_VERSION / 10000, (_LIBCPP_VERSION / 100) % 100, __VA_ARGS__)
 #    endif
 #  endif // ^^^ _LIBCPP_VERSION ^^^
-#endif // _CCCL_HOSTED()
+#else // ^^^ _CCCL_HOSTED() ^^^ / vvv !_CCCL_HOSTED() vvv
+// A freestanding environment never detects a host standard library.
+#  define _CCCL_HOST_STD_LIB(...) 0
+#endif // ^^^ !_CCCL_HOSTED() ^^^
 
 #if _CCCL_HOST_STD_LIB(LIBSTDCXX) || _CCCL_HOST_STD_LIB(LIBCXX) || _CCCL_HOST_STD_LIB(STL)
 #  define _CCCL_HAS_HOST_STD_LIB() 1

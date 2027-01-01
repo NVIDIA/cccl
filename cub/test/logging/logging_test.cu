@@ -7,8 +7,8 @@
 
 #include <iostream>
 #include <string>
-#include <type_traits>
-#include <utility>
+#include <type_traits> // IWYU pragma: keep
+#include <utility> // IWYU pragma: keep
 
 // Sentinels grepped for by ctest. Keep in sync with test/logging/CMakeLists.txt.
 static constexpr auto log_sentinel        = "CCCL_LOG_SENTINEL";

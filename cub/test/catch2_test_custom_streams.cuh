@@ -127,8 +127,11 @@ void test_with_custom_streams(TestFunc&& test_func, const cuda::stream& stream)
 template <typename TestFunc>
 void test_with_custom_streams(TestFunc&& test_func)
 {
-  const cuda::stream stream = c2h::make_current_device_stream();
-  test_with_custom_streams(test_func, stream);
+  SECTION("works with new cuda::stream (dependencies must already be complete)")
+  {
+    const cuda::stream stream = c2h::make_current_device_stream();
+    test_with_custom_streams(test_func, stream);
+  }
 
   SECTION("works with cuda::std::execution::env (no custom stream)")
   {

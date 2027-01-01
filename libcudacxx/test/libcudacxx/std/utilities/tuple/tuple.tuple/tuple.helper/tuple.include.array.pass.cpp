@@ -20,6 +20,7 @@
 //     available after including <utility>
 
 #include <cuda/std/array>
+#include <cuda/std/cstddef>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 

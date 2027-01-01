@@ -8,25 +8,30 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/buffer>
 #include <cuda/devices>
+#include <cuda/memory_pool>
 #include <cuda/memory_resource>
 #include <cuda/std/algorithm>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/cstddef>
+#include <cuda/std/execution>
 #include <cuda/std/initializer_list>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+#include <cuda/stream>
 
-#include <stdexcept>
+#include <cstdint>
 #include <vector>
 
 #include <test_resources.h>
+#include <testing.cuh>
 
 #include "helper.h"
-#include "types.h"
+#include "types.h" // IWYU pragma: keep
 
 // Checks if the offsetting resource wrapper correctly got passed the alignment by the buffer constructor.
 template <typename T>

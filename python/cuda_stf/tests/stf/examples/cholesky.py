@@ -56,25 +56,26 @@ except ImportError:
 # Direct cuBLAS / cuSOLVER helpers
 # ---------------------------------------------------------------------------
 #
-# One handle per process is enough: all nvmath submissions are serialized by
+# One handle per device is enough: a handle belongs to the device that was
+# current when it was created. All nvmath submissions are serialized by
 # the Python GIL, and ``set_stream`` is called at the top of each task body so
 # the asynchronous work lands on ``t.stream_ptr()``.
-_cublas_handle = 0
-_cusolver_handle = 0
+_cublas_handles = {}
+_cusolver_handles = {}
 
 
 def _cublas():
-    global _cublas_handle
-    if _cublas_handle == 0:
-        _cublas_handle = _cb.create()
-    return _cublas_handle
+    dev = cp.cuda.runtime.getDevice()
+    if dev not in _cublas_handles:
+        _cublas_handles[dev] = _cb.create()
+    return _cublas_handles[dev]
 
 
 def _cusolver():
-    global _cusolver_handle
-    if _cusolver_handle == 0:
-        _cusolver_handle = _cdn.create()
-    return _cusolver_handle
+    dev = cp.cuda.runtime.getDevice()
+    if dev not in _cusolver_handles:
+        _cusolver_handles[dev] = _cdn.create()
+    return _cusolver_handles[dev]
 
 
 # Row-major → column-major parameter translation tables.

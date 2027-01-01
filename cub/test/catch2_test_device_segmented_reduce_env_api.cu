@@ -37,7 +37,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Sum accepts env with stream and determinis
          "[segmented_reduce][env]",
          CUB_SMALL)
 {
-  // example-begin segmented-reduce-sum-env
+  // example-begin segmented-reduce-sum-env-both
   const int num_segments               = 3;
   thrust::device_vector<int> d_offsets = {0, 3, 3, 7};
   auto d_offsets_it                    = thrust::raw_pointer_cast(d_offsets.data());
@@ -57,7 +57,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Sum accepts env with stream and determinis
   {
     std::cerr << "cub::DeviceSegmentedReduce::Sum failed with status: " << error << '\n';
   }
-  // example-end segmented-reduce-sum-env
+  // example-end segmented-reduce-sum-env-both
 
   stream.sync();
   REQUIRE(d_out == expected);
@@ -147,7 +147,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Sum accepts not_guaranteed determinism req
 
 CUB_TEST("cub::DeviceSegmentedReduce::Reduce env-based API", "[segmented_reduce][env]", CUB_SMALL)
 {
-  // example-begin segmented-reduce-reduce-env
+  // example-begin segmented-reduce-reduce-env-stream
   const int num_segments               = 3;
   thrust::device_vector<int> d_offsets = {0, 3, 3, 7};
   auto d_offsets_it                    = thrust::raw_pointer_cast(d_offsets.data());
@@ -165,7 +165,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Reduce env-based API", "[segmented_reduce]
   {
     std::cerr << "cub::DeviceSegmentedReduce::Reduce failed with status: " << error << '\n';
   }
-  // example-end segmented-reduce-reduce-env
+  // example-end segmented-reduce-reduce-env-stream
   stream.sync();
 
   REQUIRE(d_out == expected);

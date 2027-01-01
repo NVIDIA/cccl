@@ -13,6 +13,8 @@
 //   requires dereferenceable<const I>;
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 
 #include "test_iterators.h"
 #include "test_macros.h"

@@ -15,4 +15,4 @@
 
 using op_t = cub::detail::arg_max;
 
-#include "variable_base.cuh"
+#include "variable_base.cuh" // IWYU pragma: keep

@@ -17,6 +17,7 @@
 #include <cuda/std/tuple>
 
 #include "../types.h"
+#include "test_iterators.h"
 #include "test_macros.h"
 
 #if TEST_STD_VER >= 2020

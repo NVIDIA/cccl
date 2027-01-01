@@ -12,6 +12,7 @@
 #include <cuda/std/cassert>
 
 #include "allocators.h"
+#include "test_macros.h"
 
 struct alloc_last
 {

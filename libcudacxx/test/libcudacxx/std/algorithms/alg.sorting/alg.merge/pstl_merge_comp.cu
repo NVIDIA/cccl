@@ -22,18 +22,16 @@
 //                  ForwardIt3 d_first, Compare comp);
 
 #include <thrust/device_vector.h>
-#include <thrust/equal.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
-#include <cuda/std/iterator>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 inline constexpr int size1 = 100;
 inline constexpr int size2 = 50;

@@ -51,7 +51,8 @@ struct __aligned_ptr
 
 //! @brief Aligns @p __ptr down to @p __alignment bytes and records the distance in the result.
 template <typename _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API __aligned_ptr<_Tp> __make_aligned_ptr(const _Tp* __ptr, int __alignment) noexcept
+[[nodiscard]] _CCCL_HOST_DEVICE_API __aligned_ptr<_Tp>
+__make_aligned_ptr(const _Tp* __ptr, unsigned __alignment) noexcept
 {
   const auto __raw  = reinterpret_cast<const char*>(__ptr);
   const auto __base = ::cuda::align_down(__raw, __alignment);

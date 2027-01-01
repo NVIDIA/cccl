@@ -8,13 +8,16 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// The hash algorithms are host/device functions. They load through memcpy, which is not tile code.
+
 #include <cuda/functional>
 #include <cuda/std/cstdint>
 
 #include "hash_test_helper.h"
 #include "test_macros.h"
 
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   static_assert(cuda::std::is_same_v<cuda::hash<int>, cuda::hash<int, cuda::hash_algorithm::xxhash_64>>);
 

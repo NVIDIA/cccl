@@ -23,6 +23,8 @@
 #  include <cuda/std/string>
 #endif // _LIBCUDACXX_HAS_STRING
 
+#include <nv/target>
+
 #include "test_iterators.h"
 #include "test_macros.h"
 

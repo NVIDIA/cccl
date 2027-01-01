@@ -27,6 +27,8 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 using ffloat  = cuda::fp32mp2;
@@ -66,11 +68,33 @@ static_assert(::cuda::std::is_convertible_v<long long, ffloat>);
 static_assert(::cuda::std::is_convertible_v<unsigned long long, ffloat>);
 #endif
 
+// ============================ assignment =============================
+
+// Assignment follows initialization. A double or a 64-bit integer must not reach a float
+// pair through an implicit fp64mp2 and the narrowing assignment from fp64mp2.
+static_assert(::cuda::std::is_assignable_v<ffloat&, float>);
+static_assert(::cuda::std::is_assignable_v<ffloat&, int>);
+static_assert(::cuda::std::is_assignable_v<ddouble&, double>);
+static_assert(::cuda::std::is_assignable_v<ddouble&, long long>);
+static_assert(::cuda::std::is_assignable_v<ffloat&, ddouble>, "the narrowing assignment itself stays");
+#if CCCL_FPMP_EXPLICIT_CASTS == 1
+static_assert(!::cuda::std::is_assignable_v<ffloat&, double>,
+              "fp32mp2 = double must not compile under EXPLICIT_CASTS=1, as fp32mp2 x = double does not");
+static_assert(!::cuda::std::is_assignable_v<ffloat&, long long>);
+static_assert(!::cuda::std::is_assignable_v<ffloat&, unsigned long long>);
+#else
+static_assert(::cuda::std::is_assignable_v<ffloat&, double>);
+static_assert(::cuda::std::is_assignable_v<ffloat&, long long>);
+static_assert(::cuda::std::is_assignable_v<ffloat&, unsigned long long>);
+#endif
+
 // ==================== scalar compound assignment =====================
 
-// operator+=(scalar) is gated the same way: a bare component-type parameter would
-// beat operator+=(const fpmp2&) for any narrowing source by standard conversion,
-// then accumulate a value whose low limb was already gone.
+// operator+=(scalar) takes the scalars operator+ takes, and none of them through a bare
+// component-type parameter: that would beat operator+=(const fpmp2&) for any narrowing
+// source by standard conversion, then accumulate a value whose low limb was already gone.
+// A double or a 64-bit integer added to a float pair is converted to the pair with both
+// limbs, as in the binary operator; run_test() checks the values.
 template <class _Tp, class _Up, class = void>
 inline constexpr bool has_plus_equal_v = false;
 template <class _Tp, class _Up>
@@ -80,12 +104,8 @@ inline constexpr bool
 static_assert(has_plus_equal_v<ffloat, float>);
 static_assert(has_plus_equal_v<ffloat, int>);
 static_assert(has_plus_equal_v<ddouble, double>);
-#if CCCL_FPMP_EXPLICIT_CASTS == 1
-static_assert(!has_plus_equal_v<ffloat, double>,
-              "fp32mp2 += double must not compile under EXPLICIT_CASTS=1: it would truncate to float first");
-#else
-static_assert(has_plus_equal_v<ffloat, double>);
-#endif
+static_assert(has_plus_equal_v<ffloat, double>, "fp32mp2 += double compiles, as fp32mp2 + double does");
+static_assert(has_plus_equal_v<ffloat, long long>, "fp32mp2 += int64 compiles, as fp32mp2 + int64 does");
 
 // ========================= compile-time value ========================
 
@@ -147,6 +167,24 @@ TEST_HOST_DEVICE_FUNC void run_test()
   assert(as_pair.hi() == kCast.hi());
   assert(as_pair.lo() == kCast.lo());
   assert(as_pair.lo() != 0.0f);
+
+  // Compound assignment with a double is the binary operator followed by an assignment:
+  // a run-time double reaches the float pair with both limbs. Adding it as a float would
+  // be off by the rounding error of that float, about 1e-8 here.
+  volatile double unknown = d;
+  const double rd         = unknown;
+  ffloat sum(1.5f);
+  sum += rd;
+  const ffloat binary = ffloat(1.5f) + rd;
+  assert(sum.hi() == binary.hi() && sum.lo() == binary.lo());
+  const double err = static_cast<double>(sum.hi()) + static_cast<double>(sum.lo()) - (1.5 + rd);
+  assert(err < 1e-12 && err > -1e-12);
+
+  // The same for a 64-bit integer, which a float pair does not hold exactly either.
+  ffloat isum(1.5f);
+  isum += i64;
+  const ffloat ibinary = ffloat(1.5f) + i64;
+  assert(isum.hi() == ibinary.hi() && isum.lo() == ibinary.lo());
 }
 
 int main(int, char**)

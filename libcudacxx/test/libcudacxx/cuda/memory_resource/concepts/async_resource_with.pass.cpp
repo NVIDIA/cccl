@@ -19,6 +19,8 @@
 #include <cuda/memory_resource>
 #include <cuda/std/cstdint>
 
+#include <cstddef>
+
 struct prop_with_value
 {};
 struct prop

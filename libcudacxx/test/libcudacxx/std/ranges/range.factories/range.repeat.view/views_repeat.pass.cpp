@@ -17,7 +17,6 @@
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
 #include <cuda/std/ranges>
-#include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 
 #include "MoveOnly.h"

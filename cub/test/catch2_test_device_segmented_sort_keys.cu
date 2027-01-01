@@ -3,40 +3,43 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/block/block_load.cuh>
-#include <cub/block/block_radix_rank.cuh>
-#include <cub/block/block_scan.cuh>
+#include <cub/block/block_load.cuh> // IWYU pragma: keep
+#include <cub/block/block_radix_rank.cuh> // IWYU pragma: keep
+#include <cub/block/block_scan.cuh> // IWYU pragma: keep
+#include <cub/detail/launcher/cuda_runtime.cuh> // IWYU pragma: keep
 #include <cub/device/device_segmented_sort.cuh>
-#include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh>
-#include <cub/thread/thread_load.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/dispatch_segmented_sort_lrb.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh> // IWYU pragma: keep
+#include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 #include <cub/util_type.cuh>
-#include <cub/warp/warp_load.cuh>
-#include <cub/warp/warp_store.cuh>
+#include <cub/warp/warp_load.cuh> // IWYU pragma: keep
+#include <cub/warp/warp_store.cuh> // IWYU pragma: keep
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
+#include <thrust/memory.h> // IWYU pragma: keep
 
-#include <cuda/cmath>
-#include <cuda/devices>
-#include <cuda/execution.tune.h>
-#include <cuda/iterator>
-#include <cuda/std/limits>
-#include <cuda/std/type_traits>
+#include <cuda/cmath> // IWYU pragma: keep
+#include <cuda/devices> // IWYU pragma: keep
+#include <cuda/execution.tune.h> // IWYU pragma: keep
+#include <cuda/iterator> // IWYU pragma: keep
+#include <cuda/std/limits> // IWYU pragma: keep
+#include <cuda/std/type_traits> // IWYU pragma: keep
 
-#include <algorithm>
-#include <cstddef>
+#include <algorithm> // IWYU pragma: keep
+#include <cstddef> // IWYU pragma: keep
 #include <cstdint>
-#include <functional>
+#include <functional> // IWYU pragma: keep
 
-#include "catch2_radix_sort_helper.cuh"
+#include "catch2_radix_sort_helper.cuh" // IWYU pragma: keep
 #include "catch2_segmented_sort_helper.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
-#include <c2h/bfloat16.cuh>
-#include <c2h/catch2_allocation_failure.h>
+#include <c2h/bfloat16.cuh> // IWYU pragma: keep
+#include <c2h/catch2_allocation_failure.h> // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
-#include <c2h/half.cuh>
-#include <c2h/vector_generators.h>
+#include <c2h/half.cuh> // IWYU pragma: keep
+#include <c2h/vector_generators.h> // IWYU pragma: keep
 
 // FIXME: Graph launch disabled, algorithm syncs internally. WAR exists for device-launch, figure out how to enable for
 // graph launch.
@@ -256,12 +259,21 @@ try
   constexpr auto selected_algorithm = c2h::get<1, TestType>::value;
   INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
 
-  if constexpr (selected_algorithm == test_algorithm::lrb)
+  if constexpr (selected_algorithm == test_algorithm::lrb && !test_host_launch)
   {
-    SKIP("The internal LRB backend does not yet support more than UINT_MAX segments.");
+    SKIP("The internal LRB backend currently supports only host launches.");
   }
   else
   {
+    if constexpr (selected_algorithm == test_algorithm::lrb)
+    {
+      cuda::compute_capability cc{};
+      REQUIRE(cudaSuccess == CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY{}.PtxComputeCap(cc));
+      if (!cub::detail::segmented_sort_lrb::can_use_lrb<cuda::std::uint8_t>(cc))
+      {
+        SKIP("The internal LRB backend requires a compiled SM90-or-newer target.");
+      }
+    }
     using key_t              = cuda::std::uint8_t; // minimize memory footprint to support a wider range of GPUs
     using segment_offset_t   = std::int64_t;
     using offset_t           = c2h::get<0, TestType>;
@@ -286,13 +298,26 @@ try
       cuda::counting_iterator(std::size_t{0}),
       segment_iterator_t{num_empty_segments, num_segments, segment_size, num_items});
 
-    stable_sort_keys(
-      thrust::raw_pointer_cast(in_keys.data()),
-      thrust::raw_pointer_cast(out_keys.data()),
-      static_cast<offset_t>(num_items),
-      static_cast<segment_offset_t>(num_segments),
-      offsets,
-      offsets + 1);
+    if constexpr (selected_algorithm == test_algorithm::lrb)
+    {
+      launch(lrb_sort_launcher_t<cub::SortOrder::Ascending>{},
+             thrust::raw_pointer_cast(in_keys.data()),
+             thrust::raw_pointer_cast(out_keys.data()),
+             static_cast<cuda::std::int64_t>(num_items),
+             num_segments,
+             offsets,
+             offsets + 1);
+    }
+    else
+    {
+      stable_sort_keys(
+        thrust::raw_pointer_cast(in_keys.data()),
+        thrust::raw_pointer_cast(out_keys.data()),
+        static_cast<offset_t>(num_items),
+        static_cast<segment_offset_t>(num_segments),
+        offsets,
+        offsets + 1);
+    }
 
     // Verify the keys are sorted correctly
     verification_helper.verify_sorted(out_keys, offsets + num_empty_segments, num_segments - num_empty_segments);
@@ -356,7 +381,7 @@ try
              thrust::raw_pointer_cast(in_keys.data()),
              thrust::raw_pointer_cast(out_keys.data()),
              static_cast<cuda::std::int64_t>(num_items),
-             static_cast<unsigned>(num_segments),
+             num_segments,
              thrust::raw_pointer_cast(offsets.data()),
              offsets.cbegin() + 1);
     }

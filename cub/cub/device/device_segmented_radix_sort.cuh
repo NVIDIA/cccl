@@ -136,7 +136,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_radix_sort.cuh>
+  //!    #include <cub/device/device_segmented_radix_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for sorting data
   //!    int  num_items;          // e.g., 7
@@ -332,7 +332,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_radix_sort.cuh>
+  //!    #include <cub/device/device_segmented_radix_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -812,7 +812,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_radix_sort.cuh>
+  //!    #include <cub/device/device_segmented_radix_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -1014,7 +1014,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_radix_sort.cuh>
+  //!    #include <cub/device/device_segmented_radix_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -1499,8 +1499,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_radix_sort.cuh>
+  //!    #include <cub/device/device_segmented_radix_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -1679,8 +1678,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_radix_sort.cuh>
+  //!    #include <cub/device/device_segmented_radix_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // sorting data
@@ -2130,8 +2128,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_radix_sort.cuh>
+  //!    #include <cub/device/device_segmented_radix_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -2310,8 +2307,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_radix_sort.cuh>
+  //!    #include <cub/device/device_segmented_radix_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data

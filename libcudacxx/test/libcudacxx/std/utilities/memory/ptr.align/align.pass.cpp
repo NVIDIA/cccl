@@ -18,6 +18,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/cstddef>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 #if _CCCL_CUDA_COMPILATION()

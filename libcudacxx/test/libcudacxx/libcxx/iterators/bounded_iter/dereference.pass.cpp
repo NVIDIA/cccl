@@ -16,6 +16,7 @@
 
 // ADDITIONAL_COMPILE_DEFINITIONS: _CCCL_ENABLE_ASSERTIONS
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
 #include "check_assertion.h"

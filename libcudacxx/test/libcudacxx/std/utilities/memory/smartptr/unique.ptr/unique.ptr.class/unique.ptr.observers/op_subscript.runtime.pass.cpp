@@ -19,7 +19,6 @@
 
 #include <cuda/std/__memory_>
 #include <cuda/std/cassert>
-#include <cuda/std/type_traits>
 
 // TODO: Move TEST_IS_CONSTANT_EVALUATED_CXX23() into it's own header
 #include "test_macros.h"

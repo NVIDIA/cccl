@@ -19,6 +19,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/variant>
 
+#include <nv/target>
+
 #include "test_macros.h"
 #include "variant_test_helpers.h"
 

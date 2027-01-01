@@ -21,6 +21,8 @@
 // %FILECHECK% PREFIX_COMBINE non_block,acquire
 // clang-format on
 
+#include <cuda/std/cstddef>
+
 #include "atomic_codegen_helpers.h"
 
 extern "C" __device__ auto atomic_codegen_test(TEMPLATE<TYPE, SCOPE>& atom, cuda::std::ptrdiff_t value)

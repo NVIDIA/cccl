@@ -7,10 +7,10 @@
 #include <cub/util_type.cuh>
 
 #include <thrust/memory.h>
-#include <thrust/scatter.h>
+#include <thrust/scatter.h> // IWYU pragma: keep
 #include <thrust/transform.h>
 
-#include <cuda/iterator>
+#include <cuda/iterator> // IWYU pragma: keep
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
@@ -26,7 +26,7 @@
 #include "cub_test_macros.h"
 #include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
-#include <c2h/extended_types.h>
+#include <c2h/extended_types.h> // IWYU pragma: keep
 #include <c2h/vector_generators.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
@@ -466,7 +466,7 @@ void do_large_offset_test(std::size_t num_items)
     large_array_sort_helper<KeyT> arrays;
     arrays.initialize_for_unstable_key_sort(C2H_SEED(1), num_items, is_descending);
 
-    TIME(c2h::cpu_timer timer);
+    detail::debug_timer timer;
 
     double_buffer_sort_t action(is_descending);
     action.initialize();
@@ -478,7 +478,7 @@ void do_large_offset_test(std::size_t num_items)
 
     auto& sorted_keys = arrays.keys_buffer.selector == 0 ? arrays.keys_in : arrays.keys_out;
 
-    TIME(timer.print_elapsed_seconds_and_reset("Device sort"));
+    timer.print_elapsed_seconds_and_reset("Device sort");
 
     arrays.verify_unstable_key_sort(num_items, is_descending, sorted_keys);
   }

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include <cub/agent/agent_batch_memcpy.cuh>
-#include <cub/device/device_memcpy.cuh>
 
 #include <thrust/memory.h>
 

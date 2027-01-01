@@ -10,6 +10,8 @@
 
 #include <cuda/__cmath/ceil_div.h>
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
