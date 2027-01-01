@@ -15,15 +15,19 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_device.cuh>
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h>
-
+#include <cuda/buffer>
 #include <cuda/std/functional>
 
 #include <cstddef>
 
+#include <driver_types.h>
+
+#include "catch2_test_reduce_by_key.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 using namespace cub;
 
@@ -45,6 +49,8 @@ struct my_policy_hub
 
 CUB_TEST("DispatchReduceByKey::Dispatch: custom policy hub", "[reduce_by_key][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using key_t          = int;
   using value_t        = int;
   using offset_t       = int;
@@ -52,17 +58,17 @@ CUB_TEST("DispatchReduceByKey::Dispatch: custom policy hub", "[reduce_by_key][de
   using reduction_op_t = cuda::std::plus<>;
   using accum_t        = cuda::std::__accumulator_t<reduction_op_t, value_t, value_t>;
 
-  const c2h::host_vector<key_t> h_keys_in{1, 1, 2, 2, 2, 3, 3};
-  const c2h::host_vector<value_t> h_values_in{1, 2, 3, 4, 5, 6, 7};
+  const auto h_keys_in   = c2h::make_host_buffer<key_t>(stream, {1, 1, 2, 2, 2, 3, 3});
+  const auto h_values_in = c2h::make_host_buffer<value_t>(stream, {1, 2, 3, 4, 5, 6, 7});
 
-  c2h::device_vector<key_t> d_keys_in     = h_keys_in;
-  c2h::device_vector<value_t> d_values_in = h_values_in;
-  c2h::device_vector<key_t> d_keys_out(h_keys_in.size());
-  c2h::device_vector<value_t> d_aggregates_out(h_values_in.size());
-  c2h::device_vector<offset_t> d_num_runs(1);
+  auto d_keys_in        = c2h::make_device_buffer<key_t>(stream, h_keys_in);
+  auto d_values_in      = c2h::make_device_buffer<value_t>(stream, h_values_in);
+  auto d_keys_out       = c2h::make_device_buffer<key_t>(stream, h_keys_in.size(), cuda::no_init);
+  auto d_aggregates_out = c2h::make_device_buffer<value_t>(stream, h_values_in.size(), cuda::no_init);
+  auto d_num_runs       = c2h::make_device_buffer<offset_t>(stream, 1, cuda::no_init);
 
-  const c2h::host_vector<key_t> expected_keys{1, 2, 3};
-  const c2h::host_vector<value_t> expected_values{3, 12, 13};
+  const auto expected_keys   = c2h::make_host_buffer<key_t>(stream, {1, 2, 3});
+  const auto expected_values = c2h::make_host_buffer<value_t>(stream, {3, 12, 13});
 
   using policy_hub_t = my_policy_hub<reduction_op_t, accum_t, key_t>;
   using dispatch_t   = cub::DispatchReduceByKey<
@@ -83,35 +89,32 @@ CUB_TEST("DispatchReduceByKey::Dispatch: custom policy hub", "[reduce_by_key][de
     == dispatch_t::Dispatch(
       nullptr,
       temp_size,
-      thrust::raw_pointer_cast(d_keys_in.data()),
-      thrust::raw_pointer_cast(d_keys_out.data()),
-      thrust::raw_pointer_cast(d_values_in.data()),
-      thrust::raw_pointer_cast(d_aggregates_out.data()),
-      thrust::raw_pointer_cast(d_num_runs.data()),
+      d_keys_in.data(),
+      d_keys_out.data(),
+      d_values_in.data(),
+      d_aggregates_out.data(),
+      d_num_runs.data(),
       equality_op_t{},
       reduction_op_t{},
       static_cast<offset_t>(h_keys_in.size()),
-      /* stream */ nullptr));
-  c2h::device_vector<unsigned char> temp_storage(temp_size, thrust::no_init);
+      stream.get()));
+  auto temp_storage = c2h::make_device_buffer<unsigned char>(stream, temp_size, cuda::no_init);
   REQUIRE(
     cudaSuccess
     == dispatch_t::Dispatch(
-      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_storage.data(),
       temp_size,
-      thrust::raw_pointer_cast(d_keys_in.data()),
-      thrust::raw_pointer_cast(d_keys_out.data()),
-      thrust::raw_pointer_cast(d_values_in.data()),
-      thrust::raw_pointer_cast(d_aggregates_out.data()),
-      thrust::raw_pointer_cast(d_num_runs.data()),
+      d_keys_in.data(),
+      d_keys_out.data(),
+      d_values_in.data(),
+      d_aggregates_out.data(),
+      d_num_runs.data(),
       equality_op_t{},
       reduction_op_t{},
       static_cast<offset_t>(h_keys_in.size()),
-      /* stream */ nullptr));
+      stream.get()));
 
-  const auto num_runs = static_cast<std::size_t>(d_num_runs[0]);
-  d_keys_out.resize(num_runs);
-  d_aggregates_out.resize(num_runs);
-
-  REQUIRE(d_keys_out == expected_keys);
-  REQUIRE(d_aggregates_out == expected_values);
+  REQUIRE(c2h::read_single(stream, d_num_runs) == static_cast<offset_t>(expected_keys.size()));
+  check_reduce_by_key_prefix(stream, d_keys_out, expected_keys);
+  check_reduce_by_key_prefix(stream, d_aggregates_out, expected_values);
 }

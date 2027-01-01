@@ -5,29 +5,42 @@
 
 #include <cub/device/device_reduce.cuh>
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h>
-
-#include <cuda/__cccl_config>
+#include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
+#include <cuda/std/utility>
 
 #include <cstdint>
 #include <tuple>
 
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
+#include "catch2_test_numeric_helpers.cuh"
+#include "catch2_test_reduce_by_key.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
 #include <c2h/custom_type.h>
+#include <c2h/device_and_stream.h>
 #include <c2h/extended_types.h> // IWYU pragma: keep
-#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::ReduceByKey, device_reduce_by_key);
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 // %PARAM% TEST_TYPES types 0:1:2:3
+
+#if TEST_TYPES == 0
+#  include <device_atomic_functions.h>
+#endif // TEST_TYPES == 0
+
+#if TEST_TYPES == 2
+#  include <cuda/__cccl_config>
+
+#  include <vector_types.h>
+#endif // TEST_TYPES == 2
 
 // List of types to test
 using custom_t =
@@ -66,6 +79,8 @@ type_triple<custom_t>
 
 CUB_TEST("Device reduce-by-key works", "[by_key][reduce][device]", CUB_SMALL, full_type_list)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using params   = params_t<TestType>;
   using value_t  = typename params::item_t;
   using output_t = typename params::output_t;
@@ -89,53 +104,49 @@ CUB_TEST("Device reduce-by-key works", "[by_key][reduce][device]", CUB_SMALL, fu
     GENERATE_COPY(table<offset_t, offset_t>({{1, 1}, {1, num_items}, {num_items, num_items}}));
   INFO("Test seg_size_range: [" << std::get<0>(seg_size_range) << ", " << std::get<1>(seg_size_range) << "]");
 
-  // Generate input segments
-  const c2h::device_vector<offset_t> segment_offsets = c2h::gen_uniform_offsets<offset_t>(
-    C2H_SEED(1), num_items, std::get<0>(seg_size_range), std::get<1>(seg_size_range));
-
-  // Get array of keys from segment offsets
-  const offset_t num_segments = static_cast<offset_t>(segment_offsets.size() - 1);
-  c2h::device_vector<key_t> segment_keys(num_items);
-  c2h::init_key_segments(segment_offsets, segment_keys);
-  auto d_keys_it = thrust::raw_pointer_cast(segment_keys.data());
+  // Generate offsets and keys, retaining host copies for the reference computation.
+  const auto offsets = c2h::gen_uniform_offsets_buffers<offset_t>(
+    stream, C2H_SEED(1), num_items, std::get<0>(seg_size_range), std::get<1>(seg_size_range));
+  const offset_t num_segments = static_cast<offset_t>(offsets.size() - 1);
+  auto keys                   = make_reduce_by_key_keys<key_t>(stream, offsets.h_items);
 
   // Generate input data
-  c2h::device_vector<value_t> in_values(num_items);
-  c2h::gen(C2H_SEED(2), in_values);
-  auto d_values_it = thrust::raw_pointer_cast(in_values.data());
+  auto values = c2h::gen_buffers<value_t>(stream, C2H_SEED(2), num_items);
 
   SECTION("sum")
   {
     using op_t = cuda::std::plus<>;
 
     // Binary reduction operator
-    auto reduction_op = unwrap_op(reference_extended_fp(d_values_it), op_t{});
+    auto reduction_op = unwrap_op(reference_extended_fp(values.d_items.data()), op_t{});
 
     // Prepare verification data
-    using accum_t = cuda::std::__accumulator_t<op_t, value_t, output_t>;
-    c2h::host_vector<output_t> expected_result(num_segments);
-    compute_segmented_problem_reference(in_values, segment_offsets, reduction_op, accum_t{}, expected_result.begin());
-    const c2h::host_vector<key_t> expected_keys = compute_unique_keys_reference(segment_keys);
+    using accum_t        = cuda::std::__accumulator_t<op_t, value_t, output_t>;
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_segments, cuda::no_init);
+    compute_reduce_by_key_reference(
+      values.h_items.cbegin(), offsets.h_items, reduction_op, accum_t{}, expected_result.begin());
+    auto expected_keys  = c2h::make_host_buffer<key_t>(stream, num_segments, cuda::no_init);
+    const auto keys_end = compute_unique_keys_reference(keys.h_items.cbegin(), keys.size(), expected_keys.begin());
+    REQUIRE(keys_end == expected_keys.end());
 
     // Run test
-    c2h::device_vector<offset_t> num_unique_keys(1);
-    c2h::device_vector<key_t> out_unique_keys(num_segments);
-    c2h::device_vector<output_t> out_result(num_segments);
-    auto d_out_it      = thrust::raw_pointer_cast(out_result.data());
-    auto d_keys_out_it = thrust::raw_pointer_cast(out_unique_keys.data());
+    auto num_unique_keys = c2h::make_device_buffer<offset_t>(stream, 1, cuda::no_init);
+    auto out_unique_keys = c2h::make_device_buffer<key_t>(stream, num_segments, cuda::no_init);
+    auto out_result      = c2h::make_device_buffer<output_t>(stream, num_segments, cuda::no_init);
     device_reduce_by_key(
-      d_keys_it,
-      d_keys_out_it,
-      unwrap_it(d_values_it),
-      unwrap_it(d_out_it),
-      thrust::raw_pointer_cast(num_unique_keys.data()),
+      keys.d_items.data(),
+      out_unique_keys.data(),
+      unwrap_it(values.d_items.data()),
+      unwrap_it(out_result.data()),
+      num_unique_keys.data(),
       reduction_op,
-      num_items);
+      num_items,
+      stream);
 
     // Verify result
-    REQUIRE(num_segments == num_unique_keys[0]);
-    REQUIRE(expected_result == out_result);
-    REQUIRE(expected_keys == out_unique_keys);
+    REQUIRE(num_segments == c2h::read_single(stream, num_unique_keys));
+    REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
+    REQUIRE_THAT_QUIET(out_unique_keys, c2h::Equals(stream, expected_keys));
   }
 
   SECTION("min")
@@ -143,30 +154,35 @@ CUB_TEST("Device reduce-by-key works", "[by_key][reduce][device]", CUB_SMALL, fu
     using op_t = cuda::minimum<>;
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_segments);
-    compute_segmented_problem_reference(
-      in_values, segment_offsets, op_t{}, cuda::std::numeric_limits<value_t>::max(), expected_result.begin());
-    const c2h::host_vector<key_t> expected_keys = compute_unique_keys_reference(segment_keys);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_segments, cuda::no_init);
+    compute_reduce_by_key_reference(
+      values.h_items.cbegin(),
+      offsets.h_items,
+      op_t{},
+      cuda::std::numeric_limits<value_t>::max(),
+      expected_result.begin());
+    auto expected_keys  = c2h::make_host_buffer<key_t>(stream, num_segments, cuda::no_init);
+    const auto keys_end = compute_unique_keys_reference(keys.h_items.cbegin(), keys.size(), expected_keys.begin());
+    REQUIRE(keys_end == expected_keys.end());
 
     // Run test
-    c2h::device_vector<offset_t> num_unique_keys(1);
-    c2h::device_vector<key_t> out_unique_keys(num_segments);
-    c2h::device_vector<output_t> out_result(num_segments);
-    auto d_result_out_it = thrust::raw_pointer_cast(out_result.data());
-    auto d_keys_out_it   = thrust::raw_pointer_cast(out_unique_keys.data());
+    auto num_unique_keys = c2h::make_device_buffer<offset_t>(stream, 1, cuda::no_init);
+    auto out_unique_keys = c2h::make_device_buffer<key_t>(stream, num_segments, cuda::no_init);
+    auto out_result      = c2h::make_device_buffer<output_t>(stream, num_segments, cuda::no_init);
     device_reduce_by_key(
-      d_keys_it,
-      d_keys_out_it,
-      unwrap_it(d_values_it),
-      unwrap_it(d_result_out_it),
-      thrust::raw_pointer_cast(num_unique_keys.data()),
+      keys.d_items.data(),
+      out_unique_keys.data(),
+      unwrap_it(values.d_items.data()),
+      unwrap_it(out_result.data()),
+      num_unique_keys.data(),
       op_t{},
-      num_items);
+      num_items,
+      stream);
 
     // Verify result
-    REQUIRE(num_segments == num_unique_keys[0]);
-    REQUIRE(expected_result == out_result);
-    REQUIRE(expected_keys == out_unique_keys);
+    REQUIRE(num_segments == c2h::read_single(stream, num_unique_keys));
+    REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
+    REQUIRE_THAT_QUIET(out_unique_keys, c2h::Equals(stream, expected_keys));
   }
 }
 
@@ -175,28 +191,31 @@ CUB_TEST_CASE("Device reduce-by-key compares keys before converting them to the 
               "[by_key][reduce][device]",
               CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   // 1, 257 and 513 are all 1 when truncated to uint8_t, but differ as int
-  const c2h::device_vector<int> keys_in{1, 257, 513, 2, 2};
-  const c2h::device_vector<int> values_in{1, 1, 1, 1, 1};
-  const int num_items = static_cast<int>(keys_in.size());
+  const auto keys_in   = c2h::make_device_buffer<int>(stream, {1, 257, 513, 2, 2});
+  const auto values_in = c2h::make_device_buffer<int>(stream, {1, 1, 1, 1, 1});
+  const int num_items  = static_cast<int>(keys_in.size());
 
-  c2h::device_vector<std::uint8_t> keys_out(num_items, thrust::no_init);
-  c2h::device_vector<int> values_out(num_items, thrust::no_init);
-  c2h::device_vector<int> num_unique_keys(1);
+  auto keys_out        = c2h::make_device_buffer<std::uint8_t>(stream, num_items, cuda::no_init);
+  auto values_out      = c2h::make_device_buffer<int>(stream, num_items, cuda::no_init);
+  auto num_unique_keys = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
   device_reduce_by_key(
-    thrust::raw_pointer_cast(keys_in.data()),
-    thrust::raw_pointer_cast(keys_out.data()),
-    thrust::raw_pointer_cast(values_in.data()),
-    thrust::raw_pointer_cast(values_out.data()),
-    thrust::raw_pointer_cast(num_unique_keys.data()),
+    keys_in.data(),
+    keys_out.data(),
+    values_in.data(),
+    values_out.data(),
+    num_unique_keys.data(),
     cuda::std::plus<>{},
-    num_items);
+    num_items,
+    stream);
 
-  REQUIRE(num_unique_keys[0] == 4);
-  keys_out.resize(4);
-  values_out.resize(4);
-  REQUIRE(keys_out == c2h::device_vector<std::uint8_t>{1, 1, 1, 2});
-  REQUIRE(values_out == c2h::device_vector<int>{1, 1, 1, 2});
+  REQUIRE(c2h::read_single(stream, num_unique_keys) == 4);
+  const auto expected_keys   = c2h::make_host_buffer<std::uint8_t>(stream, {1, 1, 1, 2});
+  const auto expected_values = c2h::make_host_buffer<int>(stream, {1, 1, 1, 2});
+  check_reduce_by_key_prefix(stream, keys_out, expected_keys);
+  check_reduce_by_key_prefix(stream, values_out, expected_values);
 }
 
 #if TEST_TYPES == 0
@@ -233,12 +252,14 @@ CUB_TEST_CASE("Device reduce-by-key does not invoke reduction op on uninitialize
               "[by_key][reduce][device]",
               CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   const int num_items = GENERATE(1, 37, 1000, 5000);
   INFO("Test num_items: " << num_items);
 
-  c2h::host_vector<int> h_keys(num_items, thrust::no_init);
-  c2h::host_vector<int> h_data(num_items, thrust::no_init);
-  c2h::host_vector<std::int64_t> h_values(num_items, thrust::no_init);
+  auto h_keys   = c2h::make_host_buffer<int>(stream, num_items, cuda::no_init);
+  auto h_data   = c2h::make_host_buffer<int>(stream, num_items, cuda::no_init);
+  auto h_values = c2h::make_host_buffer<std::int64_t>(stream, num_items, cuda::no_init);
   for (int i = 0; i < num_items; ++i)
   {
     h_keys[i]   = i / 7;
@@ -246,10 +267,10 @@ CUB_TEST_CASE("Device reduce-by-key does not invoke reduction op on uninitialize
     h_values[i] = i;
   }
 
-  c2h::host_vector<int> expected_keys;
-  c2h::host_vector<std::int64_t> expected_aggregates;
-  expected_keys.reserve((num_items + 6) / 7);
-  expected_aggregates.reserve((num_items + 6) / 7);
+  const int expected_num_runs = (num_items + 6) / 7;
+  auto expected_keys          = c2h::make_host_buffer<int>(stream, expected_num_runs, cuda::no_init);
+  auto expected_aggregates    = c2h::make_host_buffer<std::int64_t>(stream, expected_num_runs, cuda::no_init);
+  int run                     = 0;
   for (int i = 0; i < num_items;)
   {
     std::int64_t best = i;
@@ -261,58 +282,55 @@ CUB_TEST_CASE("Device reduce-by-key does not invoke reduction op on uninitialize
         best = j;
       }
     }
-    expected_keys.push_back(h_keys[i]);
-    expected_aggregates.push_back(best);
+    expected_keys[run]       = h_keys[i];
+    expected_aggregates[run] = best;
+    ++run;
     i = j;
   }
-  const int expected_num_runs = static_cast<int>(expected_keys.size());
+  REQUIRE(run == expected_num_runs);
 
-  const c2h::device_vector<int> keys_in          = h_keys;
-  const c2h::device_vector<int> data             = h_data;
-  const c2h::device_vector<std::int64_t> vals_in = h_values;
+  const auto keys_in = c2h::make_device_buffer<int>(stream, cuda::std::as_const(h_keys));
+  const auto data    = c2h::make_device_buffer<int>(stream, cuda::std::as_const(h_data));
+  const auto vals_in = c2h::make_device_buffer<std::int64_t>(stream, cuda::std::as_const(h_values));
 
-  c2h::device_vector<int> keys_out(num_items, thrust::no_init);
-  c2h::device_vector<std::int64_t> aggs_out(num_items, thrust::no_init);
-  c2h::device_vector<int> num_unique_keys(1);
+  auto keys_out        = c2h::make_device_buffer<int>(stream, num_items, cuda::no_init);
+  auto aggs_out        = c2h::make_device_buffer<std::int64_t>(stream, num_items, cuda::no_init);
+  auto num_unique_keys = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
   SECTION("checked bounds")
   {
-    c2h::device_vector<unsigned int> oob_calls(1, 0u);
+    auto oob_calls = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
     device_reduce_by_key(
-      thrust::raw_pointer_cast(keys_in.data()),
-      thrust::raw_pointer_cast(keys_out.data()),
-      thrust::raw_pointer_cast(vals_in.data()),
-      thrust::raw_pointer_cast(aggs_out.data()),
-      thrust::raw_pointer_cast(num_unique_keys.data()),
-      checked_argmin_op{thrust::raw_pointer_cast(data.data()),
-                        static_cast<std::int64_t>(num_items),
-                        thrust::raw_pointer_cast(oob_calls.data())},
-      num_items);
+      keys_in.data(),
+      keys_out.data(),
+      vals_in.data(),
+      aggs_out.data(),
+      num_unique_keys.data(),
+      checked_argmin_op{data.data(), static_cast<std::int64_t>(num_items), oob_calls.data()},
+      num_items,
+      stream);
 
-    REQUIRE(oob_calls[0] == 0u);
-    REQUIRE(num_unique_keys[0] == expected_num_runs);
-    keys_out.resize(expected_num_runs);
-    aggs_out.resize(expected_num_runs);
-    REQUIRE(keys_out == expected_keys);
-    REQUIRE(aggs_out == expected_aggregates);
+    REQUIRE(c2h::read_single(stream, oob_calls) == 0u);
+    REQUIRE(c2h::read_single(stream, num_unique_keys) == expected_num_runs);
+    check_reduce_by_key_prefix(stream, keys_out, expected_keys);
+    check_reduce_by_key_prefix(stream, aggs_out, expected_aggregates);
   }
 
   SECTION("direct indexing")
   {
     device_reduce_by_key(
-      thrust::raw_pointer_cast(keys_in.data()),
-      thrust::raw_pointer_cast(keys_out.data()),
-      thrust::raw_pointer_cast(vals_in.data()),
-      thrust::raw_pointer_cast(aggs_out.data()),
-      thrust::raw_pointer_cast(num_unique_keys.data()),
-      argmin_op{thrust::raw_pointer_cast(data.data())},
-      num_items);
+      keys_in.data(),
+      keys_out.data(),
+      vals_in.data(),
+      aggs_out.data(),
+      num_unique_keys.data(),
+      argmin_op{data.data()},
+      num_items,
+      stream);
 
-    REQUIRE(num_unique_keys[0] == expected_num_runs);
-    keys_out.resize(expected_num_runs);
-    aggs_out.resize(expected_num_runs);
-    REQUIRE(keys_out == expected_keys);
-    REQUIRE(aggs_out == expected_aggregates);
+    REQUIRE(c2h::read_single(stream, num_unique_keys) == expected_num_runs);
+    check_reduce_by_key_prefix(stream, keys_out, expected_keys);
+    check_reduce_by_key_prefix(stream, aggs_out, expected_aggregates);
   }
 }
 #endif // TEST_TYPES == 0
