@@ -8,56 +8,64 @@
 #include <cub/device/dispatch/dispatch_common.cuh> // IWYU pragma: keep
 #include <cub/device/dispatch/tuning/tuning_select_if.cuh> // IWYU pragma: keep
 
-#include <thrust/count.h>
-#include <thrust/device_vector.h>
-#include <thrust/equal.h>
-#include <thrust/memory.h>
-#include <thrust/partition.h> // IWYU pragma: keep
+#include <thrust/device_ptr.h>
 
-#include <cuda/devices>
+#include <cuda/__cccl_config>
+#include <cuda/buffer>
 #include <cuda/iterator>
-#include <cuda/std/execution>
 #include <cuda/std/limits>
+#include <cuda/stream>
 
 #include <algorithm>
 #include <cstddef> // IWYU pragma: keep
 #include <cstdint>
 
+#include <vector_types.h>
+
 #include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_device_select_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector_generators.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/custom_type.h>
+#include <c2h/device_and_stream.h>
+#include <catch2/matchers/catch_matchers_range_equals.hpp>
 
 template <class T, class FlagT>
-static c2h::host_vector<T> get_reference(const c2h::device_vector<T>& in, const c2h::device_vector<FlagT>& flags)
+static cuda::host_buffer<T>
+get_reference(cuda::stream_ref stream, const cuda::host_buffer<T>& in, const cuda::host_buffer<FlagT>& flags)
 {
   struct selector
   {
-    const T* ref_begin      = nullptr;
-    const FlagT* flag_begin = nullptr;
-
-    constexpr selector(const T* ref, const FlagT* flag) noexcept
-        : ref_begin(ref)
-        , flag_begin(flag)
-    {}
+    const T* ref_begin;
+    const FlagT* flag_begin;
 
     bool operator()(const T& val) const
     {
-      const auto pos = &val - ref_begin;
-      return static_cast<bool>(flag_begin[pos]);
+      return static_cast<bool>(flag_begin[&val - ref_begin]);
     }
   };
 
-  c2h::host_vector<T> reference   = in;
-  c2h::host_vector<FlagT> h_flags = flags;
-
-  const selector pred{thrust::raw_pointer_cast(reference.data()), thrust::raw_pointer_cast(h_flags.data())};
-  const auto boundary = std::stable_partition(reference.begin(), reference.end(), pred);
-  reference.erase(boundary, reference.end());
+  const auto num_selected = std::count_if(flags.begin(), flags.end(), [](const FlagT& flag) {
+    return static_cast<bool>(flag);
+  });
+  auto reference          = c2h::make_host_buffer<T>(stream, static_cast<std::size_t>(num_selected), cuda::no_init);
+  std::copy_if(in.begin(), in.end(), reference.begin(), selector{in.data(), flags.data()});
   return reference;
+}
+
+template <typename T, typename U>
+void require_flagged_output(
+  cuda::stream_ref stream, const cuda::device_buffer<T>& output, const cuda::host_buffer<U>& reference)
+{
+  // Custom environments may select the default stream, which does not identify its device.
+  auto actual = c2h::make_host_buffer<T>(stream, c2h::current_device(), reference.size(), cuda::no_init);
+  c2h::copy_to_host(stream, output.first(reference.size()), actual);
+  REQUIRE_THAT_QUIET(actual, Catch::Matchers::RangeEquals(reference));
 }
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSelect::Flagged, select_flagged);
@@ -97,87 +105,89 @@ using types =
 
 CUB_TEST("DeviceSelect::Flagged can run with empty input", "[device][select_flagged]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   constexpr int num_items = 0;
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::device_vector<int> flags(num_items);
+  const auto in           = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  auto out                = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  const auto flags        = c2h::make_device_buffer<int>(stream, num_items, 0);
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 42);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 42);
 
-  select_flagged(in.begin(), flags.begin(), out.begin(), d_num_selected_out, num_items);
+  select_flagged(in.data(), flags.data(), out.data(), num_selected_out.data(), num_items, stream);
 
-  REQUIRE(num_selected_out[0] == 0);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == 0);
 }
 
 CUB_TEST("DeviceSelect::Flagged handles all matched", "[device][select_flagged]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  const auto input    = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
 
-  c2h::device_vector<int> flags(num_items, 1);
+  const auto flags = c2h::make_device_buffer<int>(stream, num_items, 1);
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
-  select_flagged(in.begin(), flags.begin(), out.begin(), d_num_selected_out, num_items);
+  select_flagged(in.data(), flags.data(), out.data(), num_selected_out.data(), num_items, stream);
 
-  REQUIRE(num_selected_out[0] == num_items);
-  REQUIRE(out == in);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == num_items);
+  REQUIRE_THAT_QUIET(out, c2h::Equals(stream, input.h_items));
 }
 
 CUB_TEST("DeviceSelect::Flagged handles no matched", "[device][select_flagged]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(0);
-  c2h::gen(C2H_SEED(2), in);
+  auto out            = c2h::make_device_buffer<type>(stream, 0, cuda::no_init);
+  const auto input    = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
 
-  c2h::device_vector<int> flags(num_items, 0);
+  const auto flags = c2h::make_device_buffer<int>(stream, num_items, 0);
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
-  select_flagged(in.begin(), flags.begin(), out.begin(), d_num_selected_out, num_items);
+  select_flagged(in.data(), flags.data(), out.data(), num_selected_out.data(), num_items, stream);
 
-  REQUIRE(num_selected_out[0] == 0);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == 0);
 }
 
 CUB_TEST("DeviceSelect::Flagged does not change input", "[device][select_flagged]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  const auto input    = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
 
-  c2h::device_vector<int> flags(num_items);
-  c2h::gen(C2H_SEED(1), flags, 0, 1);
-  const int num_selected = static_cast<int>(thrust::count(c2h::device_policy, flags.begin(), flags.end(), 1));
+  const auto flag_input = c2h::gen_buffers<int>(stream, C2H_SEED(1), num_items, 0, 1);
+  const auto& flags     = flag_input.d_items;
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
-  // copy input first
-  const c2h::device_vector<type> reference = in;
+  const int num_selected = static_cast<int>(std::count(flag_input.h_items.begin(), flag_input.h_items.end(), 1));
 
-  select_flagged(in.begin(), flags.begin(), out.begin(), d_num_selected_out, num_items);
+  select_flagged(in.data(), flags.data(), out.data(), num_selected_out.data(), num_items, stream);
 
-  REQUIRE(num_selected == num_selected_out[0]);
-  REQUIRE(reference == in);
+  REQUIRE(num_selected == c2h::read_single(stream, num_selected_out));
+  REQUIRE_THAT_QUIET(in, c2h::Equals(stream, input.h_items));
 }
 
 CUB_TEST("DeviceSelect::Flagged is stable",
@@ -185,87 +195,104 @@ CUB_TEST("DeviceSelect::Flagged is stable",
          CUB_SMALL,
          c2h::type_list<c2h::custom_type_t<c2h::equal_comparable_t>>)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  const auto input    = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
 
-  c2h::device_vector<int> flags(num_items);
-  c2h::gen(C2H_SEED(1), flags, 0, 1);
-  const int num_selected = static_cast<int>(thrust::count(c2h::device_policy, flags.begin(), flags.end(), 1));
-  const c2h::host_vector<type> reference = get_reference(in, flags);
+  const auto flag_input  = c2h::gen_buffers<int>(stream, C2H_SEED(1), num_items, 0, 1);
+  const auto& flags      = flag_input.d_items;
+  const auto reference   = get_reference(stream, input.h_items, flag_input.h_items);
+  const int num_selected = static_cast<int>(reference.size());
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
-  select_flagged(in.begin(), flags.begin(), out.begin(), d_num_selected_out, num_items);
+  select_flagged(in.data(), flags.data(), out.data(), num_selected_out.data(), num_items, stream);
 
-  out.resize(num_selected_out[0]);
-  REQUIRE(num_selected == num_selected_out[0]);
-  REQUIRE(reference == out);
+  REQUIRE(num_selected == c2h::read_single(stream, num_selected_out));
+  require_flagged_output(stream, out, reference);
 }
 
 #if TEST_LAUNCH == 0
+#  include <cuda/__functional/call_or.h>
+#  include <cuda/devices>
+#  include <cuda/execution.tune.h>
+#  include <cuda/std/execution>
+
+#  include <cuda_device_runtime_api.h>
+#  include <cuda_runtime_api.h>
+#  include <driver_types.h>
+
 CUB_TEST("DeviceSelect::Flagged works with user provided memory and environment",
          "[device][select_flagged]",
          CUB_SMALL,
          all_types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items, thrust::default_init);
-  c2h::device_vector<type> out(num_items, thrust::default_init);
-  c2h::gen(C2H_SEED(2), in);
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  const auto input    = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
 
-  c2h::device_vector<int> flags(num_items, thrust::no_init);
-  c2h::gen(C2H_SEED(1), flags, 0, 1);
-  const int num_selected = static_cast<int>(thrust::count(c2h::device_policy, flags.begin(), flags.end(), 1));
-  const c2h::host_vector<type> reference = get_reference(in, flags);
+  const auto flag_input  = c2h::gen_buffers<int>(stream, C2H_SEED(1), num_items, 0, 1);
+  const auto& flags      = flag_input.d_items;
+  const auto reference   = get_reference(stream, input.h_items, flag_input.h_items);
+  const int num_selected = static_cast<int>(reference.size());
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
   size_t expected_allocation_size = 0;
   auto error                      = cub::DeviceSelect::Flagged(
     static_cast<void*>(nullptr),
     expected_allocation_size,
     in.data(),
-    flags.begin(),
+    flags.data(),
     out.data(),
-    d_num_selected_out,
+    num_selected_out.data(),
     num_items);
   REQUIRE(error == cudaSuccess);
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
-  void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
+  auto temp_storage = c2h::make_device_buffer<std::uint8_t>(stream, expected_allocation_size, cuda::no_init);
 
-  auto test_flagged = [&](const auto& env) {
-    size_t num_bytes = 0;
-    error            = cub::DeviceSelect::Flagged(
-      static_cast<void*>(nullptr), num_bytes, in.data(), flags.begin(), out.data(), d_num_selected_out, num_items, env);
+  // Capture the reference count by value to avoid a GCC 7 ICE in this generic lambda.
+  auto test_flagged = [&, num_selected](const auto& env) {
+    const auto launch_stream = cuda::__call_or(cuda::get_stream, c2h::default_stream_ref(), env);
+    size_t num_bytes         = 0;
+    error                    = cub::DeviceSelect::Flagged(
+      static_cast<void*>(nullptr),
+      num_bytes,
+      in.data(),
+      flags.data(),
+      out.data(),
+      num_selected_out.data(),
+      num_items,
+      env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
     REQUIRE(expected_allocation_size == num_bytes);
 
     error = cub::DeviceSelect::Flagged(
-      temp_storage, num_bytes, in.data(), flags.begin(), out.data(), d_num_selected_out, num_items, env);
+      temp_storage.data(), num_bytes, in.data(), flags.data(), out.data(), num_selected_out.data(), num_items, env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-    out.resize(num_selected_out[0]);
-    REQUIRE(num_selected == num_selected_out[0]);
-    REQUIRE(reference == out);
+    REQUIRE(num_selected == c2h::read_single(launch_stream, num_selected_out));
+    require_flagged_output(launch_stream, out, reference);
   };
 
+  // Complete setup before the helper creates an independent stream.
+  stream.sync();
   test_with_custom_streams(test_flagged);
 }
 #endif // TEST_LAUNCH == 0
@@ -294,104 +321,97 @@ CUB_TEST("DeviceSelect::Flagged works with explicit prefetch policies",
          prefetch_policies,
          selection_policies)
 {
+  const auto stream           = c2h::make_current_device_stream();
   constexpr auto prefetch     = c2h::get<0, TestType>::value;
   constexpr auto selection_op = c2h::get<1, TestType>::value;
   constexpr int num_items     = 100003;
 
-  c2h::device_vector<int> in(num_items);
-  c2h::gen(C2H_SEED(2), in);
-
-  c2h::device_vector<int> flags(num_items);
-  c2h::gen(C2H_SEED(1), flags, 0, 1);
-
-  const int num_selected = static_cast<int>(thrust::count(c2h::device_policy, flags.begin(), flags.end(), 1));
-  const c2h::host_vector<int> reference = get_reference(in, flags);
-
-  c2h::device_vector<int> num_selected_out(1, 0);
-
-  int* const d_in               = thrust::raw_pointer_cast(in.data());
-  int* const d_flags            = thrust::raw_pointer_cast(flags.data());
-  int* const d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
-  const auto tuned_execution    = cuda::execution::tune(flagged_prefetch_policy_selector<prefetch, selection_op>{});
+  auto input                 = c2h::gen_buffers<int>(stream, C2H_SEED(2), num_items);
+  const auto flag_input      = c2h::gen_buffers<int>(stream, C2H_SEED(1), num_items, 0, 1);
+  const auto& flags          = flag_input.d_items;
+  const auto reference       = get_reference(stream, input.h_items, flag_input.h_items);
+  const int num_selected     = static_cast<int>(reference.size());
+  auto num_selected_out      = c2h::make_device_buffer<int>(stream, 1, 0);
+  const auto tuned_execution = cuda::execution::tune(flagged_prefetch_policy_selector<prefetch, selection_op>{});
+  const auto env             = cuda::std::execution::env{cuda::stream_ref{stream}, tuned_execution};
 
   if constexpr (selection_op == cub::SelectImpl::SelectPotentiallyInPlace)
   {
-    REQUIRE(cudaSuccess == cub::DeviceSelect::Flagged(d_in, d_flags, d_num_selected_out, num_items, tuned_execution));
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
-
-    in.resize(num_selected_out[0]);
-    REQUIRE(num_selected == num_selected_out[0]);
-    REQUIRE(reference == in);
+    auto& in_out = input.d_items;
+    REQUIRE(
+      cudaSuccess == cub::DeviceSelect::Flagged(in_out.data(), flags.data(), num_selected_out.data(), num_items, env));
+    REQUIRE(num_selected == c2h::read_single(stream, num_selected_out));
+    require_flagged_output(stream, in_out, reference);
   }
   else
   {
-    c2h::device_vector<int> out(num_items);
-    int* const d_out = thrust::raw_pointer_cast(out.data());
-
+    const auto& in = input.d_items;
+    auto out       = c2h::make_device_buffer<int>(stream, num_items, cuda::no_init);
     REQUIRE(
-      cudaSuccess == cub::DeviceSelect::Flagged(d_in, d_flags, d_out, d_num_selected_out, num_items, tuned_execution));
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
-
-    out.resize(num_selected_out[0]);
-    REQUIRE(num_selected == num_selected_out[0]);
-    REQUIRE(reference == out);
+      cudaSuccess
+      == cub::DeviceSelect::Flagged(in.data(), flags.data(), out.data(), num_selected_out.data(), num_items, env));
+    REQUIRE(num_selected == c2h::read_single(stream, num_selected_out));
+    require_flagged_output(stream, out, reference);
   }
 }
 #endif // TEST_LAUNCH == 0
 
 CUB_TEST("DeviceSelect::Flagged works with iterators", "[device][select_flagged]", CUB_SMALL, all_types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  const auto input    = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
 
-  c2h::device_vector<int> flags(num_items);
-  c2h::gen(C2H_SEED(1), flags, 0, 1);
-  const int num_selected = static_cast<int>(thrust::count(c2h::device_policy, flags.begin(), flags.end(), 1));
-  const c2h::host_vector<type> reference = get_reference(in, flags);
+  const auto flag_input  = c2h::gen_buffers<int>(stream, C2H_SEED(1), num_items, 0, 1);
+  const auto& flags      = flag_input.d_items;
+  const auto reference   = get_reference(stream, input.h_items, flag_input.h_items);
+  const int num_selected = static_cast<int>(reference.size());
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
-  select_flagged(in.data(), flags.begin(), out.data(), d_num_selected_out, num_items);
+  // Preserve coverage of Thrust device-reference proxies.
+  select_flagged(
+    thrust::device_pointer_cast(in.data()),
+    thrust::device_pointer_cast(flags.data()),
+    thrust::device_pointer_cast(out.data()),
+    num_selected_out.data(),
+    num_items,
+    stream);
 
-  out.resize(num_selected_out[0]);
-  REQUIRE(num_selected == num_selected_out[0]);
-  REQUIRE(reference == out);
+  REQUIRE(num_selected == c2h::read_single(stream, num_selected_out));
+  require_flagged_output(stream, out, reference);
 }
 
 CUB_TEST("DeviceSelect::Flagged works with pointers", "[device][select_flagged]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  const auto input    = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
 
-  c2h::device_vector<int> flags(num_items);
-  c2h::gen(C2H_SEED(1), flags, 0, 1);
+  const auto flag_input = c2h::gen_buffers<int>(stream, C2H_SEED(1), num_items, 0, 1);
+  const auto& flags     = flag_input.d_items;
 
-  const int num_selected = static_cast<int>(thrust::count(c2h::device_policy, flags.begin(), flags.end(), 1));
-  const c2h::host_vector<type> reference = get_reference(in, flags);
+  const auto reference   = get_reference(stream, input.h_items, flag_input.h_items);
+  const int num_selected = static_cast<int>(reference.size());
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
-  select_flagged(thrust::raw_pointer_cast(in.data()),
-                 thrust::raw_pointer_cast(flags.data()),
-                 thrust::raw_pointer_cast(out.data()),
-                 d_num_selected_out,
-                 num_items);
+  select_flagged(in.data(), flags.data(), out.data(), num_selected_out.data(), num_items, stream);
 
-  out.resize(num_selected_out[0]);
-  REQUIRE(num_selected == num_selected_out[0]);
-  REQUIRE(reference == out);
+  REQUIRE(num_selected == c2h::read_single(stream, num_selected_out));
+  require_flagged_output(stream, out, reference);
 }
 
 struct convertible_to_bool
@@ -419,98 +439,102 @@ struct convertible_to_bool
 
 CUB_TEST("DeviceSelect::Flagged works with flags that are convertible to bool", "[device][select_flagged]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = c2h::custom_type_t<c2h::equal_comparable_t>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  const auto input    = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
 
-  c2h::device_vector<int> iflags(num_items);
-  c2h::gen(C2H_SEED(1), iflags, 0, 1);
-
-  c2h::device_vector<convertible_to_bool> flags = iflags;
-  const int num_selected = static_cast<int>(thrust::count(c2h::device_policy, flags.begin(), flags.end(), 1));
-  const c2h::host_vector<type> reference = get_reference(in, flags);
+  const auto flag_input = c2h::gen_buffers<int>(stream, C2H_SEED(1), num_items, 0, 1);
+  auto host_flags       = c2h::make_host_buffer<convertible_to_bool>(stream, num_items, cuda::no_init);
+  std::transform(flag_input.h_items.begin(), flag_input.h_items.end(), host_flags.data(), [](int flag) {
+    return convertible_to_bool{flag};
+  });
+  const auto flags       = c2h::make_device_buffer<convertible_to_bool>(stream, host_flags);
+  const auto reference   = get_reference(stream, input.h_items, host_flags);
+  const int num_selected = static_cast<int>(reference.size());
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
-  select_flagged(in.begin(), flags.begin(), out.begin(), d_num_selected_out, num_items);
+  select_flagged(in.data(), flags.data(), out.data(), num_selected_out.data(), num_items, stream);
 
-  out.resize(num_selected_out[0]);
-  REQUIRE(num_selected == num_selected_out[0]);
-  REQUIRE(reference == out);
+  REQUIRE(num_selected == c2h::read_single(stream, num_selected_out));
+  require_flagged_output(stream, out, reference);
 }
 
 CUB_TEST("DeviceSelect::Flagged works with flags that alias input", "[device][select_flagged]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = int;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> out(num_items);
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
-  c2h::device_vector<int> flags(num_items);
-  c2h::gen(C2H_SEED(1), flags, 0, 1);
-  const int num_selected = static_cast<int>(thrust::count(c2h::device_policy, flags.begin(), flags.end(), 1));
-  const c2h::host_vector<type> reference = get_reference(flags, flags);
+  const auto flag_input  = c2h::gen_buffers<int>(stream, C2H_SEED(1), num_items, 0, 1);
+  const auto& flags      = flag_input.d_items;
+  const auto reference   = get_reference(stream, flag_input.h_items, flag_input.h_items);
+  const int num_selected = static_cast<int>(reference.size());
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
-  select_flagged(flags.begin(), flags.begin(), out.begin(), d_num_selected_out, num_items);
+  select_flagged(flags.data(), flags.data(), out.data(), num_selected_out.data(), num_items, stream);
 
-  out.resize(num_selected_out[0]);
-  REQUIRE(num_selected == num_selected_out[0]);
-  REQUIRE(reference == out);
+  REQUIRE(num_selected == c2h::read_single(stream, num_selected_out));
+  require_flagged_output(stream, out, reference);
 }
 
 CUB_TEST("DeviceSelect::Flagged works in place", "[device][select_flagged]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto input          = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  auto& in_out        = input.d_items;
 
-  c2h::device_vector<int> flags(num_items);
-  c2h::gen(C2H_SEED(1), flags, 0, 1);
+  const auto flag_input = c2h::gen_buffers<int>(stream, C2H_SEED(1), num_items, 0, 1);
+  const auto& flags     = flag_input.d_items;
 
-  const c2h::host_vector<type> reference = get_reference(in, flags);
+  const auto reference   = get_reference(stream, input.h_items, flag_input.h_items);
+  const int num_selected = static_cast<int>(reference.size());
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
-  select_flagged(in.begin(), flags.begin(), d_num_selected_out, num_items);
+  select_flagged(in_out.data(), flags.data(), num_selected_out.data(), num_items, stream);
 
-  in.resize(num_selected_out[0]);
-  REQUIRE(reference == in);
+  REQUIRE(num_selected == c2h::read_single(stream, num_selected_out));
+  require_flagged_output(stream, in_out, reference);
 }
 
 CUB_TEST("DeviceSelect::Flagged works in place with flags that alias input", "[device][select_flagged]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = int;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<int> flags(num_items);
 
-  c2h::gen(C2H_SEED(1), flags, 0, 1);
+  auto flag_input = c2h::gen_buffers<int>(stream, C2H_SEED(1), num_items, 0, 1);
+  auto& in_out    = flag_input.d_items;
 
-  const int num_selected = static_cast<int>(thrust::count(c2h::device_policy, flags.begin(), flags.end(), 1));
-  const c2h::host_vector<type> reference = get_reference(flags, flags);
+  const auto reference   = get_reference(stream, flag_input.h_items, flag_input.h_items);
+  const int num_selected = static_cast<int>(reference.size());
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
-  select_flagged(flags.begin(), flags.begin(), d_num_selected_out, num_items);
+  select_flagged(in_out.data(), in_out.data(), num_selected_out.data(), num_items, stream);
 
-  flags.resize(num_selected_out[0]);
-  REQUIRE(num_selected == num_selected_out[0]);
-  REQUIRE(reference == flags);
+  REQUIRE(num_selected == c2h::read_single(stream, num_selected_out));
+  require_flagged_output(stream, in_out, reference);
 }
 
 template <class T>
@@ -525,6 +549,7 @@ struct convertible_from_T
   __host__ __device__ convertible_from_T& operator=(const T& val) noexcept
   {
     val_ = val;
+    return *this;
   }
   // Converting back to T helps satisfy all the machinery that T supports
   __host__ __device__ operator T() const noexcept
@@ -535,28 +560,35 @@ struct convertible_from_T
 
 CUB_TEST("DeviceSelect::Flagged works with a different output type", "[device][select_flagged]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = c2h::custom_type_t<c2h::equal_comparable_t>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<convertible_from_T<type>> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  auto out            = c2h::make_device_buffer<convertible_from_T<type>>(stream, num_items, cuda::no_init);
+  const auto input    = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
 
-  c2h::device_vector<int> flags(num_items);
-  c2h::gen(C2H_SEED(1), flags, 0, 1);
+  const auto flag_input = c2h::gen_buffers<int>(stream, C2H_SEED(1), num_items, 0, 1);
+  const auto& flags     = flag_input.d_items;
 
-  const int num_selected = static_cast<int>(thrust::count(c2h::device_policy, flags.begin(), flags.end(), 1));
-  const c2h::host_vector<type> reference = get_reference(in, flags);
+  const auto reference   = get_reference(stream, input.h_items, flag_input.h_items);
+  const int num_selected = static_cast<int>(reference.size());
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
-  select_flagged(in.data(), flags.begin(), out.data(), d_num_selected_out, num_items);
+  // Preserve coverage of Thrust device-reference proxies.
+  select_flagged(
+    thrust::device_pointer_cast(in.data()),
+    thrust::device_pointer_cast(flags.data()),
+    thrust::device_pointer_cast(out.data()),
+    num_selected_out.data(),
+    num_items,
+    stream);
 
-  out.resize(num_selected_out[0]);
-  REQUIRE(num_selected == num_selected_out[0]);
-  REQUIRE(reference == out);
+  REQUIRE(num_selected == c2h::read_single(stream, num_selected_out));
+  require_flagged_output(stream, out, reference);
 }
 
 CUB_TEST("DeviceSelect::Flagged works for very large number of items",
@@ -564,6 +596,8 @@ CUB_TEST("DeviceSelect::Flagged works for very large number of items",
          CUB_SMALL)
 try
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type     = std::int64_t;
   using offset_t = std::int64_t;
 
@@ -582,22 +616,24 @@ try
 
   // Input
   constexpr offset_t match_every_nth = 1000000;
-  auto in                            = cuda::counting_iterator(static_cast<type>(0));
-  auto flags_in = cuda::transform_iterator(in, mod_n<offset_t>{static_cast<offset_t>(match_every_nth)});
+  const auto in                      = cuda::counting_iterator(static_cast<type>(0));
+  const auto flags_in = cuda::transform_iterator(in, mod_n<offset_t>{static_cast<offset_t>(match_every_nth)});
 
   // Needs to be device accessible
-  c2h::device_vector<offset_t> num_selected_out(1, 0);
-  offset_t* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<offset_t>(stream, 1, 0);
 
   // Run test
   const offset_t expected_num_copied = (num_items + match_every_nth - offset_t{1}) / match_every_nth;
-  c2h::device_vector<type> out(expected_num_copied);
-  select_flagged(in, flags_in, out.begin(), d_first_num_selected_out, num_items);
+  auto out                           = c2h::make_device_buffer<type>(stream, expected_num_copied, cuda::no_init);
+  select_flagged(in, flags_in, out.data(), num_selected_out.data(), num_items, stream);
 
   // Ensure that we created the correct output
-  REQUIRE(num_selected_out[0] == expected_num_copied);
-  auto expected_out_it = cuda::transform_iterator(in, multiply_n<offset_t>{static_cast<offset_t>(match_every_nth)});
-  const bool all_results_correct = thrust::equal(out.cbegin(), out.cend(), expected_out_it);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == expected_num_copied);
+  const auto expected_out_it =
+    cuda::transform_iterator(in, multiply_n<offset_t>{static_cast<offset_t>(match_every_nth)});
+  const auto actual = c2h::make_host_buffer<type>(stream, out.first(out.size()));
+  stream.sync();
+  const bool all_results_correct = std::equal(actual.begin(), actual.end(), expected_out_it);
   REQUIRE(all_results_correct == true);
 }
 catch (...)
