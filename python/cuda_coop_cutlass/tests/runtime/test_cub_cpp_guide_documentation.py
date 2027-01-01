@@ -520,7 +520,7 @@ def test_fp16_promote_reduce():
             yield make_ptr(
                 cutlass.Float16,
                 int(alloc),
-                cute.AddressSpace.gmem,
+                cutlass.AddressSpace.gmem,
                 assumed_align=16,
             )
         finally:

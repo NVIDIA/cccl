@@ -459,9 +459,10 @@ You choose how much control you want over scratch layout and barriers:
 
 Omitted ``temp_storage``
    The compiler allocates dedicated scratch for each call that needs it.
-   A block primitive that uses scratch ends with a block barrier. A warp scan
-   synchronizes its participating lanes with ``__syncwarp(mask)``. Use a block
-   barrier before another warp reads data those lanes wrote to shared memory.
+   A block primitive that uses scratch ends with a block barrier. Warp scans
+   exchange values through register shuffles and add no memory barrier.
+   Use a block barrier before another warp reads data those lanes wrote to
+   shared memory.
    Scratch-free ``load`` and ``store`` algorithms (``"direct"``, ``"striped"``,
    and ``"vectorize"``) emit no barrier.
 
@@ -577,6 +578,10 @@ modernizes cooperative C++ programming along the same lines: a unified
 thread-group object (``cudax::coop::this_block``, ``cudax::coop::this_warp``,
 and partitioned groups via ``cudax::coop::group_by``) is passed as the first
 argument to function-style algorithms such as ``cudax::coop::reduce``.
+
+To enable :ref:`CCCL Cooperative <cudax-coop>`, define ``_CCCL_ENABLE_GROUPS``
+before including any CCCL header. For example, pass ``-D_CCCL_ENABLE_GROUPS``
+to ``nvcc``.
 
 Even with ``cudax::coop``, however, C++ separate compilation still imposes an
 ergonomic tax that ``cuda.coop.cutlass`` avoids. Because a C++ compiler
@@ -769,9 +774,9 @@ enclosing block whose thread count is a multiple of 32 so every hardware warp
 is complete):
 
 Per-warp scratch
-   Warp primitives take no ``temp_storage`` parameter; the compiler allocates
-   one scratch slot per logical warp in the block and routes each group to its
-   own slot.
+   Omit ``temp_storage`` for warp primitives. When an algorithm needs shared
+   scratch, the compiler gives each group its own slot. Warp scans and
+   power-of-two warp reductions need no shared scratch.
 
 Sub-block versus grid tile offsets
    Calling ``coop.load`` or ``coop.store`` on ``this_warp()`` or
@@ -807,10 +812,10 @@ Unsigned ``cute.Pointer`` arguments
    CuTe DSL, raw ``cute.Pointer`` kernel parameters report integer memory as
    signed (``Int32`` / ``Int64``) even when created on the host with
    ``cutlass.Uint32``. Whenever unsigned key order or unsigned arithmetic
-   matters, pass ``dtype=cutlass.Uint32`` or ``Uint64`` (and ``Uint8`` or
-   ``Uint16`` for primitives that accept narrow integers; ``radix_sort_*`` and
-   ``radix_rank_keys`` require 32- or 64-bit keys) to
-   :func:`~cuda.coop.cutlass.load` and :func:`~cuda.coop.cutlass.store`:
+   matters, pass ``dtype=cutlass.Uint32`` or ``Uint64`` to
+   :func:`~cuda.coop.cutlass.load` and :func:`~cuda.coop.cutlass.store`.
+   Use ``Uint8`` or ``Uint16`` for primitives that accept narrow integers.
+   For integer keys, radix sort and rank accept widths of 32 or 64 bits.
 
    .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py
       :language: python
@@ -818,17 +823,12 @@ Unsigned ``cute.Pointer`` arguments
       :end-before: # cutlass-cub-guide-unsigned-end
 
 Half-precision I/O with FP32 cooperative math
-   ``ThreadData`` and the cooperative primitives support ten scalar types: the
-   eight 8-, 16-, 32-, and 64-bit signed and unsigned integers plus ``Float32``
-   and ``Float64``. ``load`` and ``store`` reject ``Float16`` and ``BFloat16``
-   tensors at compile time, whereas native CuTe tensors and
-   :meth:`TempStorage.reserve <cuda.coop.cutlass.TempStorage.reserve>` support
-   both ``Float16`` and ``BFloat16``. For mixed-precision kernels (such as
-   FP16/BF16 RMSNorm, softmax, or selective scans), load or stage half precision
-   with native CuTe copies and convert into an FP32 ``ThreadData`` with
-   ``dtype=cutlass.Float32`` on
-   :meth:`~cuda.coop.cutlass.ThreadData.from_vector` or
-   :meth:`~cuda.coop.cutlass.ThreadData.from_register_tensor`:
+   :ref:`ThreadData <coop-thread-data>`, ``load`` and ``store`` support
+   ``Float16`` and ``BFloat16`` directly. To square and sum in FP32, promote
+   the items before multiplying. Pass ``dtype=cutlass.Float32`` to
+   :meth:`~cuda.coop.cutlass.ThreadData.from_register_tensor` for a CuTe
+   register tensor or to :meth:`~cuda.coop.cutlass.ThreadData.from_vector`
+   for a vector, as in this kernel.
 
    .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py
       :language: python
@@ -912,8 +912,8 @@ Groups, queries, synchronization, and shared scratch
      - ``scratch.reserve(N, dtype)`` (during collective phases) or
        ``scratch.release(dtype)`` (after final collective use)
 
-Block and warp cooperative primitives
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Thread, block and warp primitives
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Every entry below links to the full signature and participation contract in the
 :doc:`API reference <api>`.
@@ -937,6 +937,10 @@ Every entry below links to the full signature and participation contract in the
      - :func:`~cuda.coop.cutlass.store`
      - Same group and ``algorithm`` rules as ``load``; ``offset``,
        ``valid_items``, ``dtype``
+   * - :cpp:func:`cub::ThreadReduce` (sum)
+     - :func:`~cuda.coop.cutlass.sum` on :func:`~cuda.coop.cutlass.this_thread`
+     - Each caller sums its own ``Int32`` or ``Float32`` items with an optional
+       ``initial_value``.
    * - :cpp:struct:`cub::BlockReduce`, :cpp:struct:`cub::WarpReduce`
        (``Sum``, ``Reduce``)
      - :func:`~cuda.coop.cutlass.sum`,
@@ -1015,6 +1019,12 @@ Every entry below links to the full signature and participation contract in the
      - :func:`~cuda.coop.cutlass.histogram`
      - 1D block; ``bins``, ``bins_per_thread``, ``counter_dtype``,
        ``algorithm="atomic"`` (default here) | ``"sort"`` (CUB's default)
+   * - :cpp:struct:`cub::BlockHistogram` (``InitHistogram``, ``Composite``)
+     - :func:`~cuda.coop.cutlass.histogram_init`,
+       :func:`~cuda.coop.cutlass.histogram_composite`
+     - On a 1D block, zero shared counters once, then add each tile to
+       them in place. See the :ref:`multi-tile example
+       <coop-faq-histogram-accumulation>`.
    * - :cpp:struct:`cub::BlockRunLengthDecode` (``RunLengthDecode``)
      - :func:`~cuda.coop.cutlass.run_length_decode`,
        :func:`~cuda.coop.cutlass.run_length_decode_into`
@@ -1036,12 +1046,6 @@ instead of dedicated wrapper parameters:
    Carry ``running_prefix`` across loop iterations using ``initial_value`` and
    ``aggregate_output``, as shown in ``chunked_scan_kernel`` and :ref:`this FAQ
    <coop-faq-scan-loop-aggregate>`.
-
-``BlockHistogram::InitHistogram`` and ``Composite``
-   Each ``coop.histogram`` call initializes its bins and counts from zero; to
-   accumulate across multiple tiles, sum the returned striped counter payloads
-   item by item in registers (see :ref:`this FAQ
-   <coop-faq-histogram-accumulation>`).
 
 Whole-block ``block_suffix`` / ``block_prefix`` broadcasts on ``BlockShuffle`` and ``WarpScan::Broadcast``
    CUB's ``BlockShuffle::Up`` and ``Down`` overloads with a ``block_suffix`` or
