@@ -76,6 +76,10 @@ class _NumpyAdd(_NumpyReduceUfunc, Protocol):
     @property
     def __name__(self) -> Literal["add"]: ...
 
+class _NumpyMaximum(_NumpyReduceUfunc, Protocol):
+    @property
+    def __name__(self) -> Literal["maximum"]: ...
+
 # Built-in operator aliases have object-wide types. The compiler validates
 # known callable identities; user callbacks need a DeviceOperator.
 _OperatorReduceAlias: TypeAlias = Callable[[object, object], object]
@@ -87,6 +91,9 @@ _ReduceOperator: TypeAlias = _BuiltinReduceOperator | DeviceOperator
 # admits that function and numpy.add as aliases for addition.
 _ThreadSumOperator: TypeAlias = (
     SumScanOperator | _OperatorReduceAlias | _NumpyAdd
+)
+_PairReduceOperator: TypeAlias = (
+    _ThreadSumOperator | Literal["max", "maximum"] | _NumpyMaximum
 )
 
 @overload
@@ -176,10 +183,10 @@ def reduce(
 @overload
 def reduce(
     group: ThreadGroup[Literal["warps_within_block"]],
-    value: _PairItemT,
+    value: _ExactScalar[_PairItemT],
     /,
     *,
-    binary_op: SumScanOperator | Literal["max", "maximum"] | None = None,
+    binary_op: _PairReduceOperator | None = None,
     barrier_ids: tuple[int, ...],
 ) -> _PairItemT:
     """Return a scalar for the first thread of each pair of warps."""
@@ -325,7 +332,7 @@ def sum(
 @overload
 def sum(
     group: ThreadGroup[Literal["warps_within_block"]],
-    value: _PairItemT,
+    value: _ExactScalar[_PairItemT],
     /,
     *,
     barrier_ids: tuple[int, ...],

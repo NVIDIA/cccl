@@ -69,9 +69,24 @@ def check_cutlass_reduce_surface(scalar: Uint32) -> None:
 
 def check_warp_pair_reductions(integer: Int32, floating: Float32) -> None:
     pair = coop.this_block().group_by(2, exhaustive=False, first_warp=1)
-    assert_type(coop.sum(pair, integer, barrier_ids=(3, 7)), Int32)
+    ids = (3, 7)
+    assert_type(coop.sum(pair, integer, barrier_ids=ids), Int32)
+    assert_type(coop.sum(pair, 1.0, barrier_ids=ids), float)
+    assert_type(coop.sum(pair, np.float32(1), barrier_ids=ids), np.float32)
     assert_type(
-        coop.reduce(pair, floating, binary_op="max", barrier_ids=(3, 7)),
+        coop.reduce(pair, integer, binary_op=operator.add, barrier_ids=ids),
+        Int32,
+    )
+    assert_type(
+        coop.reduce(pair, floating, binary_op=np.add, barrier_ids=ids),
+        Float32,
+    )
+    assert_type(
+        coop.reduce(pair, floating, binary_op=np.maximum, barrier_ids=ids),
+        Float32,
+    )
+    assert_type(
+        coop.reduce(pair, floating, binary_op="max", barrier_ids=ids),
         Float32,
     )
 
