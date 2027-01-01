@@ -54,6 +54,8 @@ class _FakeDriver:
         self.active_device = active_device
         self.init_error = init_error
         self.init_calls = 0
+        self.version = 13000
+        self.version_calls = 0
         self.ctx_created = False
         self.attribute_calls = 0
 
@@ -65,6 +67,10 @@ class _FakeDriver:
     def cuGetErrorName(self, code: int) -> tuple[int, bytes]:
         names = {100: b"CUDA_ERROR_NO_DEVICE"}
         return (0, names.get(code, f"ERR_{code}".encode("ascii")))
+
+    def cuDriverGetVersion(self) -> tuple[int, int]:
+        self.version_calls += 1
+        return (0, self.version)
 
     def cuDeviceGetCount(self) -> tuple[int, int]:
         return (0, len(self.devices))
@@ -229,6 +235,7 @@ def test_probe_is_memoized_per_device_and_follows_active_context(env_stub):
     assert env_stub.driver.attribute_calls == first_attr_calls
     assert env_stub.toolchain_calls == first_toolchain_calls
     assert env_stub.driver.ctx_created is False
+    assert env_stub.driver.version_calls == 1
 
     # Switching the active CUDA context makes device=None inspect device 1.
     env_stub.driver.active_device = 1
@@ -349,10 +356,36 @@ def test_no_gpu_skips_toolchain_load_and_memoizes_driver_failure(env_stub):
     assert env_stub.driver.init_calls == 2
 
 
+def test_old_driver_rejects_cuda_13_dsl_before_device_queries(env_stub):
+    env_stub.driver.version = 12080
+
+    assert not coop.is_available(0)
+    reason = coop.availability_reason()
+    assert reason is not None
+    assert "CUDA driver" in reason
+    assert "12.8" in reason
+    assert "CUDA 13" in reason
+    with pytest.raises(RuntimeError, match="CUDA driver"):
+        coop.resolve_target_arch(0)
+    assert env_stub.driver.version_calls == 1
+    assert env_stub.driver.attribute_calls == 0
+    assert env_stub.toolchain_calls == 0
+
+
+def test_driver_version_query_error_reports_unavailable(env_stub, monkeypatch):
+    monkeypatch.setattr(env_stub.driver, "cuDriverGetVersion", lambda: (1, 0))
+    assert not coop.is_available()
+    reason = coop.availability_reason()
+    assert reason is not None
+    assert "driver version query failed (ERR_1)" in reason
+    assert env_stub.toolchain_calls == 0
+
+
 @pytest.mark.parametrize(
     "entry_point",
     [
         "cuInit",
+        "cuDriverGetVersion",
         "cuDeviceGetCount",
         "cuCtxGetCurrent",
         "cuCtxGetDevice",
@@ -377,7 +410,7 @@ def test_driver_loader_error_reports_unavailable(
     with pytest.raises(RuntimeError, match="cannot load libcuda"):
         coop.resolve_target_arch()
     assert env_stub.toolchain_calls == 0
-    if entry_point in {"cuInit", "cuDeviceGetCount"}:
+    if entry_point in {"cuInit", "cuDriverGetVersion", "cuDeviceGetCount"}:
         assert calls == 1
 
 

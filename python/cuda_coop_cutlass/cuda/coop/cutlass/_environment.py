@@ -64,10 +64,9 @@ fails. Start a new process to switch toolkits.
 # reaches validate_cutlass_runtime() first and reports structured missing-DSL
 # diagnostics.
 #
-# Device queries go straight through cuda.bindings.driver (cuInit,
-# cuDeviceGetCount, cuCtxGetCurrent, cuCtxGetDevice, cuDeviceGet and
-# cuDeviceGetAttribute) so probing an unavailable or secondary GPU never
-# creates a primary context or allocates device memory.
+# Device queries go straight through cuda.bindings.driver so probing an
+# unavailable or secondary GPU never creates a primary context or allocates
+# device memory.
 #
 # CuTe DSL captures CUTE_DSL_ARCH when CuTeDSL is first constructed and
 # detects device 0 lazily on the first read of dsl.envar.arch. Helpers here
@@ -347,6 +346,20 @@ def _read_driver_device_count() -> tuple[int | None, str]:
     if init_err != driver.CUresult.CUDA_SUCCESS:
         label = _driver_error_label(driver, init_err)
         return None, f"CUDA driver initialization failed ({label})"
+
+    # Check the loaded driver API, which includes any CUDA compatibility
+    # package. CuTe's CUDA flavor alone does not establish driver support.
+    version_err, version = driver.cuDriverGetVersion()
+    if version_err != driver.CUresult.CUDA_SUCCESS:
+        label = _driver_error_label(driver, version_err)
+        return None, f"CUDA driver version query failed ({label})"
+
+    major, minor_code = divmod(int(version), 1000)
+    if major < _REQUIRED_CUDA_MAJOR:
+        return None, (
+            f"CUDA driver supports CUDA {major}.{minor_code // 10} "
+            f"(CUDA {_REQUIRED_CUDA_MAJOR} or newer required)"
+        )
 
     cnt_err, count = driver.cuDeviceGetCount()
     if cnt_err != driver.CUresult.CUDA_SUCCESS:
@@ -866,8 +879,9 @@ def is_available(device: int | None = None) -> bool:
        if coop.is_available():
            arch = coop.resolve_target_arch()
 
-    The check covers the installed CuTe DSL, the CUDA 13 NVRTC and
-    device-linker libraries, and target architecture support for ``device``.
+    The loaded driver must support CUDA 13 or newer. The check covers
+    the installed CuTe DSL, the CUDA 13 NVRTC and device-linker libraries,
+    and target architecture support for ``device``.
     It also checks that the selected CCCL tree contains the headers that
     cooperative operations include directly. Compiling a kernel checks
     transitive includes and kernel-specific requirements.
@@ -961,7 +975,7 @@ def resolve_target_arch(device: int | None = None) -> str:
     ValueError
         When ``device`` is negative.
     RuntimeError
-        When no CUDA device, compatible toolchain or compatible target
+        When no CUDA device, compatible driver, toolchain or target
         architecture is available, or when called while a kernel is being
         compiled.
     """
