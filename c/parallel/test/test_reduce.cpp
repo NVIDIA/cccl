@@ -945,7 +945,7 @@ C2H_TEST("Reduce prunes host-only variables only at an opted-in final link", "[r
   value_t<int> init{0};
   size_t bytes{};
   REQUIRE(CUDA_SUCCESS == cccl_device_reduce(build, nullptr, &bytes, input, output, n, operation, init, nullptr));
-  pointer_t<uint8_t> temp(bytes);
+  const pointer_t<uint8_t> temp(bytes);
   REQUIRE(CUDA_SUCCESS == cccl_device_reduce(build, temp.ptr, &bytes, input, output, n, operation, init, nullptr));
   REQUIRE(output[0] == static_cast<int>(n));
   REQUIRE(CUDA_SUCCESS == cccl_device_reduce_cleanup(&build));
