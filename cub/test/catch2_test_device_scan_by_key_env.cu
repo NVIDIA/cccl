@@ -15,9 +15,7 @@ struct stream_registry_factory_t;
 #include <cub/device/dispatch/tuning/tuning_scan_by_key.cuh> // IWYU pragma: keep
 #include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h> // IWYU pragma: keep
-
+#include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
@@ -28,6 +26,11 @@ struct stream_registry_factory_t;
 #include <cuda/std/type_traits>
 #include <cuda/stream> // IWYU pragma: keep
 
+#include <driver_types.h>
+#if TEST_LAUNCH == 0
+#  include <cuda_runtime_api.h>
+#endif // TEST_LAUNCH == 0
+
 #include <cstddef>
 #include <sstream> // IWYU pragma: keep
 
@@ -36,8 +39,10 @@ struct stream_registry_factory_t;
 #include "catch2_test_launch_helper.h"
 #include "catch2_test_memory_resources.h" // IWYU pragma: keep
 #include "stream_registry_factory.h" // IWYU pragma: keep
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
-#include <c2h/device_and_stream.h> // IWYU pragma: keep
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveSumByKey, device_scan_exclusive_sum_by_key);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveScanByKey, device_scan_exclusive_scan_by_key);
@@ -60,19 +65,26 @@ using block_size_check_t = block_size_extracting_op<cuda::std::plus<>>;
 
 CUB_TEST_CASE("Device scan exclusive-sum-by-key works with default environment", "[scan][by_key][device]", CUB_SMALL)
 {
-  auto num_items = 7;
-  auto d_keys    = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
-  auto d_in      = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
-  auto d_out     = thrust::device_vector<int>(num_items);
+  const auto stream = c2h::make_current_device_stream();
 
-  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSumByKey(d_keys.begin(), d_in.begin(), d_out.begin(), num_items));
+  auto num_items    = 7;
+  const auto d_keys = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in   = c2h::make_device_buffer<int>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out        = c2h::make_device_buffer<int>(stream, num_items, cuda::no_init);
 
-  const thrust::device_vector<int> expected{0, 8, 0, 7, 12, 0, 0};
-  REQUIRE(d_out == expected);
+  // Complete setup before invoking the API without a stream.
+  stream.sync();
+
+  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSumByKey(d_keys.data(), d_in.data(), d_out.data(), num_items));
+
+  const auto expected = c2h::make_host_buffer<int>(stream, {0, 8, 0, 7, 12, 0, 0});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(c2h::default_stream_ref(), expected));
 }
 
 CUB_TEST_CASE("Device scan exclusive-scan-by-key works with default environment", "[scan][by_key][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using num_items_t = int;
   using key_t       = int;
   using value_t     = int;
@@ -87,36 +99,45 @@ CUB_TEST_CASE("Device scan exclusive-scan-by-key works with default environment"
     selector_t{}(cuda::compute_capability{device_props.major, device_props.minor}).lookback.threads_per_block;
 
   const num_items_t num_items = 1;
-  auto d_keys                 = thrust::device_vector<key_t>{0};
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto d_keys           = c2h::make_device_buffer<key_t>(stream, {0});
+  auto d_block_size           = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
+  const block_size_check_t block_size_check{d_block_size.data()};
   auto d_in  = cuda::constant_iterator(value_t{1});
-  auto d_out = thrust::device_vector<value_t>(1);
+  auto d_out = c2h::make_device_buffer<value_t>(stream, 1, cuda::no_init);
   auto init  = value_t{0};
 
-  REQUIRE(
-    cudaSuccess
-    == cub::DeviceScan::ExclusiveScanByKey(d_keys.begin(), d_in, d_out.begin(), block_size_check, init, num_items));
+  // Complete setup before invoking the API without a stream.
+  stream.sync();
 
-  REQUIRE(d_out[0] == init);
-  REQUIRE(d_block_size[0] == static_cast<unsigned int>(target_block_size));
+  REQUIRE(cudaSuccess
+          == cub::DeviceScan::ExclusiveScanByKey(d_keys.data(), d_in, d_out.data(), block_size_check, init, num_items));
+
+  REQUIRE(c2h::read_single(c2h::default_stream_ref(), d_out) == init);
+  REQUIRE(c2h::read_single(c2h::default_stream_ref(), d_block_size) == static_cast<unsigned int>(target_block_size));
 }
 
 CUB_TEST_CASE("Device scan inclusive-sum-by-key works with default environment", "[scan][by_key][device]", CUB_SMALL)
 {
-  auto num_items = 7;
-  auto d_keys    = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
-  auto d_in      = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
-  auto d_out     = thrust::device_vector<int>(num_items);
+  const auto stream = c2h::make_current_device_stream();
 
-  REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveSumByKey(d_keys.begin(), d_in.begin(), d_out.begin(), num_items));
+  auto num_items    = 7;
+  const auto d_keys = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in   = c2h::make_device_buffer<int>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out        = c2h::make_device_buffer<int>(stream, num_items, cuda::no_init);
 
-  const thrust::device_vector<int> expected{8, 14, 7, 12, 15, 0, 9};
-  REQUIRE(d_out == expected);
+  // Complete setup before invoking the API without a stream.
+  stream.sync();
+
+  REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveSumByKey(d_keys.data(), d_in.data(), d_out.data(), num_items));
+
+  const auto expected = c2h::make_host_buffer<int>(stream, {8, 14, 7, 12, 15, 0, 9});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(c2h::default_stream_ref(), expected));
 }
 
 CUB_TEST_CASE("Device scan inclusive-scan-by-key works with default environment", "[scan][by_key][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using num_items_t = int;
   using key_t       = int;
   using value_t     = int;
@@ -124,24 +145,24 @@ CUB_TEST_CASE("Device scan inclusive-scan-by-key works with default environment"
 
   using selector_t = cub::detail::scan_by_key::policy_selector_from_types<key_t, accum_t, value_t, block_size_check_t>;
 
-  cudaDeviceProp device_props{};
-  REQUIRE(cudaSuccess == cudaGetDeviceProperties(&device_props, c2h::current_device().get()));
-
-  const auto target_block_size =
-    selector_t{}(cuda::compute_capability{device_props.major, device_props.minor}).lookback.threads_per_block;
+  const auto cc                = stream.device().attribute(cuda::device_attributes::compute_capability);
+  const auto target_block_size = selector_t{}(cc).lookback.threads_per_block;
 
   const num_items_t num_items = 1;
-  auto d_keys                 = thrust::device_vector<key_t>{0};
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
+  auto d_keys                 = c2h::make_device_buffer<key_t>(stream, {0});
+  auto d_block_size           = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
+  const block_size_check_t block_size_check{d_block_size.data()};
   auto d_in  = cuda::constant_iterator(value_t{1});
-  auto d_out = thrust::device_vector<value_t>(1);
+  auto d_out = c2h::make_device_buffer<value_t>(stream, 1, cuda::no_init);
 
-  REQUIRE(cudaSuccess
-          == cub::DeviceScan::InclusiveScanByKey(d_keys.begin(), d_in, d_out.begin(), block_size_check, num_items));
+  // Complete setup before invoking the API without a stream.
+  stream.sync();
 
-  REQUIRE(d_out[0] == value_t{1});
-  REQUIRE(d_block_size[0] == static_cast<unsigned int>(target_block_size));
+  REQUIRE(
+    cudaSuccess == cub::DeviceScan::InclusiveScanByKey(d_keys.data(), d_in, d_out.data(), block_size_check, num_items));
+
+  REQUIRE(c2h::read_single(c2h::default_stream_ref(), d_out) == value_t{1});
+  REQUIRE(c2h::read_single(c2h::default_stream_ref(), d_block_size) == static_cast<unsigned int>(target_block_size));
 }
 
 #endif
@@ -183,146 +204,161 @@ using block_size_extracting_equality_t = block_size_extracting_op<cuda::std::equ
 
 CUB_TEST("DeviceScan::ExclusiveSumByKey can be tuned", "[scan][by_key][device]", CUB_SMALL, block_sizes)
 {
-  constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_keys{0, 0, 1, 1, 1, 2, 2};
-  c2h::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<int> d_out(7);
-  c2h::device_vector<unsigned int> d_block_size(1);
+  const auto stream = c2h::make_current_device_stream();
 
-  auto equality_op = block_size_extracting_equality_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env         = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
+  constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
+  const auto d_keys                        = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in                          = c2h::make_device_buffer<int>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out                               = c2h::make_device_buffer<int>(stream, 7, cuda::no_init);
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
+
+  auto equality_op = block_size_extracting_equality_t{d_block_size.data()};
+  auto env = stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
   device_scan_exclusive_sum_by_key(d_keys.begin(), d_in.begin(), d_out.begin(), 7, equality_op, env);
 
-  const c2h::device_vector<int> expected{0, 8, 0, 7, 12, 0, 0};
-  REQUIRE(d_out == expected);
-  REQUIRE(d_block_size[0] == target_block_size);
+  const auto expected = c2h::make_host_buffer<int>(stream, {0, 8, 0, 7, 12, 0, 0});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceScan::ExclusiveScanByKey tuning can be modified", "[scan][by_key][device]", CUB_SMALL)
 {
-  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
-  c2h::device_vector<int> d_keys{0, 0, 1, 1, 1, 2, 2};
-  c2h::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<int> d_out(7, thrust::no_init);
-  c2h::device_vector<unsigned int> d_block_size(1);
+  const auto stream = c2h::make_current_device_stream();
 
-  auto scan_op = block_size_extracting_scan_op_t{thrust::raw_pointer_cast(d_block_size.data())};
+  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
+  const auto d_keys                        = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in                          = c2h::make_device_buffer<int>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out                               = c2h::make_device_buffer<int>(stream, 7, cuda::no_init);
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
+
+  auto scan_op = block_size_extracting_scan_op_t{d_block_size.data()};
 
   {
     device_scan_exclusive_scan_by_key(
-      d_keys.begin(), d_in.begin(), d_out.begin(), scan_op, 0, 7, cuda::std::equal_to<>{}, stdexec::env<>{});
-    const unsigned int default_block_size = d_block_size[0];
+      d_keys.data(),
+      d_in.data(),
+      d_out.data(),
+      scan_op,
+      0,
+      7,
+      cuda::std::equal_to<>{},
+      stdexec::env{cuda::stream_ref{stream}});
+    const unsigned int default_block_size = c2h::read_single(stream, d_block_size);
     REQUIRE(default_block_size != target_block_size);
-    d_block_size[0] = 0;
+    c2h::fill(stream, d_block_size, 0u);
   }
 
-  auto env = cuda::execution::tune(scan_by_key_tuning_transform<target_block_size>{});
+  auto env =
+    stdexec::env{cuda::execution::tune(scan_by_key_tuning_transform<target_block_size>{}), cuda::stream_ref{stream}};
 
   device_scan_exclusive_scan_by_key(
-    d_keys.begin(), d_in.begin(), d_out.begin(), scan_op, 0, 7, cuda::std::equal_to<>{}, env);
+    d_keys.data(), d_in.data(), d_out.data(), scan_op, 0, 7, cuda::std::equal_to<>{}, env);
 
-  const c2h::device_vector<int> expected{0, 8, 0, 7, 12, 0, 0};
-  REQUIRE(d_out == expected);
-  REQUIRE(d_block_size[0] == target_block_size);
+  const auto expected = c2h::make_host_buffer<int>(stream, {0, 8, 0, 7, 12, 0, 0});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceScan::ExclusiveScanByKey can be tuned", "[scan][by_key][device]", CUB_SMALL, block_sizes)
 {
-  constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_keys{0, 0, 1, 1, 1, 2, 2};
-  c2h::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<int> d_out(7);
-  c2h::device_vector<unsigned int> d_block_size(1);
+  const auto stream = c2h::make_current_device_stream();
 
-  auto scan_op = block_size_extracting_scan_op_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env     = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
+  constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
+  const auto d_keys                        = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in                          = c2h::make_device_buffer<int>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out                               = c2h::make_device_buffer<int>(stream, 7, cuda::no_init);
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
+
+  auto scan_op = block_size_extracting_scan_op_t{d_block_size.data()};
+  auto env     = stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
   device_scan_exclusive_scan_by_key(
-    d_keys.begin(), d_in.begin(), d_out.begin(), scan_op, 0, 7, cuda::std::equal_to<>{}, env);
+    d_keys.data(), d_in.data(), d_out.data(), scan_op, 0, 7, cuda::std::equal_to<>{}, env);
 
-  const c2h::device_vector<int> expected{0, 8, 0, 7, 12, 0, 0};
-  REQUIRE(d_out == expected);
-  REQUIRE(d_block_size[0] == target_block_size);
+  const auto expected = c2h::make_host_buffer<int>(stream, {0, 8, 0, 7, 12, 0, 0});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceScan::InclusiveSumByKey can be tuned", "[scan][by_key][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_keys{0, 0, 1, 1, 1, 2, 2};
-  c2h::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<int> d_out(7);
-  c2h::device_vector<unsigned int> d_block_size(1);
+  const auto d_keys                        = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in                          = c2h::make_device_buffer<int>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out                               = c2h::make_device_buffer<int>(stream, 7, cuda::no_init);
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
 
-  auto equality_op = block_size_extracting_equality_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env         = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
+  auto equality_op = block_size_extracting_equality_t{d_block_size.data()};
+  auto env = stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
-  device_scan_inclusive_sum_by_key(d_keys.begin(), d_in.begin(), d_out.begin(), 7, equality_op, env);
+  device_scan_inclusive_sum_by_key(d_keys.data(), d_in.data(), d_out.data(), 7, equality_op, env);
 
-  const c2h::device_vector<int> expected{8, 14, 7, 12, 15, 0, 9};
-  REQUIRE(d_out == expected);
-  REQUIRE(d_block_size[0] == target_block_size);
+  const auto expected = c2h::make_host_buffer<int>(stream, {8, 14, 7, 12, 15, 0, 9});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceScan::InclusiveScanByKey can be tuned", "[scan][by_key][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_keys{0, 0, 1, 1, 1, 2, 2};
-  c2h::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<int> d_out(7);
-  c2h::device_vector<unsigned int> d_block_size(1);
+  const auto d_keys                        = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in                          = c2h::make_device_buffer<int>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out                               = c2h::make_device_buffer<int>(stream, 7, cuda::no_init);
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
 
-  auto scan_op = block_size_extracting_scan_op_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env     = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
+  auto scan_op = block_size_extracting_scan_op_t{d_block_size.data()};
+  auto env     = stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
-  device_scan_inclusive_scan_by_key(
-    d_keys.begin(), d_in.begin(), d_out.begin(), scan_op, 7, cuda::std::equal_to<>{}, env);
+  device_scan_inclusive_scan_by_key(d_keys.data(), d_in.data(), d_out.data(), scan_op, 7, cuda::std::equal_to<>{}, env);
 
-  const c2h::device_vector<int> expected{8, 14, 7, 12, 15, 0, 9};
-  REQUIRE(d_out == expected);
-  REQUIRE(d_block_size[0] == target_block_size);
+  const auto expected = c2h::make_host_buffer<int>(stream, {8, 14, 7, 12, 15, 0, 9});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 #endif // TEST_LAUNCH != 1
 
 CUB_TEST("Device scan exclusive-sum-by-key uses environment", "[scan][by_key][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using num_items_t = int;
 
   const num_items_t num_items = 7;
-  auto d_keys                 = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
-  auto d_in                   = thrust::device_vector<float>{8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f};
-  auto d_out                  = thrust::device_vector<float>(num_items);
+  const auto d_keys           = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in             = c2h::make_device_buffer<float>(stream, {8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f});
+  auto d_out                  = c2h::make_device_buffer<float>(stream, num_items, cuda::no_init);
 
   size_t expected_bytes_allocated{};
   REQUIRE(
     cudaSuccess
     == cub::DeviceScan::ExclusiveSumByKey(
-      nullptr,
-      expected_bytes_allocated,
-      d_keys.begin(),
-      d_in.begin(),
-      d_out.begin(),
-      num_items,
-      cuda::std::equal_to<>{}));
+      nullptr, expected_bytes_allocated, d_keys.data(), d_in.data(), d_out.data(), num_items, cuda::std::equal_to<>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated), cuda::stream_ref{stream}};
 
-  device_scan_exclusive_sum_by_key(d_keys.begin(), d_in.begin(), d_out.begin(), num_items, cuda::std::equal_to<>{}, env);
+  device_scan_exclusive_sum_by_key(d_keys.data(), d_in.data(), d_out.data(), num_items, cuda::std::equal_to<>{}, env);
 
-  const thrust::device_vector<float> expected{0.0f, 8.0f, 0.0f, 7.0f, 12.0f, 0.0f, 0.0f};
-  REQUIRE(d_out == expected);
+  const auto expected = c2h::make_host_buffer<float>(stream, {0.0f, 8.0f, 0.0f, 7.0f, 12.0f, 0.0f, 0.0f});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
 }
 
 CUB_TEST("Device scan exclusive-scan-by-key uses environment", "[scan][by_key][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using scan_op_t   = cuda::std::plus<>;
   using num_items_t = int;
 
   const num_items_t num_items = 7;
-  auto d_keys                 = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
-  auto d_in                   = thrust::device_vector<float>{8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f};
-  auto d_out                  = thrust::device_vector<float>(num_items);
+  const auto d_keys           = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in             = c2h::make_device_buffer<float>(stream, {8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f});
+  auto d_out                  = c2h::make_device_buffer<float>(stream, num_items, cuda::no_init);
   auto init                   = 0.0f;
 
   size_t expected_bytes_allocated{};
@@ -331,61 +367,59 @@ CUB_TEST("Device scan exclusive-scan-by-key uses environment", "[scan][by_key][d
     == cub::DeviceScan::ExclusiveScanByKey(
       nullptr,
       expected_bytes_allocated,
-      d_keys.begin(),
-      d_in.begin(),
-      d_out.begin(),
+      d_keys.data(),
+      d_in.data(),
+      d_out.data(),
       scan_op_t{},
       init,
       num_items,
       cuda::std::equal_to<>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated), cuda::stream_ref{stream}};
 
   device_scan_exclusive_scan_by_key(
-    d_keys.begin(), d_in.begin(), d_out.begin(), scan_op_t{}, init, num_items, cuda::std::equal_to<>{}, env);
+    d_keys.data(), d_in.data(), d_out.data(), scan_op_t{}, init, num_items, cuda::std::equal_to<>{}, env);
 
-  const thrust::device_vector<float> expected{0.0f, 8.0f, 0.0f, 7.0f, 12.0f, 0.0f, 0.0f};
-  REQUIRE(d_out == expected);
+  const auto expected = c2h::make_host_buffer<float>(stream, {0.0f, 8.0f, 0.0f, 7.0f, 12.0f, 0.0f, 0.0f});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
 }
 
 CUB_TEST("Device scan inclusive-sum-by-key uses environment", "[scan][by_key][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using num_items_t = int;
 
   const num_items_t num_items = 7;
-  auto d_keys                 = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
-  auto d_in                   = thrust::device_vector<float>{8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f};
-  auto d_out                  = thrust::device_vector<float>(num_items);
+  const auto d_keys           = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in             = c2h::make_device_buffer<float>(stream, {8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f});
+  auto d_out                  = c2h::make_device_buffer<float>(stream, num_items, cuda::no_init);
 
   size_t expected_bytes_allocated{};
   REQUIRE(
     cudaSuccess
     == cub::DeviceScan::InclusiveSumByKey(
-      nullptr,
-      expected_bytes_allocated,
-      d_keys.begin(),
-      d_in.begin(),
-      d_out.begin(),
-      num_items,
-      cuda::std::equal_to<>{}));
+      nullptr, expected_bytes_allocated, d_keys.data(), d_in.data(), d_out.data(), num_items, cuda::std::equal_to<>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated), cuda::stream_ref{stream}};
 
-  device_scan_inclusive_sum_by_key(d_keys.begin(), d_in.begin(), d_out.begin(), num_items, cuda::std::equal_to<>{}, env);
+  device_scan_inclusive_sum_by_key(d_keys.data(), d_in.data(), d_out.data(), num_items, cuda::std::equal_to<>{}, env);
 
-  const thrust::device_vector<float> expected{8.0f, 14.0f, 7.0f, 12.0f, 15.0f, 0.0f, 9.0f};
-  REQUIRE(d_out == expected);
+  const auto expected = c2h::make_host_buffer<float>(stream, {8.0f, 14.0f, 7.0f, 12.0f, 15.0f, 0.0f, 9.0f});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
 }
 
 CUB_TEST("Device scan inclusive-scan-by-key uses environment", "[scan][by_key][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using scan_op_t   = cuda::std::plus<>;
   using num_items_t = int;
 
   const num_items_t num_items = 7;
-  auto d_keys                 = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
-  auto d_in                   = thrust::device_vector<float>{8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f};
-  auto d_out                  = thrust::device_vector<float>(num_items);
+  const auto d_keys           = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in             = c2h::make_device_buffer<float>(stream, {8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f});
+  auto d_out                  = c2h::make_device_buffer<float>(stream, num_items, cuda::no_init);
 
   size_t expected_bytes_allocated{};
   REQUIRE(
@@ -393,20 +427,20 @@ CUB_TEST("Device scan inclusive-scan-by-key uses environment", "[scan][by_key][d
     == cub::DeviceScan::InclusiveScanByKey(
       nullptr,
       expected_bytes_allocated,
-      d_keys.begin(),
-      d_in.begin(),
-      d_out.begin(),
+      d_keys.data(),
+      d_in.data(),
+      d_out.data(),
       scan_op_t{},
       num_items,
       cuda::std::equal_to<>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated), cuda::stream_ref{stream}};
 
   device_scan_inclusive_scan_by_key(
-    d_keys.begin(), d_in.begin(), d_out.begin(), scan_op_t{}, num_items, cuda::std::equal_to<>{}, env);
+    d_keys.data(), d_in.data(), d_out.data(), scan_op_t{}, num_items, cuda::std::equal_to<>{}, env);
 
-  const thrust::device_vector<float> expected{8.0f, 14.0f, 7.0f, 12.0f, 15.0f, 0.0f, 9.0f};
-  REQUIRE(d_out == expected);
+  const auto expected = c2h::make_host_buffer<float>(stream, {8.0f, 14.0f, 7.0f, 12.0f, 15.0f, 0.0f, 9.0f});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
 }
 
 struct key_group_equal
@@ -421,28 +455,30 @@ struct key_group_equal
 
 // Explicit-storage calls bypass the launch wrappers, so test them only in the host-launch variant.
 template <class TwoPhaseFn, class EnvT>
-size_t run_two_phase(TwoPhaseFn two_phase, const EnvT& env, cudaStream_t stream = nullptr)
+size_t run_two_phase(TwoPhaseFn two_phase, const EnvT& env, cuda::stream_ref stream = c2h::default_stream_ref())
 {
   size_t temp_storage_bytes = 0;
   REQUIRE(cudaSuccess == two_phase(nullptr, temp_storage_bytes, env));
 
-  c2h::device_vector<cuda::std::uint8_t> temp_storage(temp_storage_bytes, thrust::no_init);
+  auto temp_storage =
+    c2h::make_device_buffer<cuda::std::uint8_t>(stream, c2h::current_device(), temp_storage_bytes, cuda::no_init);
   {
-    const stream_scope scope{stream};
-    REQUIRE(cudaSuccess == two_phase(thrust::raw_pointer_cast(temp_storage.data()), temp_storage_bytes, env));
+    const stream_scope scope{stream.get()};
+    REQUIRE(cudaSuccess == two_phase(temp_storage.data(), temp_storage_bytes, env));
   }
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaStreamSynchronize(stream));
+  stream.sync();
   return temp_storage_bytes;
 }
 
 template <class TwoPhaseFn>
-void test_two_phase_env_kinds(size_t expected_temp_storage_bytes, TwoPhaseFn two_phase)
+void test_two_phase_env_kinds(const cuda::stream& stream, size_t expected_temp_storage_bytes, TwoPhaseFn two_phase)
 {
-  const cuda::stream stream = c2h::make_current_device_stream();
+  // Some sections use the default stream, so complete the owning stream's setup first.
+  stream.sync();
   test_with_custom_streams(
     [&](const auto& env) {
-      REQUIRE(run_two_phase(two_phase, env, stream.get()) == expected_temp_storage_bytes);
+      REQUIRE(run_two_phase(two_phase, env, stream) == expected_temp_storage_bytes);
     },
     stream);
 
@@ -462,47 +498,51 @@ CUB_TEST_CASE("DeviceScan::ExclusiveSumByKey works with user provided memory and
               "[scan][by_key][device]",
               CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr cuda::std::int32_t num_items = 7;
-  const c2h::device_vector<cuda::std::int32_t> d_keys{0, 1, 2, 3, 2, 4, 5};
-  const c2h::device_vector<cuda::std::int32_t> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<cuda::std::int32_t> d_out(num_items, thrust::no_init);
+  const auto d_keys                      = c2h::make_device_buffer<cuda::std::int32_t>(stream, {0, 1, 2, 3, 2, 4, 5});
+  const auto d_in                        = c2h::make_device_buffer<cuda::std::int32_t>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out = c2h::make_device_buffer<cuda::std::int32_t>(stream, num_items, cuda::no_init);
 
   size_t expected_bytes{};
   REQUIRE(cudaSuccess
           == cub::DeviceScan::ExclusiveSumByKey(
-            nullptr, expected_bytes, d_keys.begin(), d_in.begin(), d_out.begin(), num_items));
+            nullptr, expected_bytes, d_keys.data(), d_in.data(), d_out.data(), num_items));
 
-  test_two_phase_env_kinds(expected_bytes, [&](void* storage, size_t& bytes, const auto& env) {
+  test_two_phase_env_kinds(stream, expected_bytes, [&](void* storage, size_t& bytes, const auto& env) {
     return cub::DeviceScan::ExclusiveSumByKey(
-      storage, bytes, d_keys.begin(), d_in.begin(), d_out.begin(), num_items, key_group_equal{}, env);
+      storage, bytes, d_keys.data(), d_in.data(), d_out.data(), num_items, key_group_equal{}, env);
   });
 
-  const c2h::device_vector<cuda::std::int32_t> expected{0, 8, 0, 7, 12, 0, 0};
-  REQUIRE(d_out == expected);
+  const auto expected = c2h::make_host_buffer<cuda::std::int32_t>(stream, {0, 8, 0, 7, 12, 0, 0});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
 }
 
 CUB_TEST_CASE("DeviceScan::ExclusiveScanByKey works with user provided memory and environment",
               "[scan][by_key][device]",
               CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr cuda::std::int32_t num_items = 7;
-  const c2h::device_vector<cuda::std::int32_t> d_keys{0, 1, 2, 3, 2, 4, 5};
-  const c2h::device_vector<cuda::std::int32_t> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<cuda::std::int32_t> d_out(num_items, thrust::no_init);
+  const auto d_keys                      = c2h::make_device_buffer<cuda::std::int32_t>(stream, {0, 1, 2, 3, 2, 4, 5});
+  const auto d_in                        = c2h::make_device_buffer<cuda::std::int32_t>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out = c2h::make_device_buffer<cuda::std::int32_t>(stream, num_items, cuda::no_init);
 
   size_t expected_bytes{};
   REQUIRE(
     cudaSuccess
     == cub::DeviceScan::ExclusiveScanByKey(
-      nullptr, expected_bytes, d_keys.begin(), d_in.begin(), d_out.begin(), cuda::std::multiplies<>{}, 2, num_items));
+      nullptr, expected_bytes, d_keys.data(), d_in.data(), d_out.data(), cuda::std::multiplies<>{}, 2, num_items));
 
-  test_two_phase_env_kinds(expected_bytes, [&](void* storage, size_t& bytes, const auto& env) {
+  test_two_phase_env_kinds(stream, expected_bytes, [&](void* storage, size_t& bytes, const auto& env) {
     return cub::DeviceScan::ExclusiveScanByKey(
       storage,
       bytes,
-      d_keys.begin(),
-      d_in.begin(),
-      d_out.begin(),
+      d_keys.data(),
+      d_in.data(),
+      d_out.data(),
       cuda::std::multiplies<>{},
       2,
       num_items,
@@ -510,63 +550,66 @@ CUB_TEST_CASE("DeviceScan::ExclusiveScanByKey works with user provided memory an
       env);
   });
 
-  const c2h::device_vector<cuda::std::int32_t> expected{2, 16, 2, 14, 70, 2, 0};
-  REQUIRE(d_out == expected);
+  const auto expected = c2h::make_host_buffer<cuda::std::int32_t>(stream, {2, 16, 2, 14, 70, 2, 0});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
 }
 
 CUB_TEST_CASE("DeviceScan::InclusiveSumByKey works with user provided memory and environment",
               "[scan][by_key][device]",
               CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr cuda::std::int32_t num_items = 7;
-  const c2h::device_vector<cuda::std::int32_t> d_keys{0, 1, 2, 3, 2, 4, 5};
-  const c2h::device_vector<cuda::std::int32_t> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<cuda::std::int32_t> d_out(num_items, thrust::no_init);
+  const auto d_keys                      = c2h::make_device_buffer<cuda::std::int32_t>(stream, {0, 1, 2, 3, 2, 4, 5});
+  const auto d_in                        = c2h::make_device_buffer<cuda::std::int32_t>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out = c2h::make_device_buffer<cuda::std::int32_t>(stream, num_items, cuda::no_init);
 
   size_t expected_bytes{};
   REQUIRE(cudaSuccess
           == cub::DeviceScan::InclusiveSumByKey(
-            nullptr, expected_bytes, d_keys.begin(), d_in.begin(), d_out.begin(), num_items));
+            nullptr, expected_bytes, d_keys.data(), d_in.data(), d_out.data(), num_items));
 
-  test_two_phase_env_kinds(expected_bytes, [&](void* storage, size_t& bytes, const auto& env) {
+  test_two_phase_env_kinds(stream, expected_bytes, [&](void* storage, size_t& bytes, const auto& env) {
     return cub::DeviceScan::InclusiveSumByKey(
-      storage, bytes, d_keys.begin(), d_in.begin(), d_out.begin(), num_items, key_group_equal{}, env);
+      storage, bytes, d_keys.data(), d_in.data(), d_out.data(), num_items, key_group_equal{}, env);
   });
 
-  const c2h::device_vector<cuda::std::int32_t> expected{8, 14, 7, 12, 15, 0, 9};
-  REQUIRE(d_out == expected);
+  const auto expected = c2h::make_host_buffer<cuda::std::int32_t>(stream, {8, 14, 7, 12, 15, 0, 9});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
 }
 
 CUB_TEST_CASE("DeviceScan::InclusiveScanByKey works with user provided memory and environment",
               "[scan][by_key][device]",
               CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr cuda::std::int32_t num_items = 7;
-  const c2h::device_vector<cuda::std::int32_t> d_keys{0, 1, 2, 3, 2, 4, 5};
-  const c2h::device_vector<cuda::std::int32_t> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<cuda::std::int32_t> d_out(num_items, thrust::no_init);
+  const auto d_keys                      = c2h::make_device_buffer<cuda::std::int32_t>(stream, {0, 1, 2, 3, 2, 4, 5});
+  const auto d_in                        = c2h::make_device_buffer<cuda::std::int32_t>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out = c2h::make_device_buffer<cuda::std::int32_t>(stream, num_items, cuda::no_init);
 
   size_t expected_bytes{};
-  REQUIRE(
-    cudaSuccess
-    == cub::DeviceScan::InclusiveScanByKey(
-      nullptr, expected_bytes, d_keys.begin(), d_in.begin(), d_out.begin(), cuda::std::multiplies<>{}, num_items));
+  REQUIRE(cudaSuccess
+          == cub::DeviceScan::InclusiveScanByKey(
+            nullptr, expected_bytes, d_keys.data(), d_in.data(), d_out.data(), cuda::std::multiplies<>{}, num_items));
 
-  test_two_phase_env_kinds(expected_bytes, [&](void* storage, size_t& bytes, const auto& env) {
+  test_two_phase_env_kinds(stream, expected_bytes, [&](void* storage, size_t& bytes, const auto& env) {
     return cub::DeviceScan::InclusiveScanByKey(
       storage,
       bytes,
-      d_keys.begin(),
-      d_in.begin(),
-      d_out.begin(),
+      d_keys.data(),
+      d_in.data(),
+      d_out.data(),
       cuda::std::multiplies<>{},
       num_items,
       key_group_equal{},
       env);
   });
 
-  const c2h::device_vector<cuda::std::int32_t> expected{8, 48, 7, 35, 105, 0, 0};
-  REQUIRE(d_out == expected);
+  const auto expected = c2h::make_host_buffer<cuda::std::int32_t>(stream, {8, 48, 7, 35, 105, 0, 0});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
 }
 
 CUB_TEST("DeviceScan::ExclusiveSumByKey can be tuned with user provided memory",
@@ -574,27 +617,28 @@ CUB_TEST("DeviceScan::ExclusiveSumByKey can be tuned with user provided memory",
          CUB_SMALL,
          block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  const c2h::device_vector<cuda::std::int32_t> d_keys{0, 0, 1, 1, 1, 2, 2};
-  const c2h::device_vector<cuda::std::int32_t> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<cuda::std::int32_t> d_out(7, thrust::no_init);
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_extracting_equality_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
-  const cuda::stream stream = c2h::make_current_device_stream();
+  const auto d_keys                        = c2h::make_device_buffer<cuda::std::int32_t>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in                          = c2h::make_device_buffer<cuda::std::int32_t>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out                               = c2h::make_device_buffer<cuda::std::int32_t>(stream, 7, cuda::no_init);
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
+  const block_size_extracting_equality_t block_size_check{d_block_size.data()};
   const auto env =
     stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
   run_two_phase(
     [&](void* storage, size_t& bytes, const auto& run_env) {
       return cub::DeviceScan::ExclusiveSumByKey(
-        storage, bytes, d_keys.begin(), d_in.begin(), d_out.begin(), 7, block_size_check, run_env);
+        storage, bytes, d_keys.data(), d_in.data(), d_out.data(), 7, block_size_check, run_env);
     },
     env,
-    stream.get());
+    stream);
 
-  const c2h::device_vector<cuda::std::int32_t> expected{0, 8, 0, 7, 12, 0, 0};
-  REQUIRE(d_out == expected);
-  REQUIRE(d_block_size[0] == target_block_size);
+  const auto expected = c2h::make_host_buffer<cuda::std::int32_t>(stream, {0, 8, 0, 7, 12, 0, 0});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceScan::ExclusiveScanByKey can be tuned with user provided memory",
@@ -602,13 +646,14 @@ CUB_TEST("DeviceScan::ExclusiveScanByKey can be tuned with user provided memory"
          CUB_SMALL,
          block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  const c2h::device_vector<cuda::std::int32_t> d_keys{0, 0, 1, 1, 1, 2, 2};
-  const c2h::device_vector<cuda::std::int32_t> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<cuda::std::int32_t> d_out(7, thrust::no_init);
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_extracting_scan_op_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
-  const cuda::stream stream = c2h::make_current_device_stream();
+  const auto d_keys                        = c2h::make_device_buffer<cuda::std::int32_t>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in                          = c2h::make_device_buffer<cuda::std::int32_t>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out                               = c2h::make_device_buffer<cuda::std::int32_t>(stream, 7, cuda::no_init);
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
+  const block_size_extracting_scan_op_t block_size_check{d_block_size.data()};
   const auto env =
     stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
@@ -617,9 +662,9 @@ CUB_TEST("DeviceScan::ExclusiveScanByKey can be tuned with user provided memory"
       return cub::DeviceScan::ExclusiveScanByKey(
         storage,
         bytes,
-        d_keys.begin(),
-        d_in.begin(),
-        d_out.begin(),
+        d_keys.data(),
+        d_in.data(),
+        d_out.data(),
         block_size_check,
         0,
         7,
@@ -627,11 +672,11 @@ CUB_TEST("DeviceScan::ExclusiveScanByKey can be tuned with user provided memory"
         run_env);
     },
     env,
-    stream.get());
+    stream);
 
-  const c2h::device_vector<cuda::std::int32_t> expected{0, 8, 0, 7, 12, 0, 0};
-  REQUIRE(d_out == expected);
-  REQUIRE(d_block_size[0] == target_block_size);
+  const auto expected = c2h::make_host_buffer<cuda::std::int32_t>(stream, {0, 8, 0, 7, 12, 0, 0});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceScan::InclusiveSumByKey can be tuned with user provided memory",
@@ -639,27 +684,28 @@ CUB_TEST("DeviceScan::InclusiveSumByKey can be tuned with user provided memory",
          CUB_SMALL,
          block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  const c2h::device_vector<cuda::std::int32_t> d_keys{0, 0, 1, 1, 1, 2, 2};
-  const c2h::device_vector<cuda::std::int32_t> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<cuda::std::int32_t> d_out(7, thrust::no_init);
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_extracting_equality_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
-  const cuda::stream stream = c2h::make_current_device_stream();
+  const auto d_keys                        = c2h::make_device_buffer<cuda::std::int32_t>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in                          = c2h::make_device_buffer<cuda::std::int32_t>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out                               = c2h::make_device_buffer<cuda::std::int32_t>(stream, 7, cuda::no_init);
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
+  const block_size_extracting_equality_t block_size_check{d_block_size.data()};
   const auto env =
     stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
   run_two_phase(
     [&](void* storage, size_t& bytes, const auto& run_env) {
       return cub::DeviceScan::InclusiveSumByKey(
-        storage, bytes, d_keys.begin(), d_in.begin(), d_out.begin(), 7, block_size_check, run_env);
+        storage, bytes, d_keys.data(), d_in.data(), d_out.data(), 7, block_size_check, run_env);
     },
     env,
-    stream.get());
+    stream);
 
-  const c2h::device_vector<cuda::std::int32_t> expected{8, 14, 7, 12, 15, 0, 9};
-  REQUIRE(d_out == expected);
-  REQUIRE(d_block_size[0] == target_block_size);
+  const auto expected = c2h::make_host_buffer<cuda::std::int32_t>(stream, {8, 14, 7, 12, 15, 0, 9});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceScan::InclusiveScanByKey can be tuned with user provided memory",
@@ -667,35 +713,28 @@ CUB_TEST("DeviceScan::InclusiveScanByKey can be tuned with user provided memory"
          CUB_SMALL,
          block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  const c2h::device_vector<cuda::std::int32_t> d_keys{0, 0, 1, 1, 1, 2, 2};
-  const c2h::device_vector<cuda::std::int32_t> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<cuda::std::int32_t> d_out(7, thrust::no_init);
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_extracting_scan_op_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
-  const cuda::stream stream = c2h::make_current_device_stream();
+  const auto d_keys                        = c2h::make_device_buffer<cuda::std::int32_t>(stream, {0, 0, 1, 1, 1, 2, 2});
+  const auto d_in                          = c2h::make_device_buffer<cuda::std::int32_t>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_out                               = c2h::make_device_buffer<cuda::std::int32_t>(stream, 7, cuda::no_init);
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
+  const block_size_extracting_scan_op_t block_size_check{d_block_size.data()};
   const auto env =
     stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
   run_two_phase(
     [&](void* storage, size_t& bytes, const auto& run_env) {
       return cub::DeviceScan::InclusiveScanByKey(
-        storage,
-        bytes,
-        d_keys.begin(),
-        d_in.begin(),
-        d_out.begin(),
-        block_size_check,
-        7,
-        cuda::std::equal_to<>{},
-        run_env);
+        storage, bytes, d_keys.data(), d_in.data(), d_out.data(), block_size_check, 7, cuda::std::equal_to<>{}, run_env);
     },
     env,
-    stream.get());
+    stream);
 
-  const c2h::device_vector<cuda::std::int32_t> expected{8, 14, 7, 12, 15, 0, 9};
-  REQUIRE(d_out == expected);
-  REQUIRE(d_block_size[0] == target_block_size);
+  const auto expected = c2h::make_host_buffer<cuda::std::int32_t>(stream, {8, 14, 7, 12, 15, 0, 9});
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 #endif // TEST_LAUNCH == 0
@@ -710,34 +749,38 @@ CUB_TEST_CASE("DeviceScan ByKey two-phase overloads accept legacy null stream ar
               "[scan][by_key][device]",
               CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr cuda::std::int32_t num_items = 7;
-  const c2h::device_vector<cuda::std::int32_t> d_keys{0, 1, 2, 3, 2, 4, 5};
-  const c2h::device_vector<cuda::std::int32_t> d_in{8, 6, 7, 5, 3, 0, 9};
-  c2h::device_vector<cuda::std::int32_t> d_exclusive_sum(num_items, thrust::no_init);
-  c2h::device_vector<cuda::std::int32_t> d_exclusive_scan(num_items, thrust::no_init);
-  c2h::device_vector<cuda::std::int32_t> d_inclusive_sum(num_items, thrust::no_init);
-  c2h::device_vector<cuda::std::int32_t> d_inclusive_scan(num_items, thrust::no_init);
+  const auto d_keys                      = c2h::make_device_buffer<cuda::std::int32_t>(stream, {0, 1, 2, 3, 2, 4, 5});
+  const auto d_in                        = c2h::make_device_buffer<cuda::std::int32_t>(stream, {8, 6, 7, 5, 3, 0, 9});
+  auto d_exclusive_sum  = c2h::make_device_buffer<cuda::std::int32_t>(stream, num_items, cuda::no_init);
+  auto d_exclusive_scan = c2h::make_device_buffer<cuda::std::int32_t>(stream, num_items, cuda::no_init);
+  auto d_inclusive_sum  = c2h::make_device_buffer<cuda::std::int32_t>(stream, num_items, cuda::no_init);
+  auto d_inclusive_scan = c2h::make_device_buffer<cuda::std::int32_t>(stream, num_items, cuda::no_init);
+  // These overloads intentionally execute on the default stream.
+  stream.sync();
   const stream_scope scope{cudaStream_t{}};
 
   SECTION("nullptr")
   {
     device_scan_exclusive_sum_by_key_two_phase(
-      d_keys.begin(), d_in.begin(), d_exclusive_sum.begin(), num_items, key_group_equal{}, nullptr);
+      d_keys.data(), d_in.data(), d_exclusive_sum.data(), num_items, key_group_equal{}, nullptr);
     device_scan_exclusive_scan_by_key_two_phase(
-      d_keys.begin(),
-      d_in.begin(),
-      d_exclusive_scan.begin(),
+      d_keys.data(),
+      d_in.data(),
+      d_exclusive_scan.data(),
       cuda::std::multiplies<>{},
       2,
       num_items,
       key_group_equal{},
       nullptr);
     device_scan_inclusive_sum_by_key_two_phase(
-      d_keys.begin(), d_in.begin(), d_inclusive_sum.begin(), num_items, key_group_equal{}, nullptr);
+      d_keys.data(), d_in.data(), d_inclusive_sum.data(), num_items, key_group_equal{}, nullptr);
     device_scan_inclusive_scan_by_key_two_phase(
-      d_keys.begin(),
-      d_in.begin(),
-      d_inclusive_scan.begin(),
+      d_keys.data(),
+      d_in.data(),
+      d_inclusive_scan.data(),
       cuda::std::multiplies<>{},
       num_items,
       key_group_equal{},
@@ -746,56 +789,51 @@ CUB_TEST_CASE("DeviceScan ByKey two-phase overloads accept legacy null stream ar
   SECTION("literal 0")
   {
     device_scan_exclusive_sum_by_key_two_phase(
-      d_keys.begin(), d_in.begin(), d_exclusive_sum.begin(), num_items, key_group_equal{}, 0);
+      d_keys.data(), d_in.data(), d_exclusive_sum.data(), num_items, key_group_equal{}, 0);
     device_scan_exclusive_scan_by_key_two_phase(
-      d_keys.begin(),
-      d_in.begin(),
-      d_exclusive_scan.begin(),
-      cuda::std::multiplies<>{},
-      2,
-      num_items,
-      key_group_equal{},
-      0);
+      d_keys.data(), d_in.data(), d_exclusive_scan.data(), cuda::std::multiplies<>{}, 2, num_items, key_group_equal{}, 0);
     device_scan_inclusive_sum_by_key_two_phase(
-      d_keys.begin(), d_in.begin(), d_inclusive_sum.begin(), num_items, key_group_equal{}, 0);
+      d_keys.data(), d_in.data(), d_inclusive_sum.data(), num_items, key_group_equal{}, 0);
     device_scan_inclusive_scan_by_key_two_phase(
-      d_keys.begin(),
-      d_in.begin(),
-      d_inclusive_scan.begin(),
-      cuda::std::multiplies<>{},
-      num_items,
-      key_group_equal{},
-      0);
+      d_keys.data(), d_in.data(), d_inclusive_scan.data(), cuda::std::multiplies<>{}, num_items, key_group_equal{}, 0);
   }
   SECTION("cudaStream_t{}")
   {
     device_scan_exclusive_sum_by_key_two_phase(
-      d_keys.begin(), d_in.begin(), d_exclusive_sum.begin(), num_items, key_group_equal{}, cudaStream_t{});
+      d_keys.data(), d_in.data(), d_exclusive_sum.data(), num_items, key_group_equal{}, cudaStream_t{});
     device_scan_exclusive_scan_by_key_two_phase(
-      d_keys.begin(),
-      d_in.begin(),
-      d_exclusive_scan.begin(),
+      d_keys.data(),
+      d_in.data(),
+      d_exclusive_scan.data(),
       cuda::std::multiplies<>{},
       2,
       num_items,
       key_group_equal{},
       cudaStream_t{});
     device_scan_inclusive_sum_by_key_two_phase(
-      d_keys.begin(), d_in.begin(), d_inclusive_sum.begin(), num_items, key_group_equal{}, cudaStream_t{});
+      d_keys.data(), d_in.data(), d_inclusive_sum.data(), num_items, key_group_equal{}, cudaStream_t{});
     device_scan_inclusive_scan_by_key_two_phase(
-      d_keys.begin(),
-      d_in.begin(),
-      d_inclusive_scan.begin(),
+      d_keys.data(),
+      d_in.data(),
+      d_inclusive_scan.data(),
       cuda::std::multiplies<>{},
       num_items,
       key_group_equal{},
       cudaStream_t{});
   }
 
-  REQUIRE(d_exclusive_sum == c2h::device_vector<cuda::std::int32_t>{0, 8, 0, 7, 12, 0, 0});
-  REQUIRE(d_exclusive_scan == c2h::device_vector<cuda::std::int32_t>{2, 16, 2, 14, 70, 2, 0});
-  REQUIRE(d_inclusive_sum == c2h::device_vector<cuda::std::int32_t>{8, 14, 7, 12, 15, 0, 9});
-  REQUIRE(d_inclusive_scan == c2h::device_vector<cuda::std::int32_t>{8, 48, 7, 35, 105, 0, 0});
+  REQUIRE_THAT_QUIET(
+    d_exclusive_sum,
+    c2h::Equals(c2h::default_stream_ref(), c2h::make_host_buffer<cuda::std::int32_t>(stream, {0, 8, 0, 7, 12, 0, 0})));
+  REQUIRE_THAT_QUIET(d_exclusive_scan,
+                     c2h::Equals(c2h::default_stream_ref(),
+                                 c2h::make_host_buffer<cuda::std::int32_t>(stream, {2, 16, 2, 14, 70, 2, 0})));
+  REQUIRE_THAT_QUIET(d_inclusive_sum,
+                     c2h::Equals(c2h::default_stream_ref(),
+                                 c2h::make_host_buffer<cuda::std::int32_t>(stream, {8, 14, 7, 12, 15, 0, 9})));
+  REQUIRE_THAT_QUIET(d_inclusive_scan,
+                     c2h::Equals(c2h::default_stream_ref(),
+                                 c2h::make_host_buffer<cuda::std::int32_t>(stream, {8, 48, 7, 35, 105, 0, 0})));
 }
 
 #endif // TEST_LAUNCH != 2

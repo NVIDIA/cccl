@@ -8,7 +8,6 @@
 #include <cub/device/device_scan.cuh>
 
 #include <thrust/iterator/zip_iterator.h>
-#include <thrust/memory.h>
 
 #include <cuda/cmath>
 #include <cuda/iterator>
@@ -20,11 +19,13 @@
 #include <cstdint>
 #include <ostream>
 
-#include "catch2_test_device_scan.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
+#include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveScan, device_exclusive_scan);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::InclusiveScan, device_inclusive_scan);
@@ -168,24 +169,25 @@ CUB_TEST(
                               cuda::counting_iterator<segment_offset_t>{2}),
     tuple_to_wrapper_op<input_t>{});
 
+  const auto stream = c2h::make_current_device_stream();
+
   SECTION("inclusive scan")
   {
-    c2h::device_vector<counts> error_counts(1);
+    auto error_counts = c2h::make_device_buffer<counts>(stream, 1, counts{});
     // Scan operator
-    auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
+    auto scan_op = op_t{error_counts.data()};
 
     // Prepare verification data
     // Need neutral init in this case
     const auto init_value = dangerous_bit_cast<output_t>(segment{1, 1});
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result  = c2h::make_host_buffer<output_t>(stream, num_items, output_t{});
     compute_inclusive_scan_reference(d_in_it, d_in_it + num_items, expected_result.begin(), scan_op, init_value);
 
     // Run test
-    c2h::device_vector<output_t> out_result(num_items);
-    const auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    device_inclusive_scan(d_in_it, d_out_it, scan_op, num_items);
+    auto out_result = c2h::make_device_buffer<output_t>(stream, num_items, output_t{});
+    device_inclusive_scan(d_in_it, out_result.data(), scan_op, num_items, stream);
 
-    const counts h_counts = error_counts.front();
+    const counts h_counts = c2h::read_single(stream, error_counts);
     // The actual core requirements currently expected to fail
     CHECK(h_counts.default_init == error_count_t{});
     CHECK(h_counts.zero_init == error_count_t{});
@@ -193,27 +195,26 @@ CUB_TEST(
     REQUIRE(h_counts.cascade == error_count_t{});
 
     // This one should pass
-    REQUIRE(expected_result == out_result);
+    REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
   }
 
   SECTION("inclusive scan with init value")
   {
-    c2h::device_vector<counts> error_counts(1);
+    auto error_counts = c2h::make_device_buffer<counts>(stream, 1, counts{});
     // Scan operator
-    auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
+    auto scan_op = op_t{error_counts.data()};
 
     const auto init_value = dangerous_bit_cast<output_t>(segment{0, 1});
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, output_t{});
     compute_inclusive_scan_reference(d_in_it, d_in_it + num_items, expected_result.begin(), scan_op, init_value);
 
     // Run test
-    c2h::device_vector<output_t> out_result(num_items);
-    const auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    device_inclusive_scan_with_init(d_in_it, d_out_it, scan_op, init_value, num_items);
+    auto out_result = c2h::make_device_buffer<output_t>(stream, num_items, output_t{});
+    device_inclusive_scan_with_init(d_in_it, out_result.data(), scan_op, init_value, num_items);
 
-    const counts h_counts = error_counts.front();
+    const counts h_counts = c2h::read_single(stream, error_counts);
     // The actual core requirements currently expected to fail
     CHECK(h_counts.default_init == error_count_t{});
     CHECK(h_counts.zero_init == error_count_t{});
@@ -221,27 +222,26 @@ CUB_TEST(
     REQUIRE(h_counts.cascade == error_count_t{});
 
     // This one should pass
-    REQUIRE(expected_result == out_result);
+    REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
   }
 
   SECTION("exclusive scan")
   {
-    c2h::device_vector<counts> error_counts(1);
+    auto error_counts = c2h::make_device_buffer<counts>(stream, 1, counts{});
     // Scan operator
-    auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
+    auto scan_op = op_t{error_counts.data()};
 
     const auto init_value = dangerous_bit_cast<output_t>(segment{0, 1});
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, output_t{});
     compute_exclusive_scan_reference(d_in_it, d_in_it + num_items, expected_result.begin(), init_value, scan_op);
 
     // Run test
-    c2h::device_vector<output_t> out_result(num_items);
-    const auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    device_exclusive_scan(d_in_it, d_out_it, scan_op, init_value, num_items);
+    auto out_result = c2h::make_device_buffer<output_t>(stream, num_items, output_t{});
+    device_exclusive_scan(d_in_it, out_result.data(), scan_op, init_value, num_items, stream);
 
-    const counts h_counts = error_counts.front();
+    const counts h_counts = c2h::read_single(stream, error_counts);
     // The actual core requirements currently expected to fail
     CHECK(h_counts.default_init == error_count_t{});
     CHECK(h_counts.zero_init == error_count_t{});
@@ -249,30 +249,29 @@ CUB_TEST(
     REQUIRE(h_counts.cascade == error_count_t{});
 
     // This one should pass
-    REQUIRE(expected_result == out_result);
+    REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
   }
 
   SECTION("exclusive scan with future-init value")
   {
-    c2h::device_vector<counts> error_counts(1);
+    auto error_counts = c2h::make_device_buffer<counts>(stream, 1, counts{});
     // Scan operator
-    auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
+    auto scan_op = op_t{error_counts.data()};
 
     const auto init_value = dangerous_bit_cast<output_t>(segment{0, 1});
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, output_t{});
     compute_exclusive_scan_reference(d_in_it, d_in_it + num_items, expected_result.begin(), init_value, scan_op);
 
     // Run test
-    c2h::device_vector<output_t> out_result(num_items);
-    const auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    using init_value_t  = output_t;
-    c2h::device_vector<init_value_t> d_initial_value{init_value};
-    const auto future_init_value = cub::FutureValue<init_value_t>(thrust::raw_pointer_cast(d_initial_value.data()));
-    device_exclusive_scan(d_in_it, d_out_it, scan_op, future_init_value, num_items);
+    auto out_result              = c2h::make_device_buffer<output_t>(stream, num_items, output_t{});
+    using init_value_t           = output_t;
+    auto d_initial_value         = c2h::make_device_buffer<init_value_t>(stream, {init_value});
+    const auto future_init_value = cub::FutureValue<init_value_t>(d_initial_value.data());
+    device_exclusive_scan(d_in_it, out_result.data(), scan_op, future_init_value, num_items, stream);
 
-    const counts h_counts = error_counts.front();
+    const counts h_counts = c2h::read_single(stream, error_counts);
     // The actual core requirements currently expected to fail
     CHECK(h_counts.default_init == error_count_t{});
     CHECK(h_counts.zero_init == error_count_t{});
@@ -280,6 +279,6 @@ CUB_TEST(
     REQUIRE(h_counts.cascade == error_count_t{});
 
     // This one should pass
-    REQUIRE(expected_result == out_result);
+    REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
   }
 }

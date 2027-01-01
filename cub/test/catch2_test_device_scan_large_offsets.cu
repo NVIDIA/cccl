@@ -6,9 +6,10 @@
 #include <cub/detail/future_value.cuh>
 #include <cub/device/device_scan.cuh>
 
+#include <thrust/copy.h>
 #include <thrust/equal.h>
-#include <thrust/memory.h>
 
+#include <cuda/buffer>
 #include <cuda/iterator>
 #include <cuda/std/functional>
 
@@ -19,6 +20,9 @@
 #include "cub_test_macros.h"
 #include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
+#include <c2h/device_policy.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveScan, device_exclusive_scan);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::InclusiveScan, device_inclusive_scan);
@@ -101,20 +105,21 @@ try
   auto items_it                  = cuda::transform_iterator(index_it, mod_op<item_t>{segment_size});
 
   // Output memory allocation
-  c2h::device_vector<item_t> d_items_out(num_items);
-  auto d_items_out_it = thrust::raw_pointer_cast(d_items_out.data());
+  const auto stream = c2h::make_current_device_stream();
 
-  c2h::device_vector<item_t> d_initial_value(1);
-  d_initial_value[0]     = item_t{};
-  auto future_init_value = cub::FutureValue<item_t>(thrust::raw_pointer_cast(d_initial_value.data()));
+  auto d_items_out = c2h::make_device_buffer<item_t>(stream, num_items, item_t{});
+
+  auto d_initial_value   = c2h::make_device_buffer<item_t>(stream, 1, item_t{});
+  auto future_init_value = cub::FutureValue<item_t>(d_initial_value.data());
 
   // Run test
-  device_exclusive_scan(items_it, d_items_out_it, op_t{}, future_init_value, num_items);
+  device_exclusive_scan(items_it, d_items_out.data(), op_t{}, future_init_value, num_items, stream);
 
   // Ensure that we created the correct output
   auto expected_out_it =
     cuda::transform_iterator(index_it, expected_exclusive_sum_op<item_t>{static_cast<index_t>(segment_size)});
-  const bool all_results_correct = thrust::equal(d_items_out.cbegin(), d_items_out.cend(), expected_out_it);
+  const bool all_results_correct =
+    thrust::equal(c2h::device_policy.on(stream.get()), d_items_out.cbegin(), d_items_out.cend(), expected_out_it);
   REQUIRE(all_results_correct == true);
 }
 catch (...)
@@ -144,20 +149,22 @@ try
   constexpr index_t segment_size = 1000;
   auto index_it                  = cuda::counting_iterator(index_t{});
   auto items_it                  = cuda::transform_iterator(index_it, mod_op<item_t>{segment_size});
-  c2h::device_vector<item_t> d_items_in(items_it, items_it + num_items);
-  auto d_items_ptr = thrust::raw_pointer_cast(d_items_in.data());
+  const auto stream              = c2h::make_current_device_stream();
+
+  auto d_items_in = c2h::make_device_buffer<item_t>(stream, num_items, cuda::no_init);
+  thrust::copy_n(c2h::device_policy.on(stream.get()), items_it, num_items, d_items_in.begin());
 
   // Output memory allocation
-  c2h::device_vector<item_t> d_items_out(num_items);
-  auto d_items_out_it = thrust::raw_pointer_cast(d_items_out.data());
+  auto d_items_out = c2h::make_device_buffer<item_t>(stream, num_items, item_t{});
 
   // Run test
-  device_inclusive_scan(d_items_ptr, d_items_out_it, op_t{}, num_items);
+  device_inclusive_scan(d_items_in.data(), d_items_out.data(), op_t{}, num_items, stream);
 
   // Ensure that we created the correct output
   auto expected_out_it =
     cuda::transform_iterator(index_it, expected_inclusive_sum_op<item_t>{static_cast<index_t>(segment_size)});
-  const bool all_results_correct = thrust::equal(d_items_out.cbegin(), d_items_out.cend(), expected_out_it);
+  const bool all_results_correct =
+    thrust::equal(c2h::device_policy.on(stream.get()), d_items_out.cbegin(), d_items_out.cend(), expected_out_it);
   REQUIRE(all_results_correct == true);
 }
 catch (...)

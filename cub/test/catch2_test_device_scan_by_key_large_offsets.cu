@@ -6,8 +6,8 @@
 #include <cub/device/device_scan.cuh>
 
 #include <thrust/equal.h>
-#include <thrust/memory.h>
 
+#include <cuda/buffer>
 #include <cuda/iterator>
 #include <cuda/std/functional>
 
@@ -18,6 +18,9 @@
 #include "cub_test_macros.h"
 #include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
+#include <c2h/device_policy.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveScanByKey, device_exclusive_scan_by_key);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::InclusiveScanByKey, device_inclusive_scan_by_key);
@@ -81,6 +84,8 @@ struct div_op
 CUB_TEST("DeviceScan::ScanByKey works for very large number of items", "[by_key][scan][device]", CUB_LARGE, offset_types)
 try
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using op_t     = cuda::std::plus<>;
   using item_t   = std::uint32_t;
   using key_t    = std::uint64_t;
@@ -101,8 +106,7 @@ try
   auto items_it              = cuda::transform_iterator(index_it, mod_op<item_t>{segment_size});
 
   // Output memory allocation
-  c2h::device_vector<item_t> d_items_out(num_items);
-  auto d_items_out_it = thrust::raw_pointer_cast(d_items_out.data());
+  auto d_items_out = c2h::make_device_buffer<item_t>(stream, num_items, cuda::no_init);
 
   // Run test
   SECTION("ExclusiveScanByKey")
@@ -110,24 +114,27 @@ try
     [[maybe_unused]] constexpr bool is_exclusive = true;
     auto initial_value                           = item_t{42};
     device_exclusive_scan_by_key(
-      keys_it, items_it, d_items_out_it, op_t{}, initial_value, num_items, cuda::std::equal_to<>{});
+      keys_it, items_it, d_items_out.data(), op_t{}, initial_value, num_items, cuda::std::equal_to<>{}, stream);
 
     // Ensure that we created the correct output
     auto expected_out_it = cuda::transform_iterator(
       index_it, expected_sum_op<item_t, is_exclusive>{static_cast<index_t>(segment_size), initial_value});
-    const bool all_results_correct = thrust::equal(d_items_out.cbegin(), d_items_out.cend(), expected_out_it);
+    const bool all_results_correct =
+      thrust::equal(c2h::device_policy.on(stream.get()), d_items_out.cbegin(), d_items_out.cend(), expected_out_it);
     REQUIRE(all_results_correct == true);
   }
   SECTION("InclusiveScanByKey")
   {
     [[maybe_unused]] constexpr bool is_exclusive = false;
     auto initial_value                           = item_t{0};
-    device_inclusive_scan_by_key(keys_it, items_it, d_items_out_it, op_t{}, num_items, cuda::std::equal_to<>{});
+    device_inclusive_scan_by_key(
+      keys_it, items_it, d_items_out.data(), op_t{}, num_items, cuda::std::equal_to<>{}, stream);
 
     // Ensure that we created the correct output
     auto expected_out_it = cuda::transform_iterator(
       index_it, expected_sum_op<item_t, is_exclusive>{static_cast<index_t>(segment_size), initial_value});
-    const bool all_results_correct = thrust::equal(d_items_out.cbegin(), d_items_out.cend(), expected_out_it);
+    const bool all_results_correct =
+      thrust::equal(c2h::device_policy.on(stream.get()), d_items_out.cbegin(), d_items_out.cend(), expected_out_it);
     REQUIRE(all_results_correct == true);
   }
 }
