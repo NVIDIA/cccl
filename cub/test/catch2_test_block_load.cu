@@ -3,6 +3,8 @@
 
 #include <cub/block/block_load.cuh>
 #include <cub/detail/it_traits.cuh>
+#include <cub/detail/null_type.cuh> // IWYU pragma: keep
+#include <cub/detail/uninitialized.cuh> // IWYU pragma: keep
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
@@ -19,6 +21,7 @@
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
+#include <c2h/generator_common.h>
 #include <c2h/vector_generators.h>
 
 template <typename T, int ItemsPerThread, int ThreadsInBlock, cub::BlockLoadAlgorithm LoadAlgorithm>
@@ -49,8 +52,10 @@ template <int ItemsPerThread,
           int ThreadsInBlock,
           cub::BlockLoadAlgorithm LoadAlgorithm,
           typename InputIteratorT,
-          typename OutputIteratorT>
-__global__ void kernel(cuda::std::true_type, InputIteratorT input, OutputIteratorT output, int num_items)
+          typename OutputIteratorT,
+          typename T>
+__global__ void kernel(
+  cuda::std::true_type, InputIteratorT input, OutputIteratorT output, int num_items, bool use_oob_default, T oob_default)
 {
   using input_t      = cub::detail::it_value_t<InputIteratorT>;
   using block_load_t = cub::BlockLoad<input_t, ThreadsInBlock, ItemsPerThread, LoadAlgorithm>;
@@ -65,6 +70,10 @@ __global__ void kernel(cuda::std::true_type, InputIteratorT input, OutputIterato
   {
     block_load.Load(input, data);
   }
+  else if (use_oob_default)
+  {
+    block_load.Load(input, data, num_items, oob_default);
+  }
   else
   {
     block_load.Load(input, data, num_items);
@@ -73,7 +82,7 @@ __global__ void kernel(cuda::std::true_type, InputIteratorT input, OutputIterato
   for (int i = 0; i < ItemsPerThread; i++)
   {
     const int idx = get_output_idx<input_t, ItemsPerThread, ThreadsInBlock, LoadAlgorithm>(i, full_tile);
-    if (idx < num_items)
+    if (use_oob_default || idx < num_items)
     {
       output[idx] = data[i];
     }
@@ -84,8 +93,15 @@ template <int ItemsPerThread,
           int ThreadsInBlock,
           cub::BlockLoadAlgorithm /* LoadAlgorithm */,
           typename InputIteratorT,
-          typename OutputIteratorT>
-__global__ void kernel(cuda::std::false_type, InputIteratorT input, OutputIteratorT output, int num_items)
+          typename OutputIteratorT,
+          typename T>
+__global__ void kernel(
+  cuda::std::false_type,
+  InputIteratorT input,
+  OutputIteratorT output,
+  int num_items,
+  bool use_oob_default,
+  T oob_default)
 {
   using input_t = cub::detail::it_value_t<InputIteratorT>;
   for (int i = 0; i < ItemsPerThread; i++)
@@ -95,6 +111,10 @@ __global__ void kernel(cuda::std::false_type, InputIteratorT input, OutputIterat
     if (idx < num_items)
     {
       output[idx] = input[idx];
+    }
+    else if (use_oob_default)
+    {
+      output[idx] = oob_default;
     }
   }
 }
@@ -106,13 +126,32 @@ void test_block_load(const c2h::device_vector<T>& d_input, InputIteratorT input)
   using storage_t    = typename block_load_t::TempStorage;
   constexpr auto sufficient_resources =
     cuda::std::bool_constant<sizeof(storage_t) <= cub::detail::max_smem_per_block>{};
+  const int num_items     = static_cast<int>(d_input.size());
+  constexpr int tile_size = ItemsPerThread * ThreadsInBlock;
 
   c2h::device_vector<T> d_output(d_input.size());
   kernel<ItemsPerThread, ThreadsInBlock, LoadAlgorithm><<<1, ThreadsInBlock>>>(
-    sufficient_resources, input, thrust::raw_pointer_cast(d_output.data()), static_cast<int>(d_input.size()));
+    sufficient_resources, input, thrust::raw_pointer_cast(d_output.data()), num_items, false, T{});
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
   REQUIRE(d_input == d_output);
+
+  if (num_items < tile_size)
+  {
+    c2h::device_vector<T> d_oob(2);
+    c2h::gen(c2h::seed_t{42}, d_oob);
+    const T oob_default = d_oob[0];
+
+    c2h::device_vector<T> d_expected(tile_size, oob_default);
+    thrust::copy(d_input.begin(), d_input.end(), d_expected.begin());
+
+    c2h::device_vector<T> d_oob_output(tile_size, static_cast<T>(d_oob[1]));
+    kernel<ItemsPerThread, ThreadsInBlock, LoadAlgorithm><<<1, ThreadsInBlock>>>(
+      sufficient_resources, input, thrust::raw_pointer_cast(d_oob_output.data()), num_items, true, oob_default);
+    REQUIRE(cudaSuccess == cudaPeekAtLastError());
+    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+    REQUIRE(d_expected == d_oob_output);
+  }
 }
 
 // %PARAM% IPT it 1:11
@@ -483,5 +522,38 @@ CUB_TEST_CASE("LoadDirectStripedVectorized converts the items to the destination
   const int* input = thrust::raw_pointer_cast(d_input.data()) + offset;
 
   test_load_direct_striped_vectorized<4>(d_expected, input);
+}
+
+CUB_TEST_CASE("BlockLoad uses NullType TempStorage when ItemsPerThread is 1", "[load][block]", CUB_SMALL)
+{
+  using null_storage_t = cub::Uninitialized<cub::NullType>;
+
+  STATIC_REQUIRE(
+    ::cuda::std::is_same_v<typename cub::BlockLoad<int, 128, 1, cub::BLOCK_LOAD_DIRECT>::TempStorage, null_storage_t>);
+  STATIC_REQUIRE(
+    ::cuda::std::is_same_v<typename cub::BlockLoad<int, 128, 1, cub::BLOCK_LOAD_STRIPED>::TempStorage, null_storage_t>);
+  STATIC_REQUIRE(::cuda::std::is_same_v<typename cub::BlockLoad<int, 128, 1, cub::BLOCK_LOAD_VECTORIZE>::TempStorage,
+                                        null_storage_t>);
+  STATIC_REQUIRE(
+    ::cuda::std::is_same_v<typename cub::BlockLoad<int, 128, 1, cub::BLOCK_LOAD_STRIPED_VECTORIZED>::TempStorage,
+                           null_storage_t>);
+  STATIC_REQUIRE(::cuda::std::is_same_v<typename cub::BlockLoad<int, 128, 1, cub::BLOCK_LOAD_TRANSPOSE>::TempStorage,
+                                        null_storage_t>);
+  STATIC_REQUIRE(
+    ::cuda::std::is_same_v<typename cub::BlockLoad<int, 128, 1, cub::BLOCK_LOAD_WARP_TRANSPOSE>::TempStorage,
+                           null_storage_t>);
+  STATIC_REQUIRE(
+    ::cuda::std::is_same_v<typename cub::BlockLoad<int, 128, 1, cub::BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED>::TempStorage,
+                           null_storage_t>);
+  STATIC_REQUIRE(sizeof(typename cub::BlockLoad<int, 128, 1, cub::BLOCK_LOAD_WARP_TRANSPOSE>::TempStorage)
+                 == sizeof(null_storage_t));
+  STATIC_REQUIRE(
+    sizeof(typename cub::BlockLoad<double, 64, 1, cub::BLOCK_LOAD_TRANSPOSE>::TempStorage) == sizeof(null_storage_t));
+  STATIC_REQUIRE(
+    sizeof(typename cub::BlockLoad<int, 128, 4, cub::BLOCK_LOAD_TRANSPOSE>::TempStorage) > sizeof(null_storage_t));
+  STATIC_REQUIRE(
+    sizeof(typename cub::BlockLoad<int, 128, 4, cub::BLOCK_LOAD_WARP_TRANSPOSE>::TempStorage) > sizeof(null_storage_t));
+  STATIC_REQUIRE(sizeof(typename cub::BlockLoad<int, 128, 4, cub::BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED>::TempStorage)
+                 > sizeof(null_storage_t));
 }
 #endif

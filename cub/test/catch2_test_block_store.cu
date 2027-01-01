@@ -3,6 +3,8 @@
 
 #include <cub/block/block_store.cuh>
 #include <cub/detail/it_traits.cuh>
+#include <cub/detail/null_type.cuh> // IWYU pragma: keep
+#include <cub/detail/uninitialized.cuh> // IWYU pragma: keep
 #include <cub/iterator/cache_modified_output_iterator.cuh>
 #include <cub/thread/thread_store.cuh>
 #include <cub/util_arch.cuh>
@@ -13,6 +15,7 @@
 #include <thrust/memory.h>
 
 #include <cuda/std/span> // IWYU pragma: keep
+#include <cuda/std/type_traits> // IWYU pragma: keep
 
 #include <cstdint>
 #include <ostream>
@@ -417,5 +420,35 @@ CUB_TEST_CASE("Vectorized block store works with non-default-constructible types
   {
     REQUIRE(h_output[i].value == h_input[i]);
   }
+}
+
+CUB_TEST_CASE("BlockStore uses NullType TempStorage when ItemsPerThread is 1", "[store][block]", CUB_SMALL)
+{
+  using null_storage_t = cub::Uninitialized<cub::NullType>;
+
+  STATIC_REQUIRE(
+    ::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_DIRECT>::TempStorage, null_storage_t>);
+  STATIC_REQUIRE(::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_STRIPED>::TempStorage,
+                                        null_storage_t>);
+  STATIC_REQUIRE(::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_VECTORIZE>::TempStorage,
+                                        null_storage_t>);
+  STATIC_REQUIRE(::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_TRANSPOSE>::TempStorage,
+                                        null_storage_t>);
+  STATIC_REQUIRE(
+    ::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_WARP_TRANSPOSE>::TempStorage,
+                           null_storage_t>);
+  STATIC_REQUIRE(
+    ::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED>::TempStorage,
+                           null_storage_t>);
+  STATIC_REQUIRE(sizeof(typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_WARP_TRANSPOSE>::TempStorage)
+                 == sizeof(null_storage_t));
+  STATIC_REQUIRE(
+    sizeof(typename cub::BlockStore<double, 64, 1, cub::BLOCK_STORE_TRANSPOSE>::TempStorage) == sizeof(null_storage_t));
+  STATIC_REQUIRE(
+    sizeof(typename cub::BlockStore<int, 128, 2, cub::BLOCK_STORE_TRANSPOSE>::TempStorage) > sizeof(null_storage_t));
+  STATIC_REQUIRE(sizeof(typename cub::BlockStore<int, 128, 2, cub::BLOCK_STORE_WARP_TRANSPOSE>::TempStorage)
+                 > sizeof(null_storage_t));
+  STATIC_REQUIRE(sizeof(typename cub::BlockStore<int, 128, 2, cub::BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED>::TempStorage)
+                 > sizeof(null_storage_t));
 }
 #endif
