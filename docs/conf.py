@@ -253,7 +253,7 @@ autodoc_mock_imports = [
     "cuda.compute._bindings_impl",
     # STF's public API lives in a compiled Cython extension that is not built
     # at docs time; mock it so the pure-Python helper layers in stf_api.rst
-    # (task_graph, interop.numba, interop.pytorch) can still be imported by autodoc.
+    # (task_graph, interop.numba, interop.pytorch, interop.warp) can still be imported by autodoc.
     "cuda.stf._experimental._stf_bindings",
     "cuda.stf._experimental._stf_bindings_impl",
 ]
