@@ -453,17 +453,36 @@ def _scalar_tile_operand(
     var_ty = (
         get_type() if get_type is not None else getattr(var, "tile_type", None)
     )
-    if int_value and getattr(var_ty, "dtype", var_ty) not in _INTEGER_DTYPES:
+    source_dtype = getattr(var_ty, "dtype", var_ty)
+    if int_value and source_dtype not in _INTEGER_DTYPES:
         raise TileTypeError(f"coop.{primitive} {name} must be an int")
-    if var_ty is not None and hasattr(var_ty, "numel"):
+    numel = getattr(var_ty, "numel", None)
+    if numel is not None:
         if not allow_shape_one and getattr(var_ty, "shape", None) != ():
             raise TileTypeError(
                 f"coop.{primitive} {name} must be a scalar or rank-zero tile"
             )
-        if var_ty.numel != 1:
+        if numel != 1:
             raise TileTypeError(
                 f"coop.{primitive} {name} must be a scalar or size-1 tile"
             )
+
+    if int_value and dtype == datatype.int32:
+        # Both int32 endpoints are invalid counts, distances and bit
+        # positions. Saturate before casting so a wide control cannot
+        # wrap to a valid value and bypass the provider's range check.
+        source = datatype.IntegerInfo(source_dtype)
+        target = datatype.IntegerInfo(dtype)
+        if source.min < target.min:
+            var = binary_arithmetic_tensorlike(
+                "max", var, _constant_rank_zero_tile(target.min, source_dtype)
+            )
+        if source.max > target.max:
+            var = binary_arithmetic_tensorlike(
+                "min", var, _constant_rank_zero_tile(target.max, source_dtype)
+            )
+
+    if numel is not None:
         casted = astype(var, dtype)
         casted_ty = casted.get_type()
         if getattr(casted_ty, "shape", None) == shape:

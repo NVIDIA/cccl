@@ -1999,6 +1999,36 @@ def test_i32_scalar_operands_reject_overflow(monkeypatch, tmp_path, value):
         )
 
 
+@pytest.mark.parametrize(
+    "dtype_name,distance,expected",
+    [
+        ("int64", -5, -5),
+        ("int64", -(2**32) + 1, -(2**31)),
+        ("int64", 2**32 + 1, 2**31 - 1),
+        ("uint32", 2**32 - 1, 2**31 - 1),
+        ("uint64", 2**64 - 1, 2**31 - 1),
+    ],
+)
+def test_wide_shuffle_distance_cannot_wrap_into_range(
+    monkeypatch, tmp_path, dtype_name, distance, expected
+):
+    lowerings, dtype, records = _make_provider_backed_lowerings(
+        monkeypatch, tmp_path
+    )
+    values = _Var("values", _TileType(dtype.int32, (128,)))
+    control = _Var("distance", getattr(dtype, dtype_name))
+
+    # Evaluate the bounds in the source type before the stub's int32 cast.
+    def evaluate(fn, lhs, rhs):
+        value = distance if lhs is control else lhs.get_constant()
+        op = {"min": min, "max": max}[fn]
+        return _Const(op(value, rhs.get_constant()), lhs.get_type())
+
+    monkeypatch.setattr(lowerings, "binary_arithmetic_tensorlike", evaluate)
+    lowerings.shuffle_offset_impl(values, control, _Const(None))
+    assert records[-1][2]["inputs"][1].get_constant() == expected
+
+
 def test_large_extent_fails_before_emitting_a_call(monkeypatch, tmp_path):
     lowerings, datatype, records = _make_provider_backed_lowerings(
         monkeypatch, tmp_path
