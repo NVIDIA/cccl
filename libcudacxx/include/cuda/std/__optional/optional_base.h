@@ -55,6 +55,22 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 struct __optional_construct_from_invoke_tag
 {};
 
+struct __optional_construct_from_optional_tag
+{};
+
+// Builds the storage of an optional from another optional as a prvalue, which initializes the storage member in place
+// without changing a union's active member, so the converting constructors are constexpr before C++20.
+_CCCL_EXEC_CHECK_DISABLE
+template <class _Storage, class _Opt>
+[[nodiscard]] _CCCL_API constexpr _Storage __optional_storage_from(_Opt&& __opt)
+{
+  if (__opt.has_value())
+  {
+    return _Storage(in_place_t{}, *::cuda::std::forward<_Opt>(__opt));
+  }
+  return _Storage();
+}
+
 template <class _Tp, bool = is_trivially_destructible_v<_Tp>>
 struct __optional_destruct_base;
 
@@ -119,6 +135,12 @@ struct __optional_destruct_base<_Tp, false>
       , __engaged_(true)
   {}
 
+  template <class _Opt>
+  _CCCL_API constexpr __optional_destruct_base(__optional_construct_from_optional_tag, _Opt&& __opt)
+      : __storage_(::cuda::std::__optional_storage_from<__storage>(::cuda::std::forward<_Opt>(__opt)))
+      , __engaged_(__opt.has_value())
+  {}
+
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_API inline _CCCL_CONSTEXPR_CXX20 void reset() noexcept
   {
@@ -176,6 +198,12 @@ struct __optional_destruct_base<_Tp, true>
                    ::cuda::std::forward<_Fp>(__f),
                    ::cuda::std::forward<_Args>(__args)...)
       , __engaged_(true)
+  {}
+
+  template <class _Opt>
+  _CCCL_API constexpr __optional_destruct_base(__optional_construct_from_optional_tag, _Opt&& __opt)
+      : __storage_(::cuda::std::__optional_storage_from<__storage>(::cuda::std::forward<_Opt>(__opt)))
+      , __engaged_(__opt.has_value())
   {}
 
   _CCCL_API constexpr void reset() noexcept

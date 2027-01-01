@@ -65,11 +65,8 @@ class optional<_Tp&>
   template <class>
   friend struct __optional_storage_base;
 
-  [[nodiscard]] _CCCL_API constexpr _Tp& __get() noexcept
-  {
-    return *__value_;
-  }
-  [[nodiscard]] _CCCL_API constexpr const _Tp& __get() const noexcept
+  // Like operator*, const does not propagate to the referent.
+  [[nodiscard]] _CCCL_API constexpr _Tp& __get() const noexcept
   {
     return *__value_;
   }
