@@ -7,18 +7,24 @@
 #include <cub/device/dispatch/tuning/tuning_for.cuh>
 
 #include <thrust/count.h>
-#include <thrust/memory.h>
 
 #include <cuda/devices>
 #include <cuda/execution.tune.h> // IWYU pragma: keep
+#if TEST_LAUNCH == 0
+#  include <cuda/std/execution>
+#endif
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
+#include <cuda/stream>
 
 #include <cstdint>
 
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
+#include <c2h/device_policy.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -41,6 +47,8 @@ struct incrementer_t
 
 CUB_TEST("Device bulk works", "[bulk][device]", CUB_SMALL, offset_type)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using offset_t = c2h::get<0, TestType>;
 
   constexpr int max_items = 5000000;
@@ -53,13 +61,12 @@ CUB_TEST("Device bulk works", "[bulk][device]", CUB_SMALL, offset_type)
       max_items,
     })));
 
-  c2h::device_vector<int> counts(num_items);
-  int* d_counts = thrust::raw_pointer_cast(counts.data());
+  auto counts = c2h::make_device_buffer<int>(stream, num_items, 0);
 
-  device_bulk(num_items, incrementer_t<offset_t>{d_counts});
+  device_bulk(num_items, incrementer_t<offset_t>{counts.data()}, stream);
 
   const auto num_of_once_marked_items =
-    static_cast<offset_t>(thrust::count(c2h::device_policy, counts.begin(), counts.end(), 1));
+    static_cast<offset_t>(thrust::count(c2h::device_policy.on(stream.get()), counts.begin(), counts.end(), 1));
 
   REQUIRE(num_of_once_marked_items == num_items);
 }
@@ -94,12 +101,14 @@ using narrow_offset_type = c2h::type_list<std::int8_t, std::uint8_t, std::int16_
 template <class OffsetT, class LaunchT>
 void check_narrow_bulk(OffsetT num_items, LaunchT launch)
 {
-  c2h::device_vector<int> counts(num_items);
-  const bounds_checking_incrementer_t op{thrust::raw_pointer_cast(counts.data()), static_cast<long long>(num_items)};
+  const auto stream = c2h::make_current_device_stream();
+  auto counts       = c2h::make_device_buffer<int>(stream, num_items, 0);
+  const bounds_checking_incrementer_t op{counts.data(), static_cast<long long>(num_items)};
 
-  launch(num_items, op);
+  launch(num_items, op, cuda::stream_ref{stream});
 
-  const auto num_of_once_marked_items = thrust::count(c2h::device_policy, counts.begin(), counts.end(), 1);
+  const auto num_of_once_marked_items =
+    thrust::count(c2h::device_policy.on(stream.get()), counts.begin(), counts.end(), 1);
   REQUIRE(num_of_once_marked_items == static_cast<decltype(num_of_once_marked_items)>(num_items));
 }
 
@@ -109,8 +118,8 @@ CUB_TEST("Device bulk works with narrow shape types", "[bulk][device]", CUB_SMAL
 
   const auto num_items = GENERATE(offset_t{1}, offset_t{100}, cuda::std::numeric_limits<offset_t>::max());
 
-  check_narrow_bulk(num_items, [](offset_t n, bounds_checking_incrementer_t op) {
-    device_bulk(n, op);
+  check_narrow_bulk(num_items, [](offset_t n, bounds_checking_incrementer_t op, cuda::stream_ref stream) {
+    device_bulk(n, op, stream);
   });
 }
 
@@ -124,8 +133,10 @@ CUB_TEST("Device bulk works with narrow shape types and tiles exceeding their ra
 
   const auto num_items = GENERATE(offset_t{1}, offset_t{100}, cuda::std::numeric_limits<offset_t>::max());
 
-  check_narrow_bulk(num_items, [](offset_t n, bounds_checking_incrementer_t op) {
-    REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(n, op, cuda::execution::tune(large_tile_policy_selector{})));
+  check_narrow_bulk(num_items, [](offset_t n, bounds_checking_incrementer_t op, cuda::stream_ref stream) {
+    REQUIRE(cudaSuccess
+            == cub::DeviceFor::Bulk(
+              n, op, cuda::std::execution::env{stream, cuda::execution::tune(large_tile_policy_selector{})}));
   });
 }
 #endif // TEST_LAUNCH == 0

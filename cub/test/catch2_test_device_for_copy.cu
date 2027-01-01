@@ -6,7 +6,6 @@
 #include <cub/device/device_for.cuh>
 
 #include <thrust/count.h>
-#include <thrust/memory.h>
 #include <thrust/sequence.h>
 
 #include <cuda/iterator>
@@ -16,6 +15,9 @@
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
+#include <c2h/device_policy.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -53,6 +55,8 @@ public:
 
 CUB_TEST("Device for each works", "[for_copy][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr int max_items = 5000000;
   constexpr int min_items = 1;
 
@@ -65,22 +69,24 @@ CUB_TEST("Device for each works", "[for_copy][device]", CUB_SMALL)
       max_items,
     }));
 
-  c2h::device_vector<offset_proxy_t<offset_t>> input(num_items, offset_t{});
-  thrust::sequence(c2h::device_policy, input.begin(), input.end(), offset_t{});
+  auto input =
+    c2h::make_device_buffer<offset_proxy_t<offset_t>>(stream, num_items, offset_proxy_t<offset_t>{offset_t{}});
+  thrust::sequence(c2h::device_policy.on(stream.get()), input.begin(), input.end(), offset_t{});
 
-  c2h::device_vector<int> counts(num_items);
-  int* d_counts = thrust::raw_pointer_cast(counts.data());
+  auto counts = c2h::make_device_buffer<int>(stream, num_items, 0);
 
-  device_for_each_copy(input.begin(), input.end(), incrementer_t{d_counts});
+  device_for_each_copy(input.begin(), input.end(), incrementer_t{counts.data()}, stream);
 
   const auto num_of_once_marked_items =
-    static_cast<offset_t>(thrust::count(c2h::device_policy, counts.begin(), counts.end(), 1));
+    static_cast<offset_t>(thrust::count(c2h::device_policy.on(stream.get()), counts.begin(), counts.end(), 1));
 
   REQUIRE(num_of_once_marked_items == num_items);
 }
 
 CUB_TEST("Device for each works with unaligned vectors", "[for_copy][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr int max_items = 5000000;
   constexpr int min_items = 1;
 
@@ -93,23 +99,24 @@ CUB_TEST("Device for each works with unaligned vectors", "[for_copy][device]", C
 
   const int offset = GENERATE(1, 2, 3);
 
-  c2h::device_vector<int> counts(num_items);
-  c2h::device_vector<int> input(num_items + offset);
-  thrust::sequence(c2h::device_policy, input.begin() + offset, input.end());
+  auto counts = c2h::make_device_buffer<int>(stream, num_items, 0);
+  auto input  = c2h::make_device_buffer<int>(stream, num_items + offset, 0);
+  thrust::sequence(c2h::device_policy.on(stream.get()), input.begin() + offset, input.end());
 
-  int* d_counts = thrust::raw_pointer_cast(counts.data());
-  int* d_input  = thrust::raw_pointer_cast(input.data()) + offset;
+  int* d_input = input.data() + offset;
 
-  device_for_each_copy(d_input, d_input + num_items, incrementer_t{d_counts});
+  device_for_each_copy(d_input, d_input + num_items, incrementer_t{counts.data()}, stream);
 
   const int num_of_once_marked_items =
-    static_cast<int>(thrust::count(c2h::device_policy, counts.begin(), counts.end(), 1));
+    static_cast<int>(thrust::count(c2h::device_policy.on(stream.get()), counts.begin(), counts.end(), 1));
 
   REQUIRE(num_of_once_marked_items == num_items);
 }
 
 CUB_TEST("Device for each n works", "[for_copy][device]", CUB_SMALL, offset_type)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using offset_t = c2h::get<0, TestType>;
 
   constexpr int max_items = 5000000;
@@ -122,22 +129,24 @@ CUB_TEST("Device for each n works", "[for_copy][device]", CUB_SMALL, offset_type
       max_items,
     })));
 
-  c2h::device_vector<offset_proxy_t<offset_t>> input(num_items, offset_t{});
-  thrust::sequence(c2h::device_policy, input.begin(), input.end(), offset_t{});
+  auto input =
+    c2h::make_device_buffer<offset_proxy_t<offset_t>>(stream, num_items, offset_proxy_t<offset_t>{offset_t{}});
+  thrust::sequence(c2h::device_policy.on(stream.get()), input.begin(), input.end(), offset_t{});
 
-  c2h::device_vector<int> counts(num_items);
-  int* d_counts = thrust::raw_pointer_cast(counts.data());
+  auto counts = c2h::make_device_buffer<int>(stream, num_items, 0);
 
-  device_for_each_copy_n(input.begin(), num_items, incrementer_t{d_counts});
+  device_for_each_copy_n(input.begin(), num_items, incrementer_t{counts.data()}, stream);
 
   const auto num_of_once_marked_items =
-    static_cast<offset_t>(thrust::count(c2h::device_policy, counts.begin(), counts.end(), 1));
+    static_cast<offset_t>(thrust::count(c2h::device_policy.on(stream.get()), counts.begin(), counts.end(), 1));
 
   REQUIRE(num_of_once_marked_items == num_items);
 }
 
 CUB_TEST("Device for each n works with unaligned vectors", "[for_copy][device]", CUB_SMALL, offset_type)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using offset_t = c2h::get<0, TestType>;
 
   constexpr int max_items = 5000000;
@@ -152,23 +161,24 @@ CUB_TEST("Device for each n works with unaligned vectors", "[for_copy][device]",
 
   const int offset = GENERATE(1, 2, 3);
 
-  c2h::device_vector<int> counts(num_items);
-  c2h::device_vector<int> input(num_items + offset);
-  thrust::sequence(c2h::device_policy, input.begin() + offset, input.end());
+  auto counts = c2h::make_device_buffer<int>(stream, num_items, 0);
+  auto input  = c2h::make_device_buffer<int>(stream, num_items + offset, 0);
+  thrust::sequence(c2h::device_policy.on(stream.get()), input.begin() + offset, input.end());
 
-  int* d_counts = thrust::raw_pointer_cast(counts.data());
-  int* d_input  = thrust::raw_pointer_cast(input.data()) + offset;
+  int* d_input = input.data() + offset;
 
-  device_for_each_copy_n(d_input, num_items, incrementer_t{d_counts});
+  device_for_each_copy_n(d_input, num_items, incrementer_t{counts.data()}, stream);
 
   const auto num_of_once_marked_items =
-    static_cast<offset_t>(thrust::count(c2h::device_policy, counts.begin(), counts.end(), 1));
+    static_cast<offset_t>(thrust::count(c2h::device_policy.on(stream.get()), counts.begin(), counts.end(), 1));
 
   REQUIRE(num_of_once_marked_items == num_items);
 }
 
 CUB_TEST("Device for each works with counting iterator", "[for][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using offset_t               = int;
   constexpr offset_t max_items = 5000000;
   constexpr offset_t min_items = 1;
@@ -180,9 +190,10 @@ CUB_TEST("Device for each works with counting iterator", "[for][device]", CUB_SM
     }));
 
   const auto it = cuda::counting_iterator<int>{0};
-  c2h::device_vector<int> counts(num_items);
-  device_for_each_copy(it, it + num_items, incrementer_t{thrust::raw_pointer_cast(counts.data())});
+  auto counts   = c2h::make_device_buffer<int>(stream, num_items, 0);
+  device_for_each_copy(it, it + num_items, incrementer_t{counts.data()}, stream);
 
-  const auto num_of_once_marked_items = static_cast<offset_t>(thrust::count(counts.begin(), counts.end(), 1));
+  const auto num_of_once_marked_items =
+    static_cast<offset_t>(thrust::count(c2h::device_policy.on(stream.get()), counts.begin(), counts.end(), 1));
   REQUIRE(num_of_once_marked_items == num_items);
 }

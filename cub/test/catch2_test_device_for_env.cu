@@ -11,13 +11,15 @@ struct stream_registry_factory_t;
 #include <cub/device/device_for.cuh> // IWYU pragma: keep
 #include <cub/device/dispatch/tuning/tuning_for.cuh>
 
-#include <thrust/device_vector.h> // IWYU pragma: keep
-#include <thrust/memory.h>
-
+#if TEST_LAUNCH == 0
+#  include <cuda/algorithm>
+#endif
+#include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/execution.policy.h>
 #include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/functional>
+#include <cuda/std/array>
 #include <cuda/std/execution>
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
@@ -31,7 +33,11 @@ struct stream_registry_factory_t;
 #include <block_size_extracting_helpers.h>
 
 #include "cub_test_macros.h" // IWYU pragma: keep
+#if TEST_LAUNCH == 0
+#  include <c2h/buffer_utils.cuh>
+#endif
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
 #include <c2h/device_and_stream.h>
 #include <catch2_test_launch_helper.h> // IWYU pragma: keep
 
@@ -83,14 +89,14 @@ struct store_coords_op
 using coords_extents = cuda::std::extents<int, 2, 3>;
 
 // layout_right varies the rightmost coordinate fastest, layout_left the leftmost
-inline c2h::host_vector<int> layout_right_coords()
+inline cuda::std::array<int, 6> layout_right_coords()
 {
-  return c2h::host_vector<int>{0, 1, 2, 10, 11, 12};
+  return cuda::std::array<int, 6>{0, 1, 2, 10, 11, 12};
 }
 
-inline c2h::host_vector<int> layout_left_coords()
+inline cuda::std::array<int, 6> layout_left_coords()
 {
-  return c2h::host_vector<int>{0, 10, 1, 11, 2, 12};
+  return cuda::std::array<int, 6>{0, 10, 1, 11, 2, 12};
 }
 
 template <int ThreadsPerBlock>
@@ -163,7 +169,7 @@ template <class TestFn>
 void test_env_kinds(TestFn test_fn)
 {
   const cuda::stream stream = c2h::make_current_device_stream();
-  const auto default_stream = cuda::stream_ref{cudaStream_t{}};
+  const auto default_stream = c2h::default_stream_ref();
 
   SECTION("default environment")
   {
@@ -278,15 +284,11 @@ void test_env_stream_routing(LaunchFn launch)
   const cuda::stream stream = c2h::make_current_device_stream();
 
   // allocation is not capturable, so everything the launches touch is set up before capture begins
-  c2h::device_vector<int> vec(coords_extents{}.extent(0) * coords_extents{}.extent(1), 1);
-  c2h::device_vector<int> count(1);
-  c2h::device_vector<std::uint8_t> temp_storage(1);
+  auto vec          = c2h::make_device_buffer<int>(stream, coords_extents{}.extent(0) * coords_extents{}.extent(1), 1);
+  auto count        = c2h::make_device_buffer<int>(stream, {0});
+  auto temp_storage = c2h::make_device_buffer<std::uint8_t>(stream, 1, cuda::no_init);
   const capture_args args{
-    thrust::raw_pointer_cast(vec.data()),
-    thrust::raw_pointer_cast(count.data()),
-    static_cast<int>(vec.size()),
-    thrust::raw_pointer_cast(temp_storage.data()),
-    temp_storage.size()};
+    vec.data(), count.data(), static_cast<int>(vec.size()), temp_storage.data(), temp_storage.size()};
 
   stream_capture_guard capture{stream.get()};
 
@@ -351,18 +353,18 @@ void test_env_stream_routing(LaunchFn launch)
 
 CUB_TEST("DeviceFor::Bulk env uses custom stream", "[for][env]", CUB_SMALL)
 {
-  auto vec = c2h::device_vector<int>{1, 2, 3, 4};
-  const square_idx_op op{thrust::raw_pointer_cast(vec.data())};
-
   const cuda::stream stream = c2h::make_current_device_stream();
-  const auto env            = cuda::std::execution::env{cuda::stream_ref{stream}};
+
+  auto vec = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
+  const square_idx_op op{vec.data()};
+
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}};
 
   const auto error = cub::DeviceFor::Bulk(4, op, env);
   REQUIRE(error == cudaSuccess);
-  REQUIRE(cudaStreamSynchronize(stream.get()) == cudaSuccess);
 
-  const c2h::device_vector<int> expected{1, 4, 9, 16};
-  REQUIRE(vec == expected);
+  const cuda::std::array<int, 4> expected{1, 4, 9, 16};
+  REQUIRE_THAT_QUIET(vec, c2h::Equals(stream, expected));
 }
 
 // -----------------------------------------------------------------------
@@ -371,42 +373,42 @@ CUB_TEST("DeviceFor::Bulk env uses custom stream", "[for][env]", CUB_SMALL)
 
 CUB_TEST("DeviceFor::ForEachN env uses custom stream", "[for][env]", CUB_SMALL)
 {
-  auto vec = c2h::device_vector<int>{1, 2, 3, 4};
+  const cuda::stream stream = c2h::make_current_device_stream();
+
+  auto vec = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
   const square_ref_op op{};
 
-  const cuda::stream stream = c2h::make_current_device_stream();
-  const auto env            = cuda::std::execution::env{cuda::stream_ref{stream}};
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}};
 
   const auto error = cub::DeviceFor::ForEachN(vec.begin(), static_cast<int>(vec.size()), op, env);
   REQUIRE(error == cudaSuccess);
-  REQUIRE(cudaStreamSynchronize(stream.get()) == cudaSuccess);
 
-  const c2h::device_vector<int> expected{1, 4, 9, 16};
-  REQUIRE(vec == expected);
+  const cuda::std::array<int, 4> expected{1, 4, 9, 16};
+  REQUIRE_THAT_QUIET(vec, c2h::Equals(stream, expected));
 }
 
 // __for_each_n is the internal two-phase entry point other device algorithms compose with
 CUB_TEST("DeviceFor::__for_each_n two-phase overload takes an environment", "[for][env]", CUB_SMALL)
 {
-  auto vec = c2h::device_vector<int>{1, 2, 3, 4};
+  const cuda::stream stream = c2h::make_current_device_stream();
+
+  auto vec = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
   const square_ref_op op{};
   const auto num_items = static_cast<int>(vec.size());
 
-  const cuda::stream stream = c2h::make_current_device_stream();
-  const auto env            = cuda::std::execution::env{cuda::stream_ref{stream}};
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}};
 
   size_t temp_storage_bytes = 0;
   REQUIRE(cudaSuccess == cub::DeviceFor::__for_each_n(nullptr, temp_storage_bytes, vec.begin(), num_items, op, env));
   REQUIRE(temp_storage_bytes > 0);
 
-  c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-  void* const d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+  auto temp_storage          = c2h::make_device_buffer<std::uint8_t>(stream, temp_storage_bytes, cuda::no_init);
+  void* const d_temp_storage = temp_storage.data();
   REQUIRE(
     cudaSuccess == cub::DeviceFor::__for_each_n(d_temp_storage, temp_storage_bytes, vec.begin(), num_items, op, env));
-  REQUIRE(cudaSuccess == cudaStreamSynchronize(stream.get()));
 
-  const c2h::device_vector<int> expected{1, 4, 9, 16};
-  REQUIRE(vec == expected);
+  const cuda::std::array<int, 4> expected{1, 4, 9, 16};
+  REQUIRE_THAT_QUIET(vec, c2h::Equals(stream, expected));
 }
 
 // -----------------------------------------------------------------------
@@ -415,18 +417,18 @@ CUB_TEST("DeviceFor::__for_each_n two-phase overload takes an environment", "[fo
 
 CUB_TEST("DeviceFor::ForEach env uses custom stream", "[for][env]", CUB_SMALL)
 {
-  auto vec = c2h::device_vector<int>{1, 2, 3, 4};
+  const cuda::stream stream = c2h::make_current_device_stream();
+
+  auto vec = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
   const square_ref_op op{};
 
-  const cuda::stream stream = c2h::make_current_device_stream();
-  const auto env            = cuda::std::execution::env{cuda::stream_ref{stream}};
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}};
 
   const auto error = cub::DeviceFor::ForEach(vec.begin(), vec.end(), op, env);
   REQUIRE(error == cudaSuccess);
-  REQUIRE(cudaStreamSynchronize(stream.get()) == cudaSuccess);
 
-  const c2h::device_vector<int> expected{1, 4, 9, 16};
-  REQUIRE(vec == expected);
+  const cuda::std::array<int, 4> expected{1, 4, 9, 16};
+  REQUIRE_THAT_QUIET(vec, c2h::Equals(stream, expected));
 }
 
 // -----------------------------------------------------------------------
@@ -435,19 +437,19 @@ CUB_TEST("DeviceFor::ForEach env uses custom stream", "[for][env]", CUB_SMALL)
 
 CUB_TEST("DeviceFor::ForEachCopyN env uses custom stream", "[for][env]", CUB_SMALL)
 {
-  auto vec   = c2h::device_vector<int>{1, 2, 3, 4};
-  auto count = c2h::device_vector<int>(1);
-  const odd_count_op op{thrust::raw_pointer_cast(count.data())};
-
   const cuda::stream stream = c2h::make_current_device_stream();
-  const auto env            = cuda::std::execution::env{cuda::stream_ref{stream}};
+
+  auto vec   = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
+  auto count = c2h::make_device_buffer<int>(stream, {0});
+  const odd_count_op op{count.data()};
+
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}};
 
   const auto error = cub::DeviceFor::ForEachCopyN(vec.begin(), static_cast<int>(vec.size()), op, env);
   REQUIRE(error == cudaSuccess);
-  REQUIRE(cudaStreamSynchronize(stream.get()) == cudaSuccess);
 
-  const c2h::device_vector<int> expected_count{2};
-  REQUIRE(count == expected_count);
+  const cuda::std::array<int, 1> expected_count{2};
+  REQUIRE_THAT_QUIET(count, c2h::Equals(stream, expected_count));
 }
 
 // -----------------------------------------------------------------------
@@ -456,19 +458,19 @@ CUB_TEST("DeviceFor::ForEachCopyN env uses custom stream", "[for][env]", CUB_SMA
 
 CUB_TEST("DeviceFor::ForEachCopy env uses custom stream", "[for][env]", CUB_SMALL)
 {
-  auto vec   = c2h::device_vector<int>{1, 2, 3, 4};
-  auto count = c2h::device_vector<int>(1);
-  const odd_count_op op{thrust::raw_pointer_cast(count.data())};
-
   const cuda::stream stream = c2h::make_current_device_stream();
-  const auto env            = cuda::std::execution::env{cuda::stream_ref{stream}};
+
+  auto vec   = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
+  auto count = c2h::make_device_buffer<int>(stream, {0});
+  const odd_count_op op{count.data()};
+
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}};
 
   const auto error = cub::DeviceFor::ForEachCopy(vec.begin(), vec.end(), op, env);
   REQUIRE(error == cudaSuccess);
-  REQUIRE(cudaStreamSynchronize(stream.get()) == cudaSuccess);
 
-  const c2h::device_vector<int> expected_count{2};
-  REQUIRE(count == expected_count);
+  const cuda::std::array<int, 1> expected_count{2};
+  REQUIRE_THAT_QUIET(count, c2h::Equals(stream, expected_count));
 }
 
 // -----------------------------------------------------------------------
@@ -477,56 +479,54 @@ CUB_TEST("DeviceFor::ForEachCopy env uses custom stream", "[for][env]", CUB_SMAL
 
 CUB_TEST("DeviceFor::Bulk single-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto vec = c2h::device_vector<int>{1, 2, 3, 4};
-    const square_idx_op op{thrust::raw_pointer_cast(vec.data())};
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto vec = c2h::make_device_buffer<int>(stream, c2h::current_device(), {1, 2, 3, 4});
+    const square_idx_op op{vec.data()};
 
     REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(4, op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
 
-    const c2h::device_vector<int> expected{1, 4, 9, 16};
-    REQUIRE(vec == expected);
+    const cuda::std::array<int, 4> expected{1, 4, 9, 16};
+    REQUIRE_THAT_QUIET(vec, c2h::Equals(stream, expected));
   });
 }
 
 CUB_TEST("DeviceFor::Bulk two-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto vec = c2h::device_vector<int>{1, 2, 3, 4};
-    const square_idx_op op{thrust::raw_pointer_cast(vec.data())};
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto vec = c2h::make_device_buffer<int>(stream, c2h::current_device(), {1, 2, 3, 4});
+    const square_idx_op op{vec.data()};
 
     size_t temp_storage_bytes = 0;
     REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(nullptr, temp_storage_bytes, 4, op, env));
     REQUIRE(temp_storage_bytes > 0);
 
-    c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-    void* const d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+    auto temp_storage =
+      c2h::make_device_buffer<std::uint8_t>(stream, c2h::current_device(), temp_storage_bytes, cuda::no_init);
+    void* const d_temp_storage = temp_storage.data();
     REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(d_temp_storage, temp_storage_bytes, 4, op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
 
-    const c2h::device_vector<int> expected{1, 4, 9, 16};
-    REQUIRE(vec == expected);
+    const cuda::std::array<int, 4> expected{1, 4, 9, 16};
+    REQUIRE_THAT_QUIET(vec, c2h::Equals(stream, expected));
   });
 }
 
 CUB_TEST("DeviceFor::ForEachN single-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto vec = c2h::device_vector<int>{1, 2, 3, 4};
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto vec = c2h::make_device_buffer<int>(stream, c2h::current_device(), {1, 2, 3, 4});
     const square_ref_op op{};
 
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEachN(vec.begin(), static_cast<int>(vec.size()), op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
 
-    const c2h::device_vector<int> expected{1, 4, 9, 16};
-    REQUIRE(vec == expected);
+    const cuda::std::array<int, 4> expected{1, 4, 9, 16};
+    REQUIRE_THAT_QUIET(vec, c2h::Equals(stream, expected));
   });
 }
 
 CUB_TEST("DeviceFor::ForEachN two-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto vec = c2h::device_vector<int>{1, 2, 3, 4};
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto vec = c2h::make_device_buffer<int>(stream, c2h::current_device(), {1, 2, 3, 4});
     const square_ref_op op{};
     const auto num_items = static_cast<int>(vec.size());
 
@@ -534,184 +534,186 @@ CUB_TEST("DeviceFor::ForEachN two-phase API accepts environments", "[for][env]",
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEachN(nullptr, temp_storage_bytes, vec.begin(), num_items, op, env));
     REQUIRE(temp_storage_bytes > 0);
 
-    c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-    void* const d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+    auto temp_storage =
+      c2h::make_device_buffer<std::uint8_t>(stream, c2h::current_device(), temp_storage_bytes, cuda::no_init);
+    void* const d_temp_storage = temp_storage.data();
     REQUIRE(
       cudaSuccess == cub::DeviceFor::ForEachN(d_temp_storage, temp_storage_bytes, vec.begin(), num_items, op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
 
-    const c2h::device_vector<int> expected{1, 4, 9, 16};
-    REQUIRE(vec == expected);
+    const cuda::std::array<int, 4> expected{1, 4, 9, 16};
+    REQUIRE_THAT_QUIET(vec, c2h::Equals(stream, expected));
   });
 }
 
 CUB_TEST("DeviceFor::ForEach single-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto vec = c2h::device_vector<int>{1, 2, 3, 4};
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto vec = c2h::make_device_buffer<int>(stream, c2h::current_device(), {1, 2, 3, 4});
     const square_ref_op op{};
 
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEach(vec.begin(), vec.end(), op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
 
-    const c2h::device_vector<int> expected{1, 4, 9, 16};
-    REQUIRE(vec == expected);
+    const cuda::std::array<int, 4> expected{1, 4, 9, 16};
+    REQUIRE_THAT_QUIET(vec, c2h::Equals(stream, expected));
   });
 }
 
 CUB_TEST("DeviceFor::ForEach two-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto vec = c2h::device_vector<int>{1, 2, 3, 4};
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto vec = c2h::make_device_buffer<int>(stream, c2h::current_device(), {1, 2, 3, 4});
     const square_ref_op op{};
 
     size_t temp_storage_bytes = 0;
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEach(nullptr, temp_storage_bytes, vec.begin(), vec.end(), op, env));
     REQUIRE(temp_storage_bytes > 0);
 
-    c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-    void* const d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+    auto temp_storage =
+      c2h::make_device_buffer<std::uint8_t>(stream, c2h::current_device(), temp_storage_bytes, cuda::no_init);
+    void* const d_temp_storage = temp_storage.data();
     REQUIRE(
       cudaSuccess == cub::DeviceFor::ForEach(d_temp_storage, temp_storage_bytes, vec.begin(), vec.end(), op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
 
-    const c2h::device_vector<int> expected{1, 4, 9, 16};
-    REQUIRE(vec == expected);
+    const cuda::std::array<int, 4> expected{1, 4, 9, 16};
+    REQUIRE_THAT_QUIET(vec, c2h::Equals(stream, expected));
   });
 }
 
 CUB_TEST("DeviceFor::ForEachCopyN single-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto vec   = c2h::device_vector<int>{1, 2, 3, 4};
-    auto count = c2h::device_vector<int>(1);
-    const odd_count_op op{thrust::raw_pointer_cast(count.data())};
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto vec   = c2h::make_device_buffer<int>(stream, c2h::current_device(), {1, 2, 3, 4});
+    auto count = c2h::make_device_buffer<int>(stream, c2h::current_device(), {0});
+    const odd_count_op op{count.data()};
 
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEachCopyN(vec.begin(), static_cast<int>(vec.size()), op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
-    const c2h::device_vector<int> expected{2};
-    REQUIRE(count == expected);
+
+    const cuda::std::array<int, 1> expected{2};
+    REQUIRE_THAT_QUIET(count, c2h::Equals(stream, expected));
   });
 }
 
 CUB_TEST("DeviceFor::ForEachCopyN two-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto vec             = c2h::device_vector<int>{1, 2, 3, 4};
-    auto count           = c2h::device_vector<int>(1);
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto vec             = c2h::make_device_buffer<int>(stream, c2h::current_device(), {1, 2, 3, 4});
+    auto count           = c2h::make_device_buffer<int>(stream, c2h::current_device(), {0});
     const auto num_items = static_cast<int>(vec.size());
-    const odd_count_op op{thrust::raw_pointer_cast(count.data())};
+    const odd_count_op op{count.data()};
 
     size_t temp_storage_bytes = 0;
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEachCopyN(nullptr, temp_storage_bytes, vec.begin(), num_items, op, env));
     REQUIRE(temp_storage_bytes > 0);
 
-    c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
+    auto temp_storage =
+      c2h::make_device_buffer<std::uint8_t>(stream, c2h::current_device(), temp_storage_bytes, cuda::no_init);
     REQUIRE(cudaSuccess
-            == cub::DeviceFor::ForEachCopyN(
-              thrust::raw_pointer_cast(temp_storage.data()), temp_storage_bytes, vec.begin(), num_items, op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
-    const c2h::device_vector<int> expected{2};
-    REQUIRE(count == expected);
+            == cub::DeviceFor::ForEachCopyN(temp_storage.data(), temp_storage_bytes, vec.begin(), num_items, op, env));
+
+    const cuda::std::array<int, 1> expected{2};
+    REQUIRE_THAT_QUIET(count, c2h::Equals(stream, expected));
   });
 }
 
 CUB_TEST("DeviceFor::ForEachCopy single-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto vec   = c2h::device_vector<int>{1, 2, 3, 4};
-    auto count = c2h::device_vector<int>(1);
-    const odd_count_op op{thrust::raw_pointer_cast(count.data())};
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto vec   = c2h::make_device_buffer<int>(stream, c2h::current_device(), {1, 2, 3, 4});
+    auto count = c2h::make_device_buffer<int>(stream, c2h::current_device(), {0});
+    const odd_count_op op{count.data()};
 
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEachCopy(vec.begin(), vec.end(), op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
-    const c2h::device_vector<int> expected{2};
-    REQUIRE(count == expected);
+
+    const cuda::std::array<int, 1> expected{2};
+    REQUIRE_THAT_QUIET(count, c2h::Equals(stream, expected));
   });
 }
 
 CUB_TEST("DeviceFor::ForEachCopy two-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto vec   = c2h::device_vector<int>{1, 2, 3, 4};
-    auto count = c2h::device_vector<int>(1);
-    const odd_count_op op{thrust::raw_pointer_cast(count.data())};
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto vec   = c2h::make_device_buffer<int>(stream, c2h::current_device(), {1, 2, 3, 4});
+    auto count = c2h::make_device_buffer<int>(stream, c2h::current_device(), {0});
+    const odd_count_op op{count.data()};
 
     size_t temp_storage_bytes = 0;
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEachCopy(nullptr, temp_storage_bytes, vec.begin(), vec.end(), op, env));
     REQUIRE(temp_storage_bytes > 0);
 
-    c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
+    auto temp_storage =
+      c2h::make_device_buffer<std::uint8_t>(stream, c2h::current_device(), temp_storage_bytes, cuda::no_init);
     REQUIRE(cudaSuccess
-            == cub::DeviceFor::ForEachCopy(
-              thrust::raw_pointer_cast(temp_storage.data()), temp_storage_bytes, vec.begin(), vec.end(), op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
-    const c2h::device_vector<int> expected{2};
-    REQUIRE(count == expected);
+            == cub::DeviceFor::ForEachCopy(temp_storage.data(), temp_storage_bytes, vec.begin(), vec.end(), op, env));
+
+    const cuda::std::array<int, 1> expected{2};
+    REQUIRE_THAT_QUIET(count, c2h::Equals(stream, expected));
   });
 }
 
 CUB_TEST("DeviceFor::ForEachInExtents single-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto output = c2h::device_vector<int>(coords_extents{}.extent(0) * coords_extents{}.extent(1));
-    const store_coords_op op{thrust::raw_pointer_cast(output.data())};
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto output = c2h::make_device_buffer<int>(
+      stream, c2h::current_device(), coords_extents{}.extent(0) * coords_extents{}.extent(1), cuda::no_init);
+    const store_coords_op op{output.data()};
 
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEachInExtents(coords_extents{}, op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
-    REQUIRE(output == layout_right_coords());
+
+    REQUIRE_THAT_QUIET(output, c2h::Equals(stream, layout_right_coords()));
   });
 }
 
 CUB_TEST("DeviceFor::ForEachInExtents two-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto output = c2h::device_vector<int>(coords_extents{}.extent(0) * coords_extents{}.extent(1));
-    const store_coords_op op{thrust::raw_pointer_cast(output.data())};
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto output = c2h::make_device_buffer<int>(
+      stream, c2h::current_device(), coords_extents{}.extent(0) * coords_extents{}.extent(1), cuda::no_init);
+    const store_coords_op op{output.data()};
 
     size_t temp_storage_bytes = 0;
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEachInExtents(nullptr, temp_storage_bytes, coords_extents{}, op, env));
     REQUIRE(temp_storage_bytes > 0);
 
-    c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
+    auto temp_storage =
+      c2h::make_device_buffer<std::uint8_t>(stream, c2h::current_device(), temp_storage_bytes, cuda::no_init);
     REQUIRE(cudaSuccess
-            == cub::DeviceFor::ForEachInExtents(
-              thrust::raw_pointer_cast(temp_storage.data()), temp_storage_bytes, coords_extents{}, op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
-    REQUIRE(output == layout_right_coords());
+            == cub::DeviceFor::ForEachInExtents(temp_storage.data(), temp_storage_bytes, coords_extents{}, op, env));
+
+    REQUIRE_THAT_QUIET(output, c2h::Equals(stream, layout_right_coords()));
   });
 }
 
 CUB_TEST("DeviceFor::ForEachInLayout single-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto output        = c2h::device_vector<int>(coords_extents{}.extent(0) * coords_extents{}.extent(1));
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto output = c2h::make_device_buffer<int>(
+      stream, c2h::current_device(), coords_extents{}.extent(0) * coords_extents{}.extent(1), cuda::no_init);
     const auto mapping = cuda::std::layout_left::mapping<coords_extents>{};
-    const store_coords_op op{thrust::raw_pointer_cast(output.data())};
+    const store_coords_op op{output.data()};
 
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEachInLayout(mapping, op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
-    REQUIRE(output == layout_left_coords());
+
+    REQUIRE_THAT_QUIET(output, c2h::Equals(stream, layout_left_coords()));
   });
 }
 
 CUB_TEST("DeviceFor::ForEachInLayout two-phase API accepts environments", "[for][env]", CUB_SMALL)
 {
-  test_env_kinds([](const auto& env, cuda::stream_ref sync_stream) {
-    auto output        = c2h::device_vector<int>(coords_extents{}.extent(0) * coords_extents{}.extent(1));
+  test_env_kinds([](const auto& env, cuda::stream_ref stream) {
+    auto output = c2h::make_device_buffer<int>(
+      stream, c2h::current_device(), coords_extents{}.extent(0) * coords_extents{}.extent(1), cuda::no_init);
     const auto mapping = cuda::std::layout_left::mapping<coords_extents>{};
-    const store_coords_op op{thrust::raw_pointer_cast(output.data())};
+    const store_coords_op op{output.data()};
 
     size_t temp_storage_bytes = 0;
     REQUIRE(cudaSuccess == cub::DeviceFor::ForEachInLayout(nullptr, temp_storage_bytes, mapping, op, env));
     REQUIRE(temp_storage_bytes > 0);
 
-    c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-    REQUIRE(cudaSuccess
-            == cub::DeviceFor::ForEachInLayout(
-              thrust::raw_pointer_cast(temp_storage.data()), temp_storage_bytes, mapping, op, env));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(sync_stream.get()));
-    REQUIRE(output == layout_left_coords());
+    auto temp_storage =
+      c2h::make_device_buffer<std::uint8_t>(stream, c2h::current_device(), temp_storage_bytes, cuda::no_init);
+    REQUIRE(cudaSuccess == cub::DeviceFor::ForEachInLayout(temp_storage.data(), temp_storage_bytes, mapping, op, env));
+
+    REQUIRE_THAT_QUIET(output, c2h::Equals(stream, layout_left_coords()));
   });
 }
 
@@ -719,8 +721,8 @@ CUB_TEST("DeviceFor::ForEachInLayout two-phase API accepts environments", "[for]
 // Stream routing
 // -----------------------------------------------------------------------
 
-// The value checks above cannot see which stream the work ran on: they compare on the default
-// stream, which is ordered after a misplaced kernel either way. Capturing the environment's stream
+// Value checks alone do not reliably expose a launch routed to the wrong stream.
+// Capturing the environment's stream
 // makes the routing observable -- a launch into any other stream fails the capture.
 
 CUB_TEST("DeviceFor::Bulk launches on the environment's stream", "[for][env]", CUB_SMALL)
@@ -806,187 +808,223 @@ CUB_TEST("DeviceFor::ForEachInLayout launches on the environment's stream", "[fo
 
 CUB_TEST("DeviceFor::Bulk can be tuned", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
 
   REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(4, op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceFor::ForEachN can be tuned", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_data{1, 2, 3, 4};
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_data                              = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
 
   REQUIRE(cudaSuccess == cub::DeviceFor::ForEachN(d_data.begin(), static_cast<int>(d_data.size()), op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceFor::ForEach can be tuned", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_data{1, 2, 3, 4};
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_data                              = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
 
   REQUIRE(cudaSuccess == cub::DeviceFor::ForEach(d_data.begin(), d_data.end(), op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceFor::ForEachCopyN can be tuned", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_data{1, 2, 3, 4};
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_data                              = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
 
   REQUIRE(cudaSuccess == cub::DeviceFor::ForEachCopyN(d_data.begin(), static_cast<int>(d_data.size()), op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceFor::ForEachCopy can be tuned", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_data{1, 2, 3, 4};
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_data                              = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
 
   REQUIRE(cudaSuccess == cub::DeviceFor::ForEachCopy(d_data.begin(), d_data.end(), op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceFor::Bulk two-phase API propagates tuning", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
 
   size_t temp_storage_bytes = 0;
   REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(nullptr, temp_storage_bytes, 4, op, env));
 
-  c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-  void* const d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+  auto temp_storage          = c2h::make_device_buffer<std::uint8_t>(stream, temp_storage_bytes, cuda::no_init);
+  void* const d_temp_storage = temp_storage.data();
   REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(d_temp_storage, temp_storage_bytes, 4, op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceFor::ForEachN two-phase API propagates tuning", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_data{1, 2, 3, 4};
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env       = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_data                              = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
   const auto num_items = static_cast<int>(d_data.size());
 
   size_t temp_storage_bytes = 0;
   REQUIRE(cudaSuccess == cub::DeviceFor::ForEachN(nullptr, temp_storage_bytes, d_data.begin(), num_items, op, env));
 
-  c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-  void* const d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+  auto temp_storage          = c2h::make_device_buffer<std::uint8_t>(stream, temp_storage_bytes, cuda::no_init);
+  void* const d_temp_storage = temp_storage.data();
   REQUIRE(
     cudaSuccess == cub::DeviceFor::ForEachN(d_temp_storage, temp_storage_bytes, d_data.begin(), num_items, op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceFor::ForEach two-phase API propagates tuning", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_data{1, 2, 3, 4};
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_data                              = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
 
   size_t temp_storage_bytes = 0;
   REQUIRE(cudaSuccess == cub::DeviceFor::ForEach(nullptr, temp_storage_bytes, d_data.begin(), d_data.end(), op, env));
 
-  c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-  void* const d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+  auto temp_storage          = c2h::make_device_buffer<std::uint8_t>(stream, temp_storage_bytes, cuda::no_init);
+  void* const d_temp_storage = temp_storage.data();
   REQUIRE(
     cudaSuccess == cub::DeviceFor::ForEach(d_temp_storage, temp_storage_bytes, d_data.begin(), d_data.end(), op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceFor::ForEachCopyN two-phase API propagates tuning", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_data{1, 2, 3, 4};
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env       = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_data                              = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
   const auto num_items = static_cast<int>(d_data.size());
 
   size_t temp_storage_bytes = 0;
   REQUIRE(cudaSuccess == cub::DeviceFor::ForEachCopyN(nullptr, temp_storage_bytes, d_data.begin(), num_items, op, env));
 
-  c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-  void* const d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+  auto temp_storage          = c2h::make_device_buffer<std::uint8_t>(stream, temp_storage_bytes, cuda::no_init);
+  void* const d_temp_storage = temp_storage.data();
   REQUIRE(cudaSuccess
           == cub::DeviceFor::ForEachCopyN(d_temp_storage, temp_storage_bytes, d_data.begin(), num_items, op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceFor::ForEachCopy two-phase API propagates tuning", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<int> d_data{1, 2, 3, 4};
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_data                              = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
 
   size_t temp_storage_bytes = 0;
   REQUIRE(
     cudaSuccess == cub::DeviceFor::ForEachCopy(nullptr, temp_storage_bytes, d_data.begin(), d_data.end(), op, env));
 
-  c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-  void* const d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+  auto temp_storage          = c2h::make_device_buffer<std::uint8_t>(stream, temp_storage_bytes, cuda::no_init);
+  void* const d_temp_storage = temp_storage.data();
   REQUIRE(cudaSuccess
           == cub::DeviceFor::ForEachCopy(d_temp_storage, temp_storage_bytes, d_data.begin(), d_data.end(), op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceFor::ForEachInExtents two-phase API propagates tuning", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<unsigned int> d_block_size(1);
-  using extents_type = cuda::std::extents<int, 4>;
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  using extents_type                       = cuda::std::extents<int, 4>;
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
 
   size_t temp_storage_bytes = 0;
   REQUIRE(cudaSuccess == cub::DeviceFor::ForEachInExtents(nullptr, temp_storage_bytes, extents_type{}, op, env));
 
-  c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-  void* const d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+  auto temp_storage          = c2h::make_device_buffer<std::uint8_t>(stream, temp_storage_bytes, cuda::no_init);
+  void* const d_temp_storage = temp_storage.data();
   REQUIRE(cudaSuccess == cub::DeviceFor::ForEachInExtents(d_temp_storage, temp_storage_bytes, extents_type{}, op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 CUB_TEST("DeviceFor::ForEachInLayout two-phase API propagates tuning", "[for][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  c2h::device_vector<unsigned int> d_block_size(1);
-  using extents_type = cuda::std::extents<int, 4>;
-  const auto mapping = cuda::std::layout_left::mapping<extents_type>{};
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
-  const auto env = cuda::execution::tune(for_each_tuning<target_block_size>{});
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  using extents_type                       = cuda::std::extents<int, 4>;
+  const auto mapping                       = cuda::std::layout_left::mapping<extents_type>{};
+  const block_size_check_t op{d_block_size.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning<target_block_size>{})};
 
   size_t temp_storage_bytes = 0;
   REQUIRE(cudaSuccess == cub::DeviceFor::ForEachInLayout(nullptr, temp_storage_bytes, mapping, op, env));
 
-  c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes);
-  void* const d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+  auto temp_storage          = c2h::make_device_buffer<std::uint8_t>(stream, temp_storage_bytes, cuda::no_init);
+  void* const d_temp_storage = temp_storage.data();
   REQUIRE(cudaSuccess == cub::DeviceFor::ForEachInLayout(d_temp_storage, temp_storage_bytes, mapping, op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 #endif // TEST_LAUNCH == 0
@@ -996,21 +1034,26 @@ CUB_TEST("DeviceFor::ForEachInLayout two-phase API propagates tuning", "[for][de
 
 CUB_TEST("DeviceFor::Bulk tuning can be modified", "[for][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
-  c2h::device_vector<unsigned int> d_block_size(1);
-  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, {0u});
+  const block_size_check_t op{d_block_size.data()};
 
   {
+    const auto default_stream = c2h::default_stream_ref();
+    default_stream.wait(stream);
     REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(4, op, cuda::std::execution::env<>{}));
-    const unsigned int default_block_size = d_block_size[0];
+    const unsigned int default_block_size = c2h::read_single(default_stream, d_block_size);
     REQUIRE(default_block_size != target_block_size);
-    d_block_size[0] = 0;
+    cuda::fill_bytes(stream, d_block_size, 0);
   }
 
-  const auto env = cuda::execution::tune(for_each_tuning_transformer<target_block_size>{});
+  const auto env = cuda::std::execution::env{
+    cuda::stream_ref{stream}, cuda::execution::tune(for_each_tuning_transformer<target_block_size>{})};
 
   REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(4, op, env));
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 #endif // TEST_LAUNCH == 0
