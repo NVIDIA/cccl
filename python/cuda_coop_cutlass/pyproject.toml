@@ -55,7 +55,10 @@ test = [
   "ml_dtypes",
   # mypy 2.5 rejects the scan stubs with [performance-limit]. Remove the pin once #13367 is merged.
   "mypy<2.5",
-  "numpy",
+  # NumPy 2.6 breaks public typing checks: ufunc names lose Literal types,
+  # and invalid uint64 calls produce different mypy diagnostics.
+  # Remove this cap once the stubs and diagnostic expectations support 2.6.
+  "numpy<2.6",
   "packaging",
   "pytest",
   "pytest-cov",
