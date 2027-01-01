@@ -136,7 +136,7 @@ CUB_TEST("ThreadLoad copies over-aligned types from aligned storage", "[thread][
   constexpr int num_items = 128;
 
   const c2h::device_vector<alignment_checking> d_input(num_items);
-  c2h::device_vector<int> d_output(num_items);
+  c2h::device_vector<int> d_output(num_items, thrust::no_init);
 
   thread_load_alignment_kernel<modifier>
     <<<1, num_items>>>(thrust::raw_pointer_cast(d_input.data()), thrust::raw_pointer_cast(d_output.data()));
