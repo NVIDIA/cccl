@@ -25,6 +25,7 @@
 
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__type_traits/decay.h>
+#  include <cuda/std/__type_traits/is_void.h>
 #  include <cuda/std/__type_traits/type_set.h>
 
 #  include <cuda/std/__cccl/prologue.h>
@@ -36,6 +37,25 @@ inline constexpr ::cuda::std::size_t default_cuda_malloc_alignment = 256;
 
 //! @brief The default alignment by a cudaMallocHost{...} call
 inline constexpr ::cuda::std::size_t default_cuda_malloc_host_alignment = alignof(::cuda::std::max_align_t);
+
+//! @brief Checks whether the passed in alignment is valid
+//! @param __alignment The user provided alignment
+//! @returns true if \p __alignment is less or equal than default_cuda_malloc_alignment and
+//! default_cuda_malloc_alignment is divisible by \p __alignment
+template <class _Tp = void>
+[[nodiscard]] _CCCL_API constexpr bool __is_valid_cuda_alignment(const ::cuda::std::size_t __alignment) noexcept
+{
+  if constexpr (::cuda::std::is_void_v<_Tp>)
+  {
+    return __alignment > 0 && __alignment <= default_cuda_malloc_alignment
+        && (default_cuda_malloc_alignment % __alignment == 0);
+  }
+  else
+  {
+    return __alignment >= alignof(_Tp) && __alignment <= default_cuda_malloc_alignment
+        && (default_cuda_malloc_alignment % __alignment == 0);
+  }
+}
 
 //! @brief The device_accessible property signals that the allocated memory is device accessible
 struct device_accessible

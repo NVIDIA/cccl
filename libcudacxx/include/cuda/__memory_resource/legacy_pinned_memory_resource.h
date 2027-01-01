@@ -60,7 +60,7 @@ public:
   allocate_sync(const size_t __bytes, const size_t __alignment = ::cuda::mr::default_cuda_malloc_alignment)
   {
     // We need to ensure that the provided alignment matches the minimal provided alignment
-    if (!__is_valid_alignment(__alignment))
+    if (!::cuda::mr::__is_valid_cuda_alignment(__alignment))
     {
       _CCCL_THROW_STD(invalid_argument,
                       "Invalid alignment passed to "
@@ -82,7 +82,7 @@ public:
     [[maybe_unused]] const size_t __alignment = ::cuda::mr::default_cuda_malloc_alignment) noexcept
   {
     // We need to ensure that the provided alignment matches the minimal provided alignment
-    _CCCL_ASSERT(__is_valid_alignment(__alignment),
+    _CCCL_ASSERT(::cuda::mr::__is_valid_cuda_alignment(__alignment),
                  "Invalid alignment passed to legacy_pinned_memory_resource::deallocate_sync.");
     _CCCL_ASSERT_DRIVER_API(
       ::cuda::__driver::__freeHostNoThrow, "legacy_pinned_memory_resource::deallocate_sync failed", __ptr);
@@ -111,13 +111,6 @@ public:
   _CCCL_HOST_API friend constexpr void
   get_property(legacy_pinned_memory_resource const&, ::cuda::mr::host_accessible) noexcept
   {}
-
-  //! @brief Checks whether the passed in alignment is valid
-  _CCCL_HOST_API static constexpr bool __is_valid_alignment(const size_t __alignment) noexcept
-  {
-    return __alignment <= ::cuda::mr::default_cuda_malloc_alignment
-        && (::cuda::mr::default_cuda_malloc_alignment % __alignment == 0);
-  }
 
   using default_queries = ::cuda::mr::properties_list<::cuda::mr::device_accessible, ::cuda::mr::host_accessible>;
 
