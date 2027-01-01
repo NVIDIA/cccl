@@ -86,6 +86,31 @@ inline constexpr bool __is_sequence_v =
   || ::cuda::std::__has_random_access_traversal<_Tp>;
 
 // =====================================================================
+// __static_bound_in_range
+// =====================================================================
+
+// Whether `_To` can represent the compile-time value `_Value`. Checked for static bounds and for typed constants.
+template <class _To, auto _Value>
+_CCCL_API constexpr bool __static_bound_in_range() noexcept
+{
+  using _RawTo   = ::cuda::std::remove_cv_t<_To>;
+  using _RawFrom = ::cuda::std::remove_cv_t<decltype(_Value)>;
+
+  if constexpr (::cuda::std::__cccl_is_integer_v<_RawTo> && ::cuda::std::__cccl_is_integer_v<_RawFrom>)
+  {
+    return ::cuda::std::in_range<_RawTo>(_Value);
+  }
+  else if constexpr (::cuda::std::is_arithmetic_v<_RawTo> && ::cuda::std::is_arithmetic_v<_RawFrom>)
+  {
+    return static_cast<_RawFrom>(static_cast<_RawTo>(_Value)) == _Value;
+  }
+  else
+  {
+    return true;
+  }
+}
+
+// =====================================================================
 // constant
 // =====================================================================
 
@@ -100,6 +125,11 @@ class constant
 public:
   using value_type                   = ::cuda::std::remove_cvref_t<_Tp>;
   using __element_type _CCCL_NODEBUG = value_type;
+
+  // Only a constant with an explicit type converts its value. A value of its own type is taken as it is.
+  static_assert(::cuda::std::is_same_v<value_type, ::cuda::std::remove_cv_t<decltype(_Value)>>
+                  || ::cuda::args::__static_bound_in_range<value_type, _Value>(),
+                "the value of a cuda::args::constant must be representable by its type");
 
   [[nodiscard]] _CCCL_API static constexpr value_type __get_value() noexcept
   {
@@ -136,26 +166,6 @@ template <class _To, class _From>
 {
   ::cuda::args::__assert_in_range<_To>(__val);
   return static_cast<_To>(__val);
-}
-
-template <class _To, auto _Value>
-_CCCL_API constexpr bool __static_bound_in_range() noexcept
-{
-  using _RawTo   = ::cuda::std::remove_cv_t<_To>;
-  using _RawFrom = ::cuda::std::remove_cv_t<decltype(_Value)>;
-
-  if constexpr (::cuda::std::__cccl_is_integer_v<_RawTo> && ::cuda::std::__cccl_is_integer_v<_RawFrom>)
-  {
-    return ::cuda::std::in_range<_RawTo>(_Value);
-  }
-  else if constexpr (::cuda::std::is_arithmetic_v<_RawTo> && ::cuda::std::is_arithmetic_v<_RawFrom>)
-  {
-    return static_cast<_RawFrom>(static_cast<_RawTo>(_Value)) == _Value;
-  }
-  else
-  {
-    return true;
-  }
 }
 
 template <class _ElementType, class _Bounds>

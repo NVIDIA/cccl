@@ -64,6 +64,22 @@ TEST_FUNC void test()
     static_assert(cuda::std::is_same_v<decltype(cuda::args::__unwrap(sa_float)), float>);
   }
 
+  // Explicit type that can represent the value
+  {
+    constexpr auto sa_highest = cuda::args::constant<255, unsigned char>{};
+    static_assert(cuda::args::__unwrap(sa_highest) == 255);
+    static_assert(cuda::std::is_same_v<decltype(sa_highest)::value_type, unsigned char>);
+
+    constexpr auto sa_lowest = cuda::args::constant<-128, signed char>{};
+    static_assert(cuda::args::__unwrap(sa_lowest) == -128);
+    static_assert(cuda::std::is_same_v<decltype(sa_lowest)::value_type, signed char>);
+
+    // A value that the type cannot represent is rejected. The wrapped value has to be spelled with its own type.
+    constexpr auto sa_wrapped = cuda::args::constant<static_cast<unsigned char>(300)>{};
+    static_assert(cuda::args::__unwrap(sa_wrapped) == 44);
+    static_assert(cuda::std::is_same_v<decltype(sa_wrapped)::value_type, unsigned char>);
+  }
+
   // Negative value
   {
     constexpr auto sa_neg = cuda::args::constant<-1>{};
