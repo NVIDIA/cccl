@@ -37,7 +37,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT allocator_arg_t
   _CCCL_HIDE_FROM_ABI explicit allocator_arg_t() = default;
 };
 
-inline constexpr allocator_arg_t allocator_arg = allocator_arg_t();
+_CCCL_GLOBAL_CONSTANT allocator_arg_t allocator_arg = allocator_arg_t();
 
 // allocator construction
 

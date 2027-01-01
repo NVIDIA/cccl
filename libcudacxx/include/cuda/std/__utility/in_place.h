@@ -38,7 +38,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT in_place_type_t
   _CCCL_HIDE_FROM_ABI explicit in_place_type_t() = default;
 };
 template <class _Tp>
-inline constexpr in_place_type_t<_Tp> in_place_type{};
+_CCCL_GLOBAL_CONSTANT in_place_type_t<_Tp> in_place_type{};
 
 template <size_t _Idx>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT in_place_index_t
@@ -46,7 +46,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT in_place_index_t
   _CCCL_HIDE_FROM_ABI explicit in_place_index_t() = default;
 };
 template <size_t _Idx>
-inline constexpr in_place_index_t<_Idx> in_place_index{};
+_CCCL_GLOBAL_CONSTANT in_place_index_t<_Idx> in_place_index{};
 
 template <class _Tp>
 inline constexpr bool __is_cuda_std_inplace_type_v = false;
@@ -75,7 +75,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT in_place_from_type_t
   _CCCL_HIDE_FROM_ABI explicit in_place_from_type_t() = default;
 };
 template <class _Tp>
-inline constexpr in_place_from_type_t<_Tp> in_place_from_type{};
+_CCCL_GLOBAL_CONSTANT in_place_from_type_t<_Tp> in_place_from_type{};
 
 _CCCL_END_NAMESPACE_CUDA
 
