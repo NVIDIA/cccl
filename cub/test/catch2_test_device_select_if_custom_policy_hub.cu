@@ -17,16 +17,20 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_device.cuh>
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h>
-
+#include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/std/algorithm>
+#include <cuda/std/array>
+#include <cuda/stream>
 
 #include <cstddef>
 
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
+#include <catch2/matchers/catch_matchers_range_equals.hpp>
 
 using namespace cub;
 
@@ -50,27 +54,19 @@ struct my_policy_hub
 
 CUB_TEST("DispatchSelectIf::Dispatch: custom policy hub", "[select_if][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using value_t  = int;
   using offset_t = int;
 
-  const c2h::host_vector<value_t> h_in{0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
-  c2h::device_vector<value_t> d_in = h_in;
-  c2h::device_vector<value_t> d_out(h_in.size());
-  c2h::device_vector<offset_t> d_num_selected(1, 0);
-
-  c2h::host_vector<value_t> expected;
-  expected.reserve(h_in.size());
-  for (const auto value : h_in)
-  {
-    if (cuda::__is_even{}(value))
-    {
-      expected.push_back(value);
-    }
-  }
+  const auto in         = c2h::make_device_buffer<value_t>(stream, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+  auto out              = c2h::make_device_buffer<value_t>(stream, in.size(), cuda::no_init);
+  auto num_selected_out = c2h::make_device_buffer<offset_t>(stream, 1, 0);
+  constexpr cuda::std::array<value_t, 5> expected{0, 2, 4, 6, 8};
 
   using policy_hub_t = my_policy_hub<value_t>;
   using dispatch_t =
-    DispatchSelectIf<value_t*,
+    DispatchSelectIf<const value_t*,
                      NullType*,
                      value_t*,
                      offset_t*,
@@ -86,32 +82,31 @@ CUB_TEST("DispatchSelectIf::Dispatch: custom policy hub", "[select_if][device]",
     == dispatch_t::Dispatch(
       nullptr,
       temp_size,
-      thrust::raw_pointer_cast(d_in.data()),
+      in.data(),
       nullptr,
-      thrust::raw_pointer_cast(d_out.data()),
-      thrust::raw_pointer_cast(d_num_selected.data()),
+      out.data(),
+      num_selected_out.data(),
       cuda::__is_even{},
       NullType{},
-      static_cast<offset_t>(h_in.size()),
-      /* stream */ nullptr));
-  c2h::device_vector<unsigned char> temp_storage(temp_size, thrust::no_init);
+      static_cast<offset_t>(in.size()),
+      stream.get()));
+  auto temp_storage = c2h::make_device_buffer<unsigned char>(stream, temp_size, cuda::no_init);
   REQUIRE(
     cudaSuccess
     == dispatch_t::Dispatch(
-      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_storage.data(),
       temp_size,
-      thrust::raw_pointer_cast(d_in.data()),
+      in.data(),
       nullptr,
-      thrust::raw_pointer_cast(d_out.data()),
-      thrust::raw_pointer_cast(d_num_selected.data()),
+      out.data(),
+      num_selected_out.data(),
       cuda::__is_even{},
       NullType{},
-      static_cast<offset_t>(h_in.size()),
-      /* stream */ nullptr));
+      static_cast<offset_t>(in.size()),
+      stream.get()));
 
-  const auto num_selected         = static_cast<std::size_t>(d_num_selected[0]);
-  c2h::host_vector<value_t> h_out = d_out;
-  h_out.resize(num_selected);
-  expected.resize(num_selected);
-  REQUIRE(h_out == expected);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == static_cast<offset_t>(expected.size()));
+  auto actual = c2h::make_host_buffer<value_t>(stream, expected.size(), cuda::no_init);
+  c2h::copy_to_host(stream, out.first(expected.size()), actual);
+  REQUIRE_THAT_QUIET(actual, Catch::Matchers::RangeEquals(expected));
 }
