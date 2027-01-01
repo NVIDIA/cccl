@@ -852,13 +852,9 @@ C2H_TEST("Scan tile probe requires two complete unsigned sizes", "[scan][tile_st
 {
   using cccl::detail::decode_scan_tile_probe;
   const auto packed = decode_scan_tile_probe("_Z22cccl_c_scan_tile_probeILy8ELy0EE");
-  REQUIRE(packed);
-  CHECK(packed->description == 8);
-  CHECK(packed->payload == 0);
+  REQUIRE((packed && packed->description == 8 && packed->payload == 0));
   const auto split = decode_scan_tile_probe("_Z22cccl_c_scan_tile_probeILy4ELy32EE");
-  REQUIRE(split);
-  CHECK(split->description == 4);
-  CHECK(split->payload == 32);
+  REQUIRE((split && split->description == 4 && split->payload == 32));
 
   for (const auto* name :
        {"",
@@ -938,9 +934,9 @@ C2H_TEST("Scan preserves separate tile payloads in deferred builds", "[scan][til
   }
 
   // A renamed probe exercises the compatibility path without changing the kernels.
-  const bool rename   = GENERATE(false, true);
-  const char* flags[] = {"-Dcccl_c_scan_tile_probe=renamed_probe"};
-  const cccl_build_config config{flags, 1, nullptr, 0};
+  const bool rename              = GENERATE(false, true);
+  const char* flags[]            = {"-Dcccl_c_scan_tile_probe=renamed_probe"};
+  const cccl_build_config config = make_build_config(flags, 1, nullptr, 0);
   REQUIRE(compile_scan(type, output, rename ? &config : nullptr) == CUDA_SUCCESS);
   round_trip_scan_build(build);
   REQUIRE(build.payload_kind == CCCL_PAYLOAD_LTOIR);
