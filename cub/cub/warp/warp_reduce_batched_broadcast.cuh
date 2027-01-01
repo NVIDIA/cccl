@@ -27,6 +27,7 @@
 #include <cub/warp/warp_utils.cuh>
 
 #include <cuda/__cmath/pow2.h>
+#include <cuda/__functional/operator_properties.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__functional/operations.h>
@@ -44,11 +45,14 @@ CUB_NAMESPACE_BEGIN
 //! Overview
 //! ++++++++
 //!
-//! - Supports "logical" warps smaller than the physical warp size (e.g., logical warps of 8 threads).
-//! - Computes one independent reduction per batch.
-//! - Returns every batch aggregate to every participating logical lane.
-//! - The reduction operator must be commutative and associative. Use ``cub::WarpReduceBatched`` when aggregates only
-//!   need to be returned to the owner lanes.
+//! - ``LogicalWarpThreads`` partitions a physical warp into independent groups of consecutive lanes.
+//!   All lanes in a participating group must call the collective.
+//! - Each lane contributes ``Batches`` items. Both ``Sum`` and ``Reduce`` combine items at matching positions
+//!   across lanes and return all ``Batches`` results to each lane.
+//! - Use :cpp:class:`cub::WarpReduceBroadcast` to combine an entire range into one result per logical warp.
+//!   Use :cpp:class:`cub::WarpReduceBatched` to distribute batch results among the lanes.
+//! - The operator must be pseudo-associative. For non-commutative operators, each batch preserves lane order.
+//!   Parallel grouping can change the rounding of floating-point sums.
 //!
 //! Performance Characteristics
 //! +++++++++++++++++++++++++++
@@ -129,7 +133,7 @@ class WarpReduceBatchedBroadcast
   }
 
   template <typename OutputT, typename ReductionOp>
-  static _CCCL_DEVICE_API _CCCL_FORCEINLINE void commutative_all_reduce(OutputT& outputs, ReductionOp reduction_op)
+  static _CCCL_DEVICE_API _CCCL_FORCEINLINE void all_reduce(OutputT& outputs, ReductionOp reduction_op)
   {
     if constexpr (Batches == 0)
     {
@@ -143,14 +147,18 @@ class WarpReduceBatchedBroadcast
       SyncPhysicalWarp ? 0xFFFFFFFFu
                        : _CUB::WarpMask<LogicalWarpThreads>(_CUB::detail::logical_warp_id<LogicalWarpThreads>());
 
+    // Each step joins adjacent groups of offset lanes. For an ordered reduction, both groups must
+    // combine the lower group's aggregate first.
     _CCCL_PRAGMA_UNROLL_FULL()
-    for (int offset = LogicalWarpThreads / 2; offset > 0; offset >>= 1)
+    for (int offset = 1; offset < LogicalWarpThreads; offset <<= 1)
     {
+      const bool peer_first = !::cuda::is_commutative_v<ReductionOp, T> && (lane_id & offset) != 0;
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int batch = 0; batch < Batches; ++batch)
       {
-        const T peer   = shuffle_peer(outputs[batch], lane_id ^ offset, member_mask);
-        outputs[batch] = reduction_op(outputs[batch], peer);
+        const T local  = outputs[batch];
+        const T peer   = shuffle_peer(local, lane_id ^ offset, member_mask);
+        outputs[batch] = peer_first ? reduction_op(peer, local) : reduction_op(local, peer);
       }
     }
   }
@@ -168,7 +176,6 @@ public:
 
   //! @rst
   //! Collective constructor using the specified memory allocation as temporary storage.
-  //! Logical warp and lane identifiers are constructed from ``threadIdx.x``.
   //! The storage object is an empty marker and does not consume shared memory.
   //! @endrst
   //!
@@ -179,12 +186,12 @@ public:
   }
 
   //! @}
-  //! @name Commutative reductions
+  //! @name Generic reductions
   //! @{
 
   //! @rst
   //! Computes one warp-wide reduction per batch and returns every aggregate to every participating logical lane.
-  //! The reduction operator must be commutative and associative.
+  //! The operator must be pseudo-associative. Non-commutative reductions preserve lane order.
   //!
   //! .. versionadded:: 3.7.0
   //!
@@ -197,7 +204,7 @@ public:
   //!   **[inferred]** Fixed-size random access range type receiving the batch aggregates for this lane.
   //!
   //! @tparam ReductionOp
-  //!   **[inferred]** Commutative binary reduction operator type having member
+  //!   **[inferred]** Binary reduction operator type having member
   //!   ``T operator()(const T &a, const T &b)``.
   //!
   //! @param[in] inputs
@@ -207,10 +214,9 @@ public:
   //!   Statically-sized output range receiving ``Batches`` aggregate items.
   //!
   //! @param[in] reduction_op
-  //!   Commutative binary reduction operator.
+  //!   Binary reduction operator.
   template <typename InputT, typename OutputT, typename ReductionOp>
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-  CommutativeReduce(const InputT& inputs, OutputT& outputs, ReductionOp reduction_op) const
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Reduce(const InputT& inputs, OutputT& outputs, ReductionOp reduction_op) const
   {
     check_constraints<InputT, OutputT, ReductionOp>();
 
@@ -220,12 +226,12 @@ public:
       outputs[batch] = inputs[batch];
     }
 
-    commutative_all_reduce(outputs, reduction_op);
+    all_reduce(outputs, reduction_op);
   }
 
   //! @rst
   //! Computes one warp-wide reduction per batch and returns every aggregate to every participating logical lane.
-  //! The reduction operator must be commutative and associative.
+  //! The operator must be pseudo-associative. Non-commutative reductions preserve lane order.
   //!
   //! .. versionadded:: 3.7.0
   //!
@@ -235,23 +241,23 @@ public:
   //!   **[inferred]** Fixed-size random access range type containing this lane's input items.
   //!
   //! @tparam ReductionOp
-  //!   **[inferred]** Commutative binary reduction operator type having member
+  //!   **[inferred]** Binary reduction operator type having member
   //!   ``T operator()(const T &a, const T &b)``.
   //!
   //! @param[in] inputs
   //!   Statically-sized input range holding ``Batches`` items.
   //!
   //! @param[in] reduction_op
-  //!   Commutative binary reduction operator.
+  //!   Binary reduction operator.
   //!
   //! @return
   //!   The ``Batches`` warp-wide reduction aggregates.
   template <typename InputT, typename ReductionOp>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::array<T, Batches>
-  CommutativeReduce(const InputT& inputs, ReductionOp reduction_op) const
+  Reduce(const InputT& inputs, ReductionOp reduction_op) const
   {
     auto outputs = ::cuda::std::array<T, Batches>();
-    CommutativeReduce(inputs, outputs, reduction_op);
+    Reduce(inputs, outputs, reduction_op);
     return outputs;
   }
 
@@ -280,7 +286,7 @@ public:
   template <typename InputT, typename OutputT>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sum(const InputT& inputs, OutputT& outputs) const
   {
-    CommutativeReduce(inputs, outputs, ::cuda::std::plus<>{});
+    Reduce(inputs, outputs, ::cuda::std::plus<>{});
   }
 
   //! @rst
@@ -301,7 +307,7 @@ public:
   template <typename InputT>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::array<T, Batches> Sum(const InputT& inputs) const
   {
-    return CommutativeReduce(inputs, ::cuda::std::plus<>{});
+    return Reduce(inputs, ::cuda::std::plus<>{});
   }
 
   //! @}

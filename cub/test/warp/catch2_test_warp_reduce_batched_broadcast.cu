@@ -30,8 +30,8 @@ enum class WarpReduceBatchedBroadcastMode
 {
   Sum,
   SumOutput,
-  CommutativeReduce,
-  CommutativeReduceOutput
+  Reduce,
+  ReduceOutput
 };
 
 using custom_t =
@@ -86,7 +86,7 @@ __global__ void warp_reduce_batched_broadcast_kernel(const T* input, T* output, 
 
   auto outputs = ::cuda::std::array<T, Batches>{};
   if constexpr (Mode == WarpReduceBatchedBroadcastMode::SumOutput
-                || Mode == WarpReduceBatchedBroadcastMode::CommutativeReduceOutput)
+                || Mode == WarpReduceBatchedBroadcastMode::ReduceOutput)
   {
     if constexpr (has_unwritten_output_sentinel_v<T>)
     {
@@ -106,13 +106,13 @@ __global__ void warp_reduce_batched_broadcast_kernel(const T* input, T* output, 
   {
     warp_reduce_t{temp_storage}.Sum(inputs, outputs);
   }
-  else if constexpr (Mode == WarpReduceBatchedBroadcastMode::CommutativeReduce)
+  else if constexpr (Mode == WarpReduceBatchedBroadcastMode::Reduce)
   {
-    outputs = warp_reduce_t{temp_storage}.CommutativeReduce(inputs, reduction_op);
+    outputs = warp_reduce_t{temp_storage}.Reduce(inputs, reduction_op);
   }
   else
   {
-    warp_reduce_t{temp_storage}.CommutativeReduce(inputs, outputs, reduction_op);
+    warp_reduce_t{temp_storage}.Reduce(inputs, outputs, reduction_op);
   }
 
   _CCCL_PRAGMA_UNROLL_FULL()
@@ -151,7 +151,7 @@ __global__ void warp_reduce_batched_broadcast_cond_part_kernel(const T* input, T
 
     auto outputs = ::cuda::std::array<T, Batches>{};
     if constexpr (Mode == WarpReduceBatchedBroadcastMode::SumOutput
-                  || Mode == WarpReduceBatchedBroadcastMode::CommutativeReduceOutput)
+                  || Mode == WarpReduceBatchedBroadcastMode::ReduceOutput)
     {
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int batch = 0; batch < Batches; ++batch)
@@ -168,13 +168,13 @@ __global__ void warp_reduce_batched_broadcast_cond_part_kernel(const T* input, T
     {
       warp_reduce_t{temp_storage}.Sum(inputs, outputs);
     }
-    else if constexpr (Mode == WarpReduceBatchedBroadcastMode::CommutativeReduce)
+    else if constexpr (Mode == WarpReduceBatchedBroadcastMode::Reduce)
     {
-      outputs = warp_reduce_t{temp_storage}.CommutativeReduce(inputs, reduction_op);
+      outputs = warp_reduce_t{temp_storage}.Reduce(inputs, reduction_op);
     }
     else
     {
-      warp_reduce_t{temp_storage}.CommutativeReduce(inputs, outputs, reduction_op);
+      warp_reduce_t{temp_storage}.Reduce(inputs, outputs, reduction_op);
     }
 
     _CCCL_PRAGMA_UNROLL_FULL()
@@ -330,7 +330,7 @@ void test_warp_reduce_batched_broadcast(ReductionOp reduction_op = ReductionOp{}
   c2h::host_vector<T> h_reference(h_input.size());
 
   if constexpr (Mode == WarpReduceBatchedBroadcastMode::SumOutput
-                || Mode == WarpReduceBatchedBroadcastMode::CommutativeReduceOutput)
+                || Mode == WarpReduceBatchedBroadcastMode::ReduceOutput)
   {
     if constexpr (has_unwritten_output_sentinel_v<T>)
     {
@@ -376,7 +376,7 @@ void test_warp_reduce_batched_broadcast_cond_participation(ReductionOp reduction
   verify_results(h_reference, h_output);
 }
 
-using value_types = c2h::type_list<::cuda::std::uint16_t, ::cuda::std::int32_t, ::cuda::std::int64_t, float>;
+using value_types = c2h::type_list<::cuda::std::uint16_t, ::cuda::std::int32_t, ::cuda::std::int64_t, float, double>;
 #if _CCCL_CTK_AT_LEAST(13, 0)
 using shuffle_value_types = c2h::type_list<ulonglong4_16a, custom_t>;
 #else // _CCCL_CTK_AT_LEAST(13, 0)
@@ -454,7 +454,7 @@ CUB_TEST("WarpReduceBatchedBroadcast::Sum returns every batch to every lane",
   }
 }
 
-CUB_TEST("WarpReduceBatchedBroadcast::CommutativeReduce returns every batch to every lane",
+CUB_TEST("WarpReduceBatchedBroadcast::Reduce returns every batch to every lane",
          "[warp][reduce][batched]",
          CUB_SMALL,
          value_types,
@@ -467,13 +467,13 @@ CUB_TEST("WarpReduceBatchedBroadcast::CommutativeReduce returns every batch to e
   constexpr int num_batches              = c2h::get<2, TestType>::value;
   using op_t                             = typename c2h::get<3, TestType>;
 
-  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::CommutativeReduce,
+  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::Reduce,
                                      false,
                                      num_batches,
                                      logical_warp_num_threads,
                                      value_t,
                                      op_t>();
-  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::CommutativeReduceOutput,
+  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::ReduceOutput,
                                      false,
                                      num_batches,
                                      logical_warp_num_threads,
@@ -482,19 +482,41 @@ CUB_TEST("WarpReduceBatchedBroadcast::CommutativeReduce returns every batch to e
 
   if constexpr (logical_warp_num_threads < warp_size)
   {
-    test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::CommutativeReduce,
+    test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::Reduce,
                                        true,
                                        num_batches,
                                        logical_warp_num_threads,
                                        value_t,
                                        op_t>();
-    test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::CommutativeReduceOutput,
+    test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::ReduceOutput,
                                        true,
                                        num_batches,
                                        logical_warp_num_threads,
                                        value_t,
                                        op_t>();
   }
+}
+
+struct first_nonzero
+{
+  __device__ int operator()(int a, int b) const
+  {
+    return a != 0 ? a : b;
+  }
+};
+
+CUB_TEST("WarpReduceBatchedBroadcast::Reduce preserves lane order in each batch", "[warp][reduce][batched]", CUB_SMALL)
+{
+  // The first nonzero in each batch is in a different lane. Combining lanes 0 and 2 before
+  // lane 1 would pick the wrong value for the first batch.
+  const c2h::device_vector<int> inputs{0, 0, 1, 0, 2, 3, 4, 5};
+  c2h::device_vector<int> outputs(inputs.size());
+  warp_reduce_batched_broadcast_kernel<WarpReduceBatchedBroadcastMode::Reduce, false, 2, 4>
+    <<<1, 4>>>(thrust::raw_pointer_cast(inputs.data()), thrust::raw_pointer_cast(outputs.data()), first_nonzero{});
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  const c2h::host_vector<int> expected{1, 3, 1, 3, 1, 3, 1, 3};
+  REQUIRE(outputs == expected);
 }
 
 CUB_TEST("WarpReduceBatchedBroadcast covers common batch counts", "[warp][reduce][batched]", CUB_SMALL)
@@ -511,13 +533,8 @@ CUB_TEST("WarpReduceBatchedBroadcast covers common batch counts", "[warp][reduce
                                      4,
                                      ::cuda::std::int32_t,
                                      ::cuda::std::plus<>>();
-  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::CommutativeReduce,
-                                     false,
-                                     4,
-                                     8,
-                                     float,
-                                     ::cuda::std::plus<>>();
-  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::CommutativeReduceOutput,
+  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::Reduce, false, 4, 8, float, ::cuda::std::plus<>>();
+  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::ReduceOutput,
                                      false,
                                      4,
                                      8,
@@ -553,14 +570,14 @@ CUB_TEST("WarpReduceBatchedBroadcast handles divergent logical-warp participatio
     value_t,
     ::cuda::std::plus<>>();
   test_warp_reduce_batched_broadcast_cond_participation<
-    WarpReduceBatchedBroadcastMode::CommutativeReduce,
+    WarpReduceBatchedBroadcastMode::Reduce,
     false,
     num_batches,
     logical_warp_num_threads,
     value_t,
     op_t>();
   test_warp_reduce_batched_broadcast_cond_participation<
-    WarpReduceBatchedBroadcastMode::CommutativeReduceOutput,
+    WarpReduceBatchedBroadcastMode::ReduceOutput,
     false,
     num_batches,
     logical_warp_num_threads,
@@ -577,13 +594,8 @@ CUB_TEST("WarpReduceBatchedBroadcast handles multi-word shuffled value types",
 
   test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::Sum, false, 4, 4, value_t, ::cuda::std::plus<>>();
   test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::SumOutput, false, 4, 4, value_t, ::cuda::std::plus<>>();
-  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::CommutativeReduce,
-                                     false,
-                                     4,
-                                     4,
-                                     value_t,
-                                     ::cuda::std::plus<>>();
-  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::CommutativeReduceOutput,
+  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::Reduce, false, 4, 4, value_t, ::cuda::std::plus<>>();
+  test_warp_reduce_batched_broadcast<WarpReduceBatchedBroadcastMode::ReduceOutput,
                                      false,
                                      4,
                                      4,
