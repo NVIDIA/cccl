@@ -46,6 +46,11 @@ typedef struct cccl_device_scan_build_result_t
   char* scan_kernel_lowered_name;
 } cccl_device_scan_build_result_t;
 
+// The scan build and compile entry points use one opaque type with the input
+// value's size and alignment. A CCCL_STORAGE accumulator or CCCL_STORAGE pointer
+// output must match both, otherwise the call returns CUDA_ERROR_INVALID_VALUE.
+// In particular, a packed output may not satisfy the alignment of the kernel's
+// typed stores even when the element sizes match.
 CCCL_C_API CUresult cccl_device_scan_build(
   cccl_device_scan_build_result_t* build_ptr,
   cccl_iterator_t d_in,

@@ -18,6 +18,7 @@
 #include <memory>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -139,6 +140,26 @@ struct nvrtc2_lto_context
   nvrtcProgram program{};
   nvrtc_compile compile_args{};
   std::string_view program_name = "test";
+
+  explicit nvrtc2_lto_context(nvrtc_jitlink&& linker)
+      : jit(std::move(linker))
+  {}
+
+  nvrtc2_lto_context(nvrtc2_lto_context&& other) noexcept
+      : jit(std::move(other.jit))
+      , program(std::exchange(other.program, nullptr))
+      , compile_args(other.compile_args)
+      , program_name(other.program_name)
+  {}
+
+  ~nvrtc2_lto_context()
+  {
+    if (program)
+    {
+      // A command failed or the caller abandoned the chain before consuming the program.
+      nvrtcDestroyProgram(&program);
+    }
+  }
 };
 
 using nvrtc2_top_level_nl   = node_list<nvrtc2_lto_context, nvrtc2_top_level>;
@@ -217,7 +238,8 @@ private:
 
   inline nvrtc2_top_level_nl cleanup_program()
   {
-    nvrtcDestroyProgram(&context.program);
+    auto program = std::exchange(context.program, nullptr);
+    check(nvrtcDestroyProgram(&program));
     return {std::move(context)};
   }
 };

@@ -22,6 +22,9 @@
 #include "algorithm_execution.h"
 #include "build_result_caching.h"
 #include "test_util.h"
+#ifndef CCCL_C_PARALLEL_V2
+#  include <cccl/c/serialization.h>
+#endif // CCCL_C_PARALLEL_V2
 #include <cccl/c/types.h>
 #include <cccl/c/unique_by_key.h>
 
@@ -1095,7 +1098,14 @@ C2H_TEST("UniqueByKey compile/load round-trip", "[unique_by_key][serialization]"
   constexpr int device_id = 0;
   const auto& build_info  = BuildInformation<device_id>::init();
 
-  const cccl_op_t op = make_well_known_unique_binary_predicate();
+  const bool deferred = GENERATE(false, true);
+  cccl_op_t op        = make_well_known_unique_binary_predicate();
+  if (deferred)
+  {
+    op      = {};
+    op.type = CCCL_STATELESS;
+    op.name = "op";
+  }
   pointer_t<T> dummy_keys_in(1);
   pointer_t<T> dummy_values_in(1);
   pointer_t<T> dummy_keys_out(1);
@@ -1121,20 +1131,40 @@ C2H_TEST("UniqueByKey compile/load round-trip", "[unique_by_key][serialization]"
       build_info.get_ctk_path(),
       nullptr));
 
-  REQUIRE((build.payload != nullptr && build.payload_kind == CCCL_PAYLOAD_CUBIN));
+  REQUIRE(build.payload != nullptr);
+  REQUIRE(build.payload_kind == (deferred ? CCCL_PAYLOAD_LTOIR : CCCL_PAYLOAD_CUBIN));
   REQUIRE(build.payload_size > 0);
   REQUIRE(build.compact_init_kernel_lowered_name != nullptr);
   REQUIRE(build.sweep_kernel_lowered_name != nullptr);
   CHECK(build.library == nullptr);
   CHECK(build.compact_init_kernel == nullptr);
 
+  void* serialized       = nullptr;
+  size_t serialized_size = 0;
+  REQUIRE(CUDA_SUCCESS == cccl_device_unique_by_key_serialize(&build, &serialized, &serialized_size));
+  REQUIRE(CUDA_SUCCESS == cccl_device_unique_by_key_cleanup(&build));
+  build = {};
+  REQUIRE(CUDA_SUCCESS == cccl_device_unique_by_key_deserialize(&build, serialized, serialized_size));
+  cccl_serialization_buffer_free(serialized);
+  CHECK(build.description_bytes_per_tile == 2 * sizeof(uint64_t));
+  CHECK(build.payload_bytes_per_tile == 0);
+
+  operation_t predicate;
+  if (deferred)
+  {
+    REQUIRE(build.payload_kind == CCCL_PAYLOAD_LTOIR);
+    predicate        = make_operation("op", get_unique_by_key_op(get_type_info<T>().type));
+    op               = predicate;
+    const void* blob = op.code;
+    REQUIRE(CUDA_SUCCESS == cccl_device_unique_by_key_link_ltoir(&build, &blob, &op.code_size, 1));
+  }
   REQUIRE(CUDA_SUCCESS == cccl_device_unique_by_key_load(&build));
   REQUIRE(build.library != nullptr);
   CHECK(build.compact_init_kernel != nullptr);
   CHECK(build.sweep_kernel != nullptr);
 
-  constexpr std::size_t n = 16;
-  // Input with consecutive duplicate keys: 0,0,1,1,2,2,...,7,7 → 8 unique keys
+  constexpr std::size_t n = 1 << 16;
+  // Consecutive pairs of equal keys span multiple tiles.
   std::vector<T> input_keys(n);
   std::vector<T> input_values(n);
   for (std::size_t i = 0; i < n; ++i)
@@ -1180,7 +1210,14 @@ C2H_TEST("UniqueByKey compile/load round-trip", "[unique_by_key][serialization]"
       n,
       null_stream));
 
-  REQUIRE(num_selected_out[0] == 8); // 8 unique keys
+  REQUIRE(num_selected_out[0] == n / 2);
+  const std::vector<T> result_keys   = keys_out;
+  const std::vector<T> result_values = values_out;
+  for (std::size_t i = 0; i < n / 2; ++i)
+  {
+    REQUIRE(result_keys[i] == input_keys[2 * i]);
+    REQUIRE(result_values[i] == input_values[2 * i]);
+  }
 
   REQUIRE(CUDA_SUCCESS == cccl_device_unique_by_key_cleanup(&build));
 }

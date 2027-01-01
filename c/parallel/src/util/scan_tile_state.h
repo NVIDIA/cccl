@@ -12,7 +12,12 @@
 
 #include <cub/agent/single_pass_scan_operators.cuh>
 
-#include "cccl/c/types.h"
+#include <cstddef>
+#include <span>
+#include <string>
+#include <vector>
+
+#include <cccl/c/types.h>
 #include <nvrtc/command_list.h>
 
 struct scan_tile_state
@@ -61,9 +66,19 @@ struct scan_tile_state
   }
 };
 
-std::pair<size_t, size_t> get_tile_state_bytes_per_tile(
+struct scan_tile_program
+{
+  nvrtc2_post_build_nl program;
+  size_t description_bytes_per_tile;
+  size_t payload_bytes_per_tile;
+};
+
+[[nodiscard]] scan_tile_program compile_with_scan_tile_state(
+  nvrtc_translation_unit tu,
+  nvrtc_expression init_kernel,
+  nvrtc_expression main_kernel,
+  std::vector<const char*>& args,
+  std::span<const char*> link_args,
+  const std::string& arch,
   cccl_type_info accum_t,
-  const std::string& accum_cpp,
-  const char** ptx_args,
-  size_t num_ptx_args,
-  const std::string& arch);
+  const std::string& accum_cpp);
