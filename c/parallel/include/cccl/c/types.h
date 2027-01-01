@@ -180,6 +180,22 @@ typedef enum cccl_binary_search_mode_t // NOLINT(cppcoreguidelines-use-enum-clas
   CCCL_BINARY_SEARCH_UPPER_BOUND = 1,
 } cccl_binary_search_mode_t;
 
+//! @brief Whether any host consumer may access device variables in a final linked image.
+//!
+//! @c CCCL_HOST_VARIABLE_ACCESS_ALL preserves the default link behavior.
+//! Use it if the host might look up any variable with @c cuLibraryGetGlobal.
+//!
+//! @c CCCL_HOST_VARIABLE_ACCESS_NONE permits the linker to discard variables
+//! unreferenced by device code. This promise covers every input, including
+//! user operators, iterators, headers and extra modules, and all consumers of the library,
+//! binary and serialized copies. Include this choice in any linked image cache key.
+//! If the linker does not recognize the optimization, linking proceeds without it.
+typedef enum cccl_host_variable_access_t // NOLINT(cppcoreguidelines-use-enum-class)
+{
+  CCCL_HOST_VARIABLE_ACCESS_ALL  = 0,
+  CCCL_HOST_VARIABLE_ACCESS_NONE = 1,
+} cccl_host_variable_access_t;
+
 typedef enum cccl_payload_kind_t // NOLINT(cppcoreguidelines-use-enum-class)
 {
   CCCL_PAYLOAD_LTOIR = 0,

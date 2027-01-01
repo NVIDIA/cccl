@@ -23,10 +23,12 @@
 
 #include <nvrtc.h>
 
+#include <cccl/c/types.h>
 #include <nvrtc/command_list_mixins.h>
 #include <nvrtc/nvjitlink_helper.h>
 #include <nvrtc/user_source_prelude.h>
 #include <util/errors.h>
+#include <util/nvjitlink.h>
 
 struct nvrtc_ptx
 {
@@ -97,8 +99,6 @@ struct nvrtc_jitlink_cleanup
 struct nvrtc_jitlink
 {
   nvJitLinkHandle handle{};
-  uint32_t numOpts{};
-  const char** opts{};
 
   nvrtc_jitlink()                     = delete;
   nvrtc_jitlink(const nvrtc_jitlink&) = delete;
@@ -108,16 +108,9 @@ struct nvrtc_jitlink
     rhs.handle = nullptr;
   };
 
-  nvrtc_jitlink(uint32_t numOpts, const char** opts)
-      : handle(nullptr)
-      , numOpts(numOpts)
-      , opts(opts)
-  {
-    if (opts)
-    {
-      nvJitLinkCreate(&handle, numOpts, opts);
-    }
-  }
+  nvrtc_jitlink(uint32_t numOpts, const char** opts, cccl_host_variable_access_t host_variable_access)
+      : handle(opts ? nvjitlink_create(numOpts, opts, host_variable_access) : nullptr)
+  {}
 
   ~nvrtc_jitlink()
   {
@@ -146,9 +139,12 @@ using nvrtc2_pre_build_nl   = node_list<nvrtc2_lto_context, nvrtc2_pre_build>;
 using nvrtc2_link_result_nl = node_list<nvrtc2_lto_context, nvrtc2_link_result>;
 using nvrtc2_post_build_nl  = node_list<nvrtc2_lto_context, nvrtc2_post_build>;
 
-inline nvrtc2_top_level_nl begin_linking_nvrtc_program(uint32_t numLtoOpts, const char** ltoOpts)
+inline nvrtc2_top_level_nl begin_linking_nvrtc_program(
+  uint32_t numLtoOpts,
+  const char** ltoOpts,
+  cccl_host_variable_access_t host_variable_access = CCCL_HOST_VARIABLE_ACCESS_ALL)
 {
-  nvrtc2_lto_context context{nvrtc_jitlink(numLtoOpts, ltoOpts)};
+  nvrtc2_lto_context context{nvrtc_jitlink(numLtoOpts, ltoOpts, host_variable_access)};
 
   return {std::move(context)};
 }
@@ -318,7 +314,7 @@ struct nvrtc2_top_level
     {
       user_program = with_user_source_prelude(user_program);
       user_program_ltoir =
-        begin_linking_nvrtc_program(context.jit.numOpts, context.jit.opts)
+        begin_linking_nvrtc_program(0, nullptr)
           ->add_program(nvrtc_translation_unit{user_program.c_str(), "user_tu"})
           ->compile_program({context.compile_args.args, context.compile_args.num_args})
           ->get_program_ltoir();
@@ -377,7 +373,8 @@ struct nvrtc2_top_level
     check(nvJitLinkGetErrorLogSize(context.jit.handle, &log_size));
     if (log_size > 1)
     {
-      std::unique_ptr<char[]> log{new char[log_size]};
+      // Some CUDA 12 linkers leave the final byte of the log unwritten.
+      auto log = std::make_unique<char[]>(log_size);
       check(nvJitLinkGetErrorLog(context.jit.handle, log.get()));
       std::cerr << log.get() << '\n';
     }

@@ -842,6 +842,115 @@ C2H_TEST("Reduce compile/load round-trip", "[reduce][serialization]")
   REQUIRE(CUDA_SUCCESS == cccl_device_reduce_cleanup(&build));
 }
 
+C2H_TEST("Reduce prunes host-only variables only at an opted-in final link", "[reduce][link]")
+{
+  const bool deferred = GENERATE(false, true);
+  // A missing policy exercises the original entry points.
+  using policy_t = std::optional<cccl_host_variable_access_t>;
+  const auto policy =
+    GENERATE(policy_t{}, policy_t{CCCL_HOST_VARIABLE_ACCESS_ALL}, policy_t{CCCL_HOST_VARIABLE_ACCESS_NONE});
+  const bool prune = policy == CCCL_HOST_VARIABLE_ACCESS_NONE;
+  CAPTURE(deferred, policy.has_value(), prune);
+  const auto& info     = BuildInformation<0>::init();
+  const auto source    = get_reduce_op(CCCL_INT32) + R"(
+    extern "C" { __device__ int host_value = 17; }
+  )";
+  const auto state     = compile("namespace user { __constant__ int state = 19; }");
+  const auto operation = deferred ? make_operation("op", source) : make_cpp_operation("op", source);
+  cccl_op_t op         = operation;
+  const char* extra    = state.data();
+  size_t extra_size    = state.size();
+  if (deferred)
+  {
+    op.code      = nullptr;
+    op.code_size = 0;
+  }
+  else
+  {
+    op.extra_ltoirs      = &extra;
+    op.extra_ltoir_sizes = &extra_size;
+    op.num_extra_ltoirs  = 1;
+  }
+
+  constexpr size_t n = 65536;
+  pointer_t<int> input(std::vector<int>(n, 1));
+  pointer_t<int> output(1);
+  BuildResultT build{};
+  const auto compile_reduce = [&](const auto&... args) {
+    // Even an explicit request at kernel-only compile time must leave the
+    // eventual linker free to preserve host variables.
+    if (deferred)
+    {
+      return cccl_device_reduce_compile_ex(args..., CCCL_HOST_VARIABLE_ACCESS_NONE);
+    }
+    return policy ? cccl_device_reduce_compile_ex(args..., *policy) : cccl_device_reduce_compile(args...);
+  };
+  REQUIRE(
+    CUDA_SUCCESS
+    == compile_reduce(
+      &build,
+      static_cast<cccl_iterator_t>(input),
+      static_cast<cccl_iterator_t>(output),
+      op,
+      get_type_info<int>(),
+      CCCL_VALUE_INIT,
+      CCCL_RUN_TO_RUN,
+      info.get_cc_major(),
+      info.get_cc_minor(),
+      info.get_cub_path(),
+      info.get_thrust_path(),
+      info.get_libcudacxx_path(),
+      info.get_ctk_path(),
+      nullptr));
+  if (deferred)
+  {
+    REQUIRE(build.payload_kind == CCCL_PAYLOAD_LTOIR);
+    const void* blobs[]  = {operation.code.data(), nullptr};
+    const size_t sizes[] = {operation.code.size(), state.size()};
+    const auto* original = build.payload;
+    REQUIRE(CUDA_ERROR_INVALID_VALUE
+            == cccl_device_reduce_link_ltoir_ex(&build, blobs, sizes, 2, CCCL_HOST_VARIABLE_ACCESS_NONE));
+    REQUIRE(build.payload == original);
+    REQUIRE(build.payload_kind == CCCL_PAYLOAD_LTOIR);
+    blobs[1]          = state.data();
+    const auto status = policy ? cccl_device_reduce_link_ltoir_ex(&build, blobs, sizes, 2, *policy)
+                               : cccl_device_reduce_link_ltoir(&build, blobs, sizes, 2);
+    REQUIRE(status == CUDA_SUCCESS);
+  }
+  REQUIRE(build.payload_kind == CCCL_PAYLOAD_CUBIN);
+  REQUIRE(CUDA_SUCCESS == cccl_device_reduce_load(&build));
+  const auto check_variable = [&](const char* name, int expected) {
+    CAPTURE(name);
+    CUdeviceptr address{};
+    size_t bytes{};
+    const auto status = cuLibraryGetGlobal(&address, &bytes, build.library, name);
+    if (prune)
+    {
+      CHECK(status == CUDA_ERROR_NOT_FOUND);
+      return;
+    }
+    REQUIRE(status == CUDA_SUCCESS);
+    REQUIRE(bytes == sizeof(int));
+    int value{};
+    REQUIRE(CUDA_SUCCESS == cuMemcpyDtoH(&value, address, bytes));
+    CHECK(value == expected);
+    const int replacement = 42;
+    REQUIRE(CUDA_SUCCESS == cuMemcpyHtoD(address, &replacement, bytes));
+    REQUIRE(CUDA_SUCCESS == cuMemcpyDtoH(&value, address, bytes));
+    CHECK(value == replacement);
+  };
+  check_variable("host_value", 17);
+  check_variable("_ZN4user5stateE", 19); // user::state
+
+  value_t<int> init{0};
+  size_t bytes{};
+  REQUIRE(CUDA_SUCCESS == cccl_device_reduce(build, nullptr, &bytes, input, output, n, operation, init, nullptr));
+  pointer_t<uint8_t> temp(bytes);
+  REQUIRE(CUDA_SUCCESS == cccl_device_reduce(build, temp.ptr, &bytes, input, output, n, operation, init, nullptr));
+  REQUIRE(output[0] == static_cast<int>(n));
+  REQUIRE(CUDA_SUCCESS == cccl_device_reduce_cleanup(&build));
+}
+
 C2H_TEST("Reduce link_ltoir round-trip", "[reduce][serialization]")
 {
   using T = int32_t;

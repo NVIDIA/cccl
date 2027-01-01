@@ -185,8 +185,47 @@ CUresult cccl_device_reduce_compile(
   const char* libcudacxx_path,
   const char* ctk_path,
   const cccl_build_config* config)
+{
+  return cccl_device_reduce_compile_ex(
+    build,
+    input_it,
+    output_it,
+    op,
+    init,
+    init_kind,
+    determinism,
+    cc_major,
+    cc_minor,
+    cub_path,
+    thrust_path,
+    libcudacxx_path,
+    ctk_path,
+    config,
+    CCCL_HOST_VARIABLE_ACCESS_ALL);
+}
+
+CUresult cccl_device_reduce_compile_ex(
+  cccl_device_reduce_build_result_t* build,
+  cccl_iterator_t input_it,
+  cccl_iterator_t output_it,
+  cccl_op_t op,
+  cccl_type_info init,
+  cccl_init_kind_t init_kind,
+  cccl_determinism_t determinism,
+  int cc_major,
+  int cc_minor,
+  const char* cub_path,
+  const char* thrust_path,
+  const char* libcudacxx_path,
+  const char* ctk_path,
+  const cccl_build_config* config,
+  cccl_host_variable_access_t host_variable_access)
 try
 {
+  if (host_variable_access != CCCL_HOST_VARIABLE_ACCESS_ALL && host_variable_access != CCCL_HOST_VARIABLE_ACCESS_NONE)
+  {
+    return CUDA_ERROR_INVALID_VALUE;
+  }
   if (determinism == CCCL_NOT_GUARANTEED && (op.type != CCCL_PLUS || output_it.type != CCCL_POINTER))
   {
     fflush(stderr);
@@ -331,7 +370,7 @@ static_assert(device_reduce_policy()(detail::current_tuning_cc()) == {10},
   const bool kernel_only = is_custom_op(op);
 
   auto post_build =
-    begin_linking_nvrtc_program(kernel_only ? 0 : num_lto_args, kernel_only ? nullptr : lopts)
+    begin_linking_nvrtc_program(kernel_only ? 0 : num_lto_args, kernel_only ? nullptr : lopts, host_variable_access)
       ->add_program(nvrtc_translation_unit{final_src.c_str(), name})
       ->add_expression({single_tile_kernel_name})
       ->add_expression({single_tile_second_kernel_name})
@@ -669,8 +708,23 @@ CUresult cccl_device_reduce_build(
 
 CUresult cccl_device_reduce_link_ltoir(
   cccl_device_reduce_build_result_t* build_ptr, const void** input_blobs, const size_t* input_sizes, size_t num_inputs)
+{
+  return cccl_device_reduce_link_ltoir_ex(
+    build_ptr, input_blobs, input_sizes, num_inputs, CCCL_HOST_VARIABLE_ACCESS_ALL);
+}
+
+CUresult cccl_device_reduce_link_ltoir_ex(
+  cccl_device_reduce_build_result_t* build_ptr,
+  const void** input_blobs,
+  const size_t* input_sizes,
+  size_t num_inputs,
+  cccl_host_variable_access_t host_variable_access)
 try
 {
+  if (host_variable_access != CCCL_HOST_VARIABLE_ACCESS_ALL && host_variable_access != CCCL_HOST_VARIABLE_ACCESS_NONE)
+  {
+    return CUDA_ERROR_INVALID_VALUE;
+  }
   if (build_ptr == nullptr || build_ptr->payload == nullptr || build_ptr->payload_size == 0
       || build_ptr->payload_kind != CCCL_PAYLOAD_LTOIR)
   {
@@ -695,7 +749,8 @@ try
     all_blobs.push_back(input_blobs[i]);
     all_sizes.push_back(input_sizes[i]);
   }
-  auto [cubin, cubin_size] = nvjitlink_link(all_blobs.data(), all_sizes.data(), all_blobs.size(), cc_major, cc_minor);
+  auto [cubin, cubin_size] =
+    nvjitlink_link(all_blobs.data(), all_sizes.data(), all_blobs.size(), cc_major, cc_minor, host_variable_access);
   delete[] static_cast<char*>(build_ptr->payload);
   build_ptr->payload      = (void*) cubin.release();
   build_ptr->payload_size = cubin_size;
