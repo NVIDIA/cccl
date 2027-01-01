@@ -62,12 +62,8 @@ Guide for CUB C++ developers
    }
    </style>
 
-``cuda.coop.cutlass`` wraps the same C++ CUB block and warp algorithms you
-already use in ``__global__`` kernels, exposing them as single-phase function
-calls inside CUTLASS CuTe DSL kernels (``@cute.kernel`` and ``@cute.jit``) and
-inlining them at link time into the final cubin. Every Python kernel on this
-page runs in `test_cub_cpp_guide_documentation.py on GitHub
-<https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py>`__.
+``cuda.coop.cutlass`` lets you call CUB block and warp primitives directly
+in CUTLASS CuTe DSL kernels.
 
 .. grid:: 1 1 2 2
    :gutter: 3
@@ -102,6 +98,10 @@ page runs in `test_cub_cpp_guide_documentation.py on GitHub
          :caption: ``cuda.coop.cutlass``
          :start-after: # cutlass-cub-guide-opening-prefix-sum-begin
          :end-before: # cutlass-cub-guide-opening-prefix-sum-end
+
+Every Python kernel on this page runs in
+`test_cub_cpp_guide_documentation.py on GitHub
+<https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_cub_cpp_guide_documentation.py>`__.
 
 .. _coop-cub-cpp-history:
 
@@ -162,17 +162,15 @@ Duplicated block dimensions
    and silently corrupts results at runtime.
 
 Host-visible ``TempStorage`` sizing for large or multiplexed dynamic shared memory
-   Static ``__shared__`` CUB scratch works cleanly inside small kernels (even
-   alongside a separate ``extern __shared__`` array when the combined footprint
-   fits inside the default 48 KB static limit). Once total shared memory can
-   exceed 48 KB—or when you multiplex CUB scratch with dynamically sized kernel
-   buffers—you end up hoisting CUB specializations into a ``KernelTraits``
-   struct so host launch code can compute ``sizeof(TempStorage)`` totals, call
-   ``cudaFuncSetAttribute`` with ``cudaFuncAttributeMaxDynamicSharedMemorySize``,
-   pass the byte count to ``<<<grid, block, smem_bytes, stream>>>``, and
-   ``reinterpret_cast`` byte offsets out of ``extern __shared__ char smem[]``
-   inside the kernel while policing alignment and ``__syncthreads()`` reuse
-   barriers by hand.
+   A small kernel can put CUB scratch in static ``__shared__`` memory.
+   If total shared memory can exceed 48 KB or scratch shares space with
+   dynamically sized buffers, the host needs the size of each scratch type.
+   A ``KernelTraits`` struct lets the host compute the required bytes from
+   ``sizeof(TempStorage)``. The host can raise the dynamic shared memory limit
+   with ``cudaFuncSetAttribute`` and pass the byte count to
+   ``<<<grid, block, smem_bytes, stream>>>``. Inside the kernel, you align
+   each region in ``extern __shared__ char smem[]`` and call
+   ``__syncthreads()`` before reusing the bytes.
 
 Compare that full C++ pattern in a standalone chunked sequence-scan kernel with
 the equivalent ``cuda.coop.cutlass`` kernel and launcher (`full example and test
@@ -419,8 +417,8 @@ blocks:
          :end-before: # cutlass-cub-guide-3d-block-end
 
 If a ``@cute.jit`` launcher receives the block dimensions as an argument, mark
-that parameter ``cutlass.Constexpr`` so CuTe knows the block shape at trace
-time; a dynamic runtime ``block`` size is rejected when the kernel is compiled.
+that parameter ``cutlass.Constexpr``. CuTe needs the block shape to compile
+the kernel.
 
 ``ThreadData`` infers and propagates ``dtype`` and ``items_per_thread``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -447,13 +445,11 @@ type and its ``items_per_thread`` extent:
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 In C++ CUB, sizing, aligning, and synchronizing shared-memory scratch are
-separate manual tasks. ``cuda.coop.cutlass`` queries exact
-``sizeof(TempStorage)`` and ``alignof(TempStorage)`` values from NVRTC during
-trace finalization (via mangled name-expression layout probes in the same
-``-dlto`` compilation that builds the CUB wrappers), inserts aligned shared
-allocations into CuTe's ``SmemAllocator`` plan, and folds the total byte count
-into the kernel's launch configuration—including raising dynamic shared memory
-when needed, with zero host-side ``KernelTraits`` structs.
+separate manual tasks. ``cuda.coop.cutlass`` queries ``sizeof(TempStorage)``
+and ``alignof(TempStorage)`` from NVRTC when it compiles the CUB primitives.
+CuTe's ``SmemAllocator`` accounts for the aligned allocations. CuTe passes the
+total byte count to the launch and raises the dynamic shared memory limit
+when needed.
 
 You choose how much control you want over scratch layout and barriers:
 
@@ -471,7 +467,7 @@ Omitted ``temp_storage``
    primitive and reservation bound to this object starts at byte offset 0 of a
    single region sized to the maximum byte size and strictest alignment among
    its users. Like CUB, ``auto_sync`` defaults to ``False`` so you place
-   ``scratch.sync()`` barriers only where reuse occurs; ``auto_sync=True``
+   ``scratch.sync()`` barriers only where reuse occurs. ``auto_sync=True``
    appends a block barrier after each call that uses the region.
 
 ``coop.TempStorage(sharing="exclusive")``
@@ -485,7 +481,7 @@ Omitted ``temp_storage``
    Multiplex typed 1D CuTe shared-memory tensors over the same bytes used by CUB
    collectives, without ``extern __shared__ char[]`` pointer arithmetic or
    ``reinterpret_cast`` aliasing hazards. ``reserve()`` requires
-   ``auto_sync=False``; ``release()`` ends the ``TempStorage`` object's
+   ``auto_sync=False``. ``release()`` ends the ``TempStorage`` object's
    lifetime and returns the region as a shared tensor without adding a barrier.
 
 Compare the C++ ``union`` overlay idiom with ``coop.TempStorage()`` and
@@ -706,7 +702,7 @@ consumes its input payload):
 
 * ``scan`` variants and ``radix_sort_*`` return a ``ThreadData`` when given a
   payload or a scalar when given a scalar (``radix_sort_pairs`` returns two
-  scalars when given two scalars); ``merge_sort_*`` and ``topk_*`` operate on
+  scalars when given two scalars). ``merge_sort_*`` and ``topk_*`` operate on
   payloads and return ``ThreadData`` (or ``(keys, values)`` tuples of two
   ``ThreadData`` payloads for ``*_pairs``).
 * Two optional output payloads are written in place: ``aggregate_output`` on
@@ -744,20 +740,22 @@ or ``cub::BlockReduce``:
    :end-before: # cutlass-cub-guide-custom-op-end
    :dedent: 4
 
-Note two differences from C++ functors: ``compile_operator`` functions take two
-values of the same ``dtype`` and hold no mutable per-thread member state, and
-``merge_sort_keys`` / ``merge_sort_pairs`` order numeric keys via
-``descending=False`` or ``descending=True`` rather than a custom comparator
-functor.
+``compile_operator`` functions take two values of the same element type and
+hold no mutable per-thread state.
+
+In :ref:`Merge Sort <coop-cutlass-merge-sort>`, ``descending`` sets the
+order of numeric keys. CUB's custom comparator and ``StableSort`` have
+no Python merge sort counterpart.
+When keys compare equal, ``merge_sort_pairs`` can return their associated
+values in any order.
 
 Warp and sub-warp collectives manage per-warp scratch and sub-tiles for you
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-In C++ CUB, using a warp-scope primitive that touches shared memory—such as
-``cub::WarpLoad``, ``cub::WarpStore``, ``cub::WarpExchange``,
-``cub::WarpMergeSort``, or ``cub::WarpScan`` at non-power-of-two widths—requires
-allocating an array of ``TempStorage`` instances sized to the number of logical
-warps in the block and indexing it by ``warp_id``:
+When a CUB warp primitive uses shared memory, allocate one ``TempStorage``
+per logical warp in the block. Index the array by logical warp ID so each
+warp gets its own scratch. This example loads a tile per group of eight
+lanes.
 
 .. code-block:: cpp
 
@@ -782,7 +780,7 @@ Sub-block versus grid tile offsets
    Calling ``coop.load`` or ``coop.store`` on ``this_warp()`` or
    ``this_warp().group_by(8)`` automatically advances each warp or lane group to
    its consecutive sub-tile within the block. Across a multi-block grid,
-   ``load`` and ``store`` never multiply by ``blockIdx``; pass
+   ``load`` and ``store`` never multiply by ``blockIdx``. Pass
    ``offset=cute.arch.block_idx()[0] * block_threads * items_per_thread`` so
    each block starts past all sub-tiles of earlier blocks.
 
@@ -869,7 +867,7 @@ hardware boundary:
 Out-of-range compile-time counts are rejected when the kernel is compiled.
 Runtime range checks (such as ``valid_items`` exceeding the tile size, invalid
 ``radix_sort_*`` ``begin_bit``/``end_bit`` bounds, or ``run_length_decode_into``
-exceeding a destination tensor's capacity) trap on the device; raw
+exceeding a destination tensor's capacity) trap on the device. Raw
 ``cute.Pointer`` arguments carry no allocation extent to check.
 
 .. _coop-cub-cpp-mapping:
@@ -978,11 +976,11 @@ Every entry below links to the full signature and participation contract in the
      - Block; ``mode="down"`` | ``"up"`` on payloads, ``mode="offset"`` |
        ``"rotate"`` with ``distance`` on scalars
    * - :cpp:struct:`cub::BlockMergeSort`, :cpp:struct:`cub::WarpMergeSort`
-       (``Sort``, ``StableSort``)
+       (``Sort``)
      - :func:`~cuda.coop.cutlass.merge_sort_keys`,
        :func:`~cuda.coop.cutlass.merge_sort_pairs`
      - Block or warp (power-of-two thread count; payloads); ``descending``,
-       ``valid_items`` with ``oob_default``
+       ``valid_items`` with ``oob_default``. Equal keys can change order.
    * - :cpp:struct:`cub::BlockRadixSort`
        (``Sort``, ``SortDescending``, ``SortBlockedToStriped``,
        ``SortDescendingBlockedToStriped``)
