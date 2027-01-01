@@ -190,9 +190,9 @@ public:
 
   //! This constructor creates a new \p zip_iterator from a \p tuple of iterators.
   //!
-  //! \param iterator_tuple The \p tuple of iterators to copy from.
-  _CCCL_HOST_DEVICE_API zip_iterator(IteratorTuple iterator_tuple)
-      : m_iterator_tuple(iterator_tuple)
+  //! \param iter_tuple The \p tuple of iterators to copy from.
+  _CCCL_HOST_DEVICE_API zip_iterator(IteratorTuple iter_tuple)
+      : m_iterator_tuple(iter_tuple)
   {}
 
   //! This constructor creates a new \p zip_iterator from multiple iterators.
