@@ -11,7 +11,10 @@
 // fpmp arithmetic: the pair operations and the roots. The accuracy inputs keep add and sub
 // (and fma) away from cancellation, about which the arithmetic promises nothing.
 
+#include <cmath>
+
 #include "fpmp_bench.cuh"
+#include <nvbench/nvbench.cuh>
 
 FPB_OP2(add, a + b, a + b, (fpb::logr(1e-3, 1e3)), (fpb::logr(1e-3, 1e3)), FPB_PERF_DEFAULT)
 FPB_OP2(sub, a - b, a - b, (fpb::logr(2.0, 16.0)), (fpb::logr(0.125, 0.5)), FPB_PERF_DEFAULT)

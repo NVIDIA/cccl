@@ -16,7 +16,7 @@
 #include <cuda/std/random>
 #include <cuda/stream>
 
-#include "nvbench_helper.cuh"
+#include <nvbench/nvbench.cuh>
 
 NVBENCH_DECLARE_TYPE_STRINGS(cuda::std::minstd_rand, "minstd", "cuda::std::minstd_rand");
 NVBENCH_DECLARE_TYPE_STRINGS(cuda::std::philox4x32, "philox", "cuda::std::philox4x32");

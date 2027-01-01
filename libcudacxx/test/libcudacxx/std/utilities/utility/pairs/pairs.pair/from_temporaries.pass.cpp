@@ -13,7 +13,6 @@
 
 // template <pair-like Pair> EXPLICIT constexpr pair(Pair&& p);
 
-#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
 #include <cuda/std/tuple>

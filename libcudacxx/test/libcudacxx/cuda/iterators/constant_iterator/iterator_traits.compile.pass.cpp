@@ -15,7 +15,6 @@
 #include <cuda/std/cstdint>
 
 #include "test_macros.h"
-#include "types.h"
 
 #if !TEST_CUDA_COMPILER(NVRTC)
 #  include <iterator>

@@ -21,6 +21,8 @@
 // %FILECHECK% PREFIX_COMBINE minmax,non_block
 // clang-format on
 
+#include <cuda/atomic>
+
 #include "atomic_codegen_helpers.h"
 
 extern "C" __device__ auto atomic_codegen_test(cuda::atomic<TYPE, SCOPE>& atom, TYPE value)

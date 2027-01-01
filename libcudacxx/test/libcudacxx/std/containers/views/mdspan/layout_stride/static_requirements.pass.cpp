@@ -79,8 +79,9 @@
 //    Result: A constant expression ([expr.const]) of type bool.
 //    Returns: true only if m.is_strided() is true for all possible objects m of type M.
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
 

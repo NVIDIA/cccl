@@ -23,6 +23,7 @@
 #endif // no system header
 
 // IWYU pragma: begin_exports
+#include <cuda/__utility/no_init.h>
 #include <cuda/experimental/mgmn/__nccl/nccl_communicator.h>
 #include <cuda/experimental/mgmn/__nccl/nccl_communicator_ref.h>
 // IWYU pragma: end_exports

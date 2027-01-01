@@ -13,6 +13,8 @@
 // UNSUPPORTED: force-tile
 // error: asm statement unsupported in tile mode
 
+#include <cuda/std/atomic>
+
 #include "pipeline_group_concept.h"
 
 int main(int argc, char** argv)

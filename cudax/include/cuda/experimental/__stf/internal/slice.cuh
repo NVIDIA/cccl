@@ -92,7 +92,7 @@ struct layout_stride : ::cuda::std::layout_stride
     constexpr _CCCL_HOST_DEVICE_API auto operator()(is_t&&... is) const
     {
 #ifdef CUDASTF_BOUNDSCHECK
-      each_in_pack(
+      ::cuda::experimental::stf::each_in_pack(
         [&](auto r, const auto& i) {
           _CCCL_ASSERT(i < this->extents().extent(r), "Index out of bounds.");
         },
@@ -209,7 +209,7 @@ namespace reserved
 template <typename View, typename... Whatevs>
 _CCCL_HOST_API auto make_mdview(Whatevs&&... whatevs)
 {
-  return make_slice(::cuda::std::forward<Whatevs>(whatevs)...);
+  return ::cuda::experimental::stf::make_slice(::cuda::std::forward<Whatevs>(whatevs)...);
 }
 } // namespace reserved
 
@@ -389,7 +389,7 @@ public:
   _CCCL_HOST_DEVICE_API auto begin()
   {
     ::std::array<size_t, rank()> sizes;
-    unroll<rank()>([&](auto i) {
+    ::cuda::experimental::stf::unroll<rank()>([&](auto i) {
       sizes[i] = extents.extent(i);
     });
     return box<rank()>(sizes).begin();
@@ -398,7 +398,7 @@ public:
   _CCCL_HOST_DEVICE_API auto end()
   {
     ::std::array<size_t, rank()> sizes;
-    unroll<rank()>([&](auto i) {
+    ::cuda::experimental::stf::unroll<rank()>([&](auto i) {
       sizes[i] = extents.extent(i);
     });
     return box<rank()>(sizes).end();
@@ -441,7 +441,7 @@ public:
       : extents(sizes)
   {
     size_t product_sizes = 1;
-    unroll<rank()>([&](auto i) {
+    ::cuda::experimental::stf::unroll<rank()>([&](auto i) {
       if (i == 0)
       {
         strides[i] = sizes[0] != 0;
@@ -615,7 +615,7 @@ public:
   {
     coords_t coordinates{};
     // for (::std::ptrdiff_t i = _dimensions - 1; i >= 0; i--)
-    for (auto i : each(0, shape_of::rank()))
+    for (auto i : ::cuda::experimental::stf::each(0, shape_of::rank()))
     {
       coordinates[i] = index % extent(i);
       index /= extent(i);
@@ -823,8 +823,8 @@ namespace reserved
 template <typename T, typename... P, typename F>
 _CCCL_HOST_API void for_each_contiguous_hunk(const mdspan<T, P...>& s, F&& f)
 {
-  constexpr auto rank = mdspan<T, P...>::extents_type::rank();
-  const size_t c      = contiguous_dims(s);
+  constexpr auto rank = ::cuda::std::mdspan<T, P...>::extents_type::rank();
+  const size_t c      = ::cuda::experimental::stf::contiguous_dims(s);
 
   // The contiguous prefix [0, c) is a single run of this many elements.
   size_t hunk = 1;
@@ -864,8 +864,8 @@ _CCCL_HOST_API void for_each_contiguous_hunk(const mdspan<T, P...>& s, F&& f)
 template <typename T, typename... P>
 _CCCL_HOST_API void unpin(mdspan<T, P...>& s)
 {
-  reserved::for_each_contiguous_hunk(s, [](T* base, size_t /*n*/) {
-    unpin_memory(base);
+  ::cuda::experimental::stf::reserved::for_each_contiguous_hunk(s, [](T* base, size_t /*n*/) {
+    ::cuda::experimental::stf::unpin_memory(base);
   });
 }
 
@@ -880,7 +880,7 @@ _CCCL_HOST_API void unpin(mdspan<T, P...>& s)
 template <typename T, typename... P>
 _CCCL_HOST_API bool pin(mdspan<T, P...>& s)
 {
-  if (address_is_pinned(s.data_handle()))
+  if (::cuda::experimental::stf::address_is_pinned(s.data_handle()))
   {
     return false;
   }
@@ -890,11 +890,11 @@ _CCCL_HOST_API bool pin(mdspan<T, P...>& s)
   // slice fully unpinned -- consistent with the address_is_pinned() proxy above.
   SCOPE(fail)
   {
-    unpin(s);
+    ::cuda::experimental::stf::unpin(s);
   };
 
-  reserved::for_each_contiguous_hunk(s, [](T* base, size_t n) {
-    cuda_try(pin_memory(base, n));
+  ::cuda::experimental::stf::reserved::for_each_contiguous_hunk(s, [](T* base, size_t n) {
+    ::cuda::experimental::stf::cuda_try(::cuda::experimental::stf::pin_memory(base, n));
   });
 
   return true;
@@ -937,7 +937,7 @@ _CCCL_HOST_API size_t data_hash(mdspan<E, X, L, A> s, ::cuda::std::index_sequenc
   using Slice = mdspan<E, X, L, A>;
   if constexpr (sizeof...(i) != Slice::rank())
   {
-    return data_hash(s, ::cuda::std::make_index_sequence<Slice::rank()>());
+    return ::cuda::experimental::stf::data_hash(s, ::cuda::std::make_index_sequence<Slice::rank()>());
   }
   else
   {
@@ -950,10 +950,10 @@ _CCCL_HOST_API size_t data_hash(mdspan<E, X, L, A> s, ::cuda::std::index_sequenc
     auto content_hash = [&](auto... indices) -> void {
       for (;;)
       {
-        cuda::experimental::stf::hash_combine(h, s(indices...));
+        ::cuda::experimental::stf::hash_combine(h, s(indices...));
 
         bool bump = true;
-        each_in_pack(
+        ::cuda::experimental::stf::each_in_pack(
           [&](auto current_dim, size_t& index) {
             if (!bump)
             {
@@ -995,7 +995,7 @@ _CCCL_HOST_API void data_dump(
   {
     if constexpr (sizeof...(i) != Slice::rank())
     {
-      return data_dump(s, file, ::cuda::std::make_index_sequence<Slice::rank()>());
+      return ::cuda::experimental::stf::data_dump(s, file, ::cuda::std::make_index_sequence<Slice::rank()>());
     }
     else
     {
@@ -1009,7 +1009,7 @@ _CCCL_HOST_API void data_dump(
         {
           file << s(indices...) << ' ';
           bool bump = true;
-          each_in_pack(
+          ::cuda::experimental::stf::each_in_pack(
             [&](auto current_dim, size_t& index) {
               if (!bump)
               {
@@ -1053,29 +1053,29 @@ _CCCL_HOST_API void data_dump(
 UNITTEST("data_dump")
 {
   double data[4] = {1, 2, 3, 4};
-  auto s         = make_slice(data, 4);
+  auto s         = ::cuda::experimental::stf::make_slice(data, 4);
   ::std::cerr << type_name<decltype(s)> << '\n';
-  data_dump(s, ::std::cerr);
-  auto s1 = make_slice(data, 2, 2);
+  ::cuda::experimental::stf::data_dump(s, ::std::cerr);
+  auto s1 = ::cuda::experimental::stf::make_slice(data, 2, 2);
   ::std::cerr << type_name<decltype(s1)> << '\n';
-  data_dump(s1, ::std::cerr);
+  ::cuda::experimental::stf::data_dump(s1, ::std::cerr);
 };
 
 UNITTEST("data_hash")
 {
   // Select a random filename
   double data[4] = {1, 2, 3, 4};
-  auto s         = make_slice(data, 4);
+  auto s         = ::cuda::experimental::stf::make_slice(data, 4);
 
   double same_data[4] = {1, 2, 3, 4};
-  auto same_s         = make_slice(same_data, 4);
+  auto same_s         = ::cuda::experimental::stf::make_slice(same_data, 4);
 
-  EXPECT(data_hash(s) == data_hash(same_s));
+  EXPECT(::cuda::experimental::stf::data_hash(s) == ::cuda::experimental::stf::data_hash(same_s));
 
   double other_data[5] = {1, 2, 3, 4, 5};
-  auto other_s         = make_slice(other_data, 5);
+  auto other_s         = ::cuda::experimental::stf::make_slice(other_data, 5);
 
-  EXPECT(data_hash(s) != data_hash(other_s));
+  EXPECT(::cuda::experimental::stf::data_hash(s) != ::cuda::experimental::stf::data_hash(other_s));
 };
 #endif
 
@@ -1085,16 +1085,16 @@ struct hash<mdspan<P...>>
 {
   _CCCL_HOST_API ::std::size_t operator()(mdspan<P...> const& s) const noexcept
   {
-    static constexpr auto _dimensions = mdspan<P...>::rank();
+    static constexpr auto _dimensions = ::cuda::std::mdspan<P...>::rank();
     // Combine hashes from the ptr, sizes and strides
     size_t h = 0;
-    hash_combine(h, s.data_handle());
+    ::cuda::experimental::stf::hash_combine(h, s.data_handle());
 
     if constexpr (_dimensions > 0)
     {
       for (size_t i = 0; i < _dimensions; i++)
       {
-        hash_combine(h, s.extent(i));
+        ::cuda::experimental::stf::hash_combine(h, s.extent(i));
       }
     }
 
@@ -1102,7 +1102,7 @@ struct hash<mdspan<P...>>
     {
       for (size_t i = 1; i < _dimensions; i++)
       {
-        hash_combine(h, s.stride(i));
+        ::cuda::experimental::stf::hash_combine(h, s.stride(i));
       }
     }
 
@@ -1115,8 +1115,8 @@ struct hash<mdspan<P...>>
 UNITTEST("slice hash")
 {
   double A[5 * 2];
-  auto s  = make_slice(A, ::std::tuple{5, 2}, 5);
-  auto s2 = make_slice(A, ::std::tuple{4, 2}, 5);
+  auto s  = ::cuda::experimental::stf::make_slice(A, ::std::tuple{5, 2}, 5);
+  auto s2 = ::cuda::experimental::stf::make_slice(A, ::std::tuple{4, 2}, 5);
 
   const size_t h  = hash<slice<double, 2>>{}(s);
   const size_t h2 = hash<slice<double, 2>>{}(s2);
@@ -1129,10 +1129,10 @@ UNITTEST("slice hash 3D")
   double A[5 * 2 * 40];
 
   // contiguous
-  auto s = make_slice(A, ::std::tuple{5, 2, 40}, 5, 5 * 2);
+  auto s = ::cuda::experimental::stf::make_slice(A, ::std::tuple{5, 2, 40}, 5, 5 * 2);
 
   // non-contiguous
-  auto s2 = make_slice(A, ::std::tuple{4, 2, 40}, 5, 5 * 2);
+  auto s2 = ::cuda::experimental::stf::make_slice(A, ::std::tuple{4, 2, 40}, 5, 5 * 2);
 
   const size_t h  = hash<slice<double, 3>>{}(s);
   const size_t h2 = hash<slice<double, 3>>{}(s2);

@@ -24,6 +24,7 @@
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/__utility/declval.h>
 #include <cuda/std/cstdint>
 
@@ -51,6 +52,25 @@ struct RadixEncoder<char>
       return static_cast<unsigned char>(x) ^ static_cast<unsigned char>(1) << ((8 * sizeof(unsigned char)) - 1);
     }
     return x;
+  }
+};
+
+// wchar_t is signed on most platforms (e.g. 32 bit on Linux), but unsigned on Windows
+template <>
+struct RadixEncoder<wchar_t>
+{
+  using encoded_type = ::cuda::std::make_unsigned_t<wchar_t>;
+
+  _CCCL_HOST_DEVICE_API encoded_type operator()(wchar_t x) const
+  {
+    if constexpr (::cuda::std::numeric_limits<wchar_t>::is_signed)
+    {
+      return static_cast<encoded_type>(x) ^ static_cast<encoded_type>(1) << ((8 * sizeof(encoded_type)) - 1);
+    }
+    else
+    {
+      return static_cast<encoded_type>(x);
+    }
   }
 };
 

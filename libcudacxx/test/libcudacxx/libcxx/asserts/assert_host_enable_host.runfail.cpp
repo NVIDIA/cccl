@@ -17,6 +17,8 @@
 
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 TEST_FUNC bool failed_on_host()

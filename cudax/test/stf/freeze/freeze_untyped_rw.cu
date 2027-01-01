@@ -12,7 +12,10 @@
 //!
 //! \brief Freeze data and store it as a frozen_logical_data_untyped object
 
-#include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/internal/constants.cuh>
+#include <cuda/experimental/__stf/internal/logical_data.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
 #include <cstddef>

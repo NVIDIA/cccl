@@ -13,7 +13,6 @@
 
 #include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
 #include <cuda/std/limits>
 #include <cuda/std/span>
 #include <cuda/std/tuple>
@@ -24,6 +23,8 @@
 #if TEST_HAS_EXCEPTIONS()
 #  include <stdexcept>
 #endif // TEST_HAS_EXCEPTIONS()
+
+#include <nv/target>
 
 template <typename ReferenceT, typename SpanT>
 TEST_FUNC constexpr void testSpanAt(SpanT&& anySpan, int index, int expectedValue)

@@ -12,9 +12,13 @@
 
 #if _CCCL_CTK_AT_LEAST(13, 3)
 
+#  include <cuda/__driver/driver_api.h>
+#  include <cuda/__driver/entry_point.h>
+#  include <cuda/__export_mechanisms/export_mechanisms.h>
 #  include <cuda/algorithm>
 #  include <cuda/buffer>
 #  include <cuda/devices>
+#  include <cuda/hierarchy>
 #  include <cuda/launch>
 #  include <cuda/logical_endpoint>
 #  include <cuda/memory_pool>
@@ -25,12 +29,15 @@
 #  include <cuda/std/utility>
 #  include <cuda/stream>
 
+#  include <cstddef>
 #  include <stdexcept>
 
 #  include <cuda.h>
 #  include <cuda_runtime_api.h>
+#  include <cudaTypedefs.h>
 
 #  include "logical_endpoint_test_helper.h"
+#  include "test_macros.h"
 
 namespace
 {

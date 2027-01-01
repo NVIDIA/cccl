@@ -17,10 +17,7 @@
     </where>
     <deviceStack>
       <frame>
-        <func>UnrolledThreadLoadImpl</func>
-      </frame>
-      <frame>
-        <func>UnrolledThreadLoad</func>
+        <func>unrolled_thread_load_impl</func>
       </frame>
       <frame>
         <func>ThreadLoad</func>

@@ -13,7 +13,7 @@
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_put(
+__device__ void fabric_try_put(
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -53,7 +53,7 @@ dstDataOff], [srcMem], size, [smem_bar], bytemask; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_put_cp_mask(
+__device__ void fabric_try_put_cp_mask(
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -100,7 +100,7 @@ dstDataOff, dstCounterOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_put_counted(
+__device__ void fabric_try_put_counted(
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -147,7 +147,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_put_multimem(
+__device__ void fabric_try_put_multimem(
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -187,7 +187,7 @@ _CCCL_DEVICE_API void fabric_try_put_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_put_multimem_cp_mask(
+__device__ void fabric_try_put_multimem_cp_mask(
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -234,7 +234,7 @@ _CCCL_DEVICE_API void fabric_try_put_multimem_cp_mask(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_put_multimem_counted(
+__device__ void fabric_try_put_multimem_counted(
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,

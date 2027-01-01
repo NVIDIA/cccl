@@ -26,6 +26,8 @@
 #endif // _LIBCUDACXX_HAS_STRING
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "test_iterators.h"
 #include "test_macros.h"
 

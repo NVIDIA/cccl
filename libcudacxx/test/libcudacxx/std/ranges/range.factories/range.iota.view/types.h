@@ -10,6 +10,8 @@
 #ifndef TEST_STD_RANGES_RANGE_FACTORIES_RANGE_IOTA_VIEW_TYPES_H
 #define TEST_STD_RANGES_RANGE_FACTORIES_RANGE_IOTA_VIEW_TYPES_H
 
+#include <cuda/__cccl_config>
+
 #include "test_macros.h"
 
 struct SomeInt

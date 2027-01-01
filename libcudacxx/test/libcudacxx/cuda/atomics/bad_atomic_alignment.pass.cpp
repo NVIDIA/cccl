@@ -20,6 +20,9 @@
 // https://github.com/NVIDIA/libcudacxx/issues/160
 
 #include <cuda/atomic>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include "cuda_space_selector.h"
 #include "test_macros.h"

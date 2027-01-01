@@ -126,7 +126,8 @@ __internal_unsafe_exp_with_reduction(double __r, double* __ldexp_factor) noexcep
   // https://arxiv.org/PS_cache/arxiv/pdf/0708/0708.3722v1.pdf
   double __r_reduced;
   __r_reduced = ::cuda::std::fma(-__j, __numbers<double>::__ln2(), __r);
-  __r_reduced = ::cuda::std::fma(-__j, -8.78318343240526554e-17, __r_reduced);
+  // ln(2) - __ln2(): __ln2() is ln(2) rounded to nearest, which is below ln(2)
+  __r_reduced = ::cuda::std::fma(-__j, 2.319046813846299558e-17, __r_reduced);
 
   // __r_reduced is in [log(sqrt(0.5)), log(sqrt(2))].
   double __exp_mant = 2.5022322536502990e-8;
@@ -172,7 +173,7 @@ _CCCL_HOST_DEVICE_API inline complex<float> exp(const complex<float>& __x) noexc
 
   // exp(__r), but without the range-reduced re-combination:
   float __exp_r_ldexp_factor;
-  float __exp_r_reduced = __internal_unsafe_exp_with_reduction(__r, &__exp_r_ldexp_factor);
+  float __exp_r_reduced = ::cuda::std::__internal_unsafe_exp_with_reduction(__r, &__exp_r_ldexp_factor);
 
   // Get some close bounds when the answer is fully guaranteed to under/overflow.
   // Sometime close to but >= log(max_flt / min_denom_float):
@@ -257,7 +258,7 @@ _CCCL_HOST_DEVICE_API inline complex<double> exp<double>(const complex<double>& 
 
   // exp(__r), but without the range-reduced re-combination:
   double __exp_r_ldexp_factor;
-  double __exp_r_reduced = __internal_unsafe_exp_with_reduction(__r, &__exp_r_ldexp_factor);
+  double __exp_r_reduced = ::cuda::std::__internal_unsafe_exp_with_reduction(__r, &__exp_r_ldexp_factor);
 
   if (::cuda::std::fabs(__r) >= 1457.0)
   {

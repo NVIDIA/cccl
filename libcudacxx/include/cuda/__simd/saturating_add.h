@@ -27,11 +27,10 @@
 #include <cuda/std/__simd/basic_vec.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/cstdint>
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
 #  include <cuda/__simd/simd_intrinsics_array.h>
-#  include <cuda/std/__cccl/cuda_capabilities.h>
 #  include <cuda/std/__simd/specializations/simd_intrinsics_array.h>
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 
 #include <nv/target>
 
@@ -47,7 +46,7 @@ struct __saturating_add_operation
   _CCCL_STATIC_CALL_OPERATOR(const _Storage& __lhs, const _Storage& __rhs) noexcept
   {
     constexpr auto __size = ::cuda::std::simd::basic_vec<_Tp, _Abi>::size();
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
     {
       if constexpr (sizeof(_Tp) == sizeof(::cuda::std::uint16_t))
@@ -61,18 +60,18 @@ struct __saturating_add_operation
       }
       else if constexpr (sizeof(_Tp) == sizeof(::cuda::std::uint8_t))
       {
-        _CCCL_DISPATCH_NVVM_LATEST_TARGET({
-          if constexpr (::cuda::simd::__use_packed_byte_saturation(__size))
-          {
-            const auto __lhs_u = ::cuda::std::simd::__to_unsigned_storage(__lhs);
-            const auto __rhs_u = ::cuda::std::simd::__to_unsigned_storage(__rhs);
-            return ::cuda::std::simd::__copy_from_unsigned_storage<_Storage>(
-              ::cuda::simd::__vadd_sat_8bit_x4<_Tp>(__lhs_u, __rhs_u));
-          }
-        })
+        NV_IF_TARGET(NV_PROVIDES_SM_90, ({
+                       if constexpr (::cuda::simd::__use_packed_saturation(__size))
+                       {
+                         const auto __lhs_u = ::cuda::simd::__pack_bytes(__lhs);
+                         const auto __rhs_u = ::cuda::simd::__pack_bytes(__rhs);
+                         return ::cuda::simd::__unpack_bytes<_Storage>(
+                           ::cuda::simd::__vadd_sat_8bit_x4<_Tp>(__lhs_u, __rhs_u));
+                       }
+                     }))
       }
     }
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 
     _Storage __result{};
     _CCCL_PRAGMA_UNROLL_FULL()

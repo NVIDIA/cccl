@@ -121,7 +121,7 @@ If compiling with another compiler, you will need to update your build system's 
 
 ```cpp
 #include <thrust/device_vector.h>
-#include <cub/cub.cuh>
+#include <cub/device/device_reduce.cuh>
 #include <cuda/std/atomic>
 ```
 

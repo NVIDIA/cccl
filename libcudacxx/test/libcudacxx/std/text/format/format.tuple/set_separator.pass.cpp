@@ -31,6 +31,10 @@
 #  include <utility>
 #endif // _CCCL_HAS_HOST_STD_LIB()
 
+#include <cuda/std/string_view>
+
+#include <nv/target>
+
 #include "literal.h"
 #include "test_macros.h"
 

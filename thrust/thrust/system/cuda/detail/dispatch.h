@@ -13,8 +13,6 @@
 #  pragma system_header
 #endif // no system header
 
-#include <thrust/detail/preprocessor.h>
-
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__exception/exception_macros.h>
 #include <cuda/std/__exception/throw_error.h>
@@ -52,15 +50,15 @@ THRUST_NAMESPACE_END
 
 #define _THRUST_INDEX_TYPE_DISPATCH(index_type, status, call, count, arguments) \
   {                                                                             \
-    auto THRUST_PP_CAT2(count, _fixed) = static_cast<index_type>(count);        \
-    status                             = call arguments;                        \
+    auto count##_fixed = static_cast<index_type>(count);                        \
+    status             = call arguments;                                        \
   }
 
 #define _THRUST_INDEX_TYPE_DISPATCH2(index_type, status, call, count1, count2, arguments) \
   {                                                                                       \
-    auto THRUST_PP_CAT2(count1, _fixed) = static_cast<index_type>(count1);                \
-    auto THRUST_PP_CAT2(count2, _fixed) = static_cast<index_type>(count2);                \
-    status                              = call arguments;                                 \
+    auto count1##_fixed = static_cast<index_type>(count1);                                \
+    auto count2##_fixed = static_cast<index_type>(count2);                                \
+    status              = call arguments;                                                 \
   }
 
 #define _THRUST_INDEX_TYPE_DISPATCH_GUARD_UNDERFLOW(count)                       \

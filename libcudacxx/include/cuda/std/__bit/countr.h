@@ -140,14 +140,15 @@ template <typename _Tp>
 [[nodiscard]] _CCCL_API constexpr int __cccl_countr_zero_impl(_Tp __v) noexcept
 {
   static_assert(is_same_v<_Tp, uint32_t> || is_same_v<_Tp, uint64_t>);
-#  if !_CCCL_TILE_COMPILATION() // nvbug6084444: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    NV_IF_ELSE_TARGET(NV_IS_HOST,
-                      (return ::cuda::std::__cccl_countr_zero_impl_host(__v);),
-                      (return ::cuda::std::__cccl_countr_zero_impl_device(__v);));
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6084444: error: "call to non-tile function not supported!"
+    {
+      NV_IF_ELSE_TARGET(NV_IS_HOST,
+                        (return ::cuda::std::__cccl_countr_zero_impl_host(__v);),
+                        (return ::cuda::std::__cccl_countr_zero_impl_device(__v);));
+    }
   }
-#  endif // !_CCCL_TILE_COMPILATION()
   return ::cuda::std::__cccl_countr_zero_impl_constexpr(__v);
 }
 
@@ -164,7 +165,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_unsigned_integer_v<_Tp>)
 #else // ^^^ __CCCL_BUILTIN_CTZG ^^^ / vvv !__CCCL_BUILTIN_CTZG vvv
   if constexpr (sizeof(_Tp) <= sizeof(uint64_t))
   {
-    using _Sp = _If<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
+    using _Sp = conditional_t<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
     __count   = (__v != 0) ? ::cuda::std::__cccl_countr_zero_impl(static_cast<_Sp>(__v)) : numeric_limits<_Tp>::digits;
   }
   else

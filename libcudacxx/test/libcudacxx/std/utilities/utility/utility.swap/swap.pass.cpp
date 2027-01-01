@@ -25,6 +25,8 @@
 #  include <utility>
 #endif // !TEST_CUDA_COMPILER(NVRTC)
 
+#include <nv/target>
+
 struct CopyOnly
 {
   TEST_FUNC CopyOnly() {}

@@ -11,9 +11,12 @@
 // UNSUPPORTED: force-tile
 // error: dynamic allocation is not supported in tile mode
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/random>
 
 #include "random_utilities/test_engine.h"
+#include "test_macros.h"
 
 template <typename Engine>
 TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_set_counter()

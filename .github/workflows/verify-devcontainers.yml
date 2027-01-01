@@ -63,7 +63,7 @@ jobs:
         echo "${all_dirty_files}"
         echo "::endgroup::"
 
-        file_regex="^(.devcontainer|ci/matrix.yaml|.github/actions/workflow-build/build-workflow.py)"
+        file_regex="^(.devcontainer|ci/matrix.yaml|.github/actions/workflow-build/build-workflow.py|.github/workflows/verify-devcontainers.yml)"
         echo "Regex: ${file_regex}"
 
         relevant_dirty_files=$(echo "${all_dirty_files}" | grep -E "${file_regex}" || true)
@@ -107,14 +107,11 @@ jobs:
       with:
         persist-credentials: false
 
-    - name: Install dependencies
-      run: |
-        # Add PPA for nodejs, devcontainer CLI requires a newer version:
-        curl -fsSL https://deb.nodesource.com/setup_20.x -o /tmp/nodesource_setup.sh
-        sudo bash /tmp/nodesource_setup.sh
-        sudo apt-get update
-        sudo apt-get install -y nodejs
-        sudo npm install -g @devcontainers/cli
+    # devcontainers/ci installs the devcontainer CLI with npm.
+    - name: Set up Node
+      uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f  # v6.3.0
+      with:
+        node-version: 24
 
       # We don't really need sccache configured, but we need the AWS credentials envvars to be set
       # in order to avoid the devcontainer hanging waiting for GitHub authentication
