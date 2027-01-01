@@ -21,7 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#if defined(_CCCL_DOXYGEN_INVOKED) \
+  || (_CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4))
 #  include <cuda/__barrier/shared_mbarrier.h>
 #  include <cuda/__fwd/barrier.h>
 #  include <cuda/__memory/address_space.h>
@@ -1219,6 +1220,7 @@ public:
 
 _CCCL_END_NAMESPACE_CUDA
 
+//! @cond
 _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 
 //! @brief Returns the native shared-memory mbarrier address for a `cuda::shared_memory_barrier`.
@@ -1230,9 +1232,10 @@ barrier_native_handle(::cuda::shared_memory_barrier<_Scope>& __b)
 }
 
 _CCCL_END_NAMESPACE_CUDA_DEVICE
+//! @endcond
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#endif // _CCCL_DOXYGEN_INVOKED || (CUDA 13.4+ compilation outside NVRTC)
 
 #endif // _CUDA___BARRIER_SHARED_MEMORY_BARRIER_H

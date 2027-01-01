@@ -339,7 +339,7 @@ public:
 
   //! @brief Returns an ID from the reserved contiguous range.
   //!
-  //! @throws `std::out_of_range` if `__index >= size()`.
+  //! @throws std::out_of_range if `__index >= size()`.
   //!
   //! @param[in] __index The zero-based index into the reserved range.
   //! @return `base_id() + __index`.
