@@ -133,6 +133,7 @@ _PROBE_HEADERS = (
     "cub/block/block_shuffle.cuh",
     "cub/block/block_store.cuh",
     "cub/block/block_topk.cuh",
+    "cub/thread/thread_reduce.cuh",
     "cub/util_type.cuh",
     "cub/warp/warp_exchange.cuh",
     "cub/warp/warp_load.cuh",
