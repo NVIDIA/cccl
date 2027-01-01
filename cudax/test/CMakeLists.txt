@@ -107,6 +107,12 @@ cudax_add_catch2_test(test_target containers
     containers/uninitialized_buffer.cu
 )
 
+if (cudax_ENABLE_NVHASHMAP)
+  cccl_get_nvhashmap()
+  cudax_add_catch2_test(test_target nvhm.host_map nvhm/test_host_map.cu)
+  target_link_libraries(${test_target} PRIVATE cccl.nvhashmap)
+endif()
+
 cudax_add_catch2_test(test_target copy_bytes
     copy_bytes/mdspan_d2h_h2d.cu
     copy_bytes/mdspan_d2h_h2d_relaxed.cu

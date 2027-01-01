@@ -43,6 +43,24 @@ option(
 )
 option(cudax_ENABLE_CUFILE "Enable cuFile in CUDA Experimental" ON)
 
+# nvHashMap needs a GCC-compatible host compiler and POSIX memory mapping.
+if (WIN32 OR "${CMAKE_CXX_COMPILER_ID}" STREQUAL "MSVC")
+  set(_cudax_nvhashmap_supported OFF)
+else()
+  set(_cudax_nvhashmap_supported ON)
+endif()
+option(
+  cudax_ENABLE_NVHASHMAP
+  "Enable cudax tests that use nvHashMap, which is downloaded with CPM."
+  ${_cudax_nvhashmap_supported}
+)
+if (cudax_ENABLE_NVHASHMAP AND NOT _cudax_nvhashmap_supported)
+  message(
+    FATAL_ERROR
+    "nvHashMap is not available on Windows or with MSVC. Set cudax_ENABLE_NVHASHMAP=OFF."
+  )
+endif()
+
 cccl_get_nccl(QUIET)
 
 option(
