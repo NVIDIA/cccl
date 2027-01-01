@@ -2616,7 +2616,7 @@ stf_error_t stf_stackable_task_add_dep_with_dplace(
 
     const int offset           = sctx->get_head_offset();
     logical_data_untyped ld_ut = visit_sld(ld, [&](auto& sld) {
-      sld.validate_access(offset, *sctx, access_mode(m));
+      sld.validate_access(offset, *sctx, access_mode(m), *from_opaque(data_p));
       return logical_data_untyped{sld.get_ld(offset)};
     });
     task_ptr->add_deps(task_dep_untyped(ld_ut, access_mode(m), *from_opaque(data_p)));
