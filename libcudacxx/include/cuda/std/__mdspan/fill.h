@@ -45,6 +45,21 @@ inline constexpr bool __mdspan_fill_can_use_pointer_v<::cuda::std::default_acces
 template <class _Element, size_t _Alignment>
 inline constexpr bool __mdspan_fill_can_use_pointer_v<::cuda::std::aligned_accessor<_Element, _Alignment>> = true;
 
+template <class _Mdspan>
+[[nodiscard]] _CCCL_API constexpr bool __mdspan_fill_is_contiguous(const _Mdspan& __dst) noexcept
+{
+  using _Mapping = typename _Mdspan::mapping_type;
+  if constexpr (::cuda::std::is_same_v<typename _Mapping::layout_type, ::cuda::std::layout_stride>)
+  {
+    // layout_stride is unique, so an exhaustive mapping has no holes.
+    return static_cast<typename _Mdspan::size_type>(__dst.mapping().required_span_size()) == __dst.size();
+  }
+  else
+  {
+    return ::cuda::std::__is_cuda_std_layout_left_or_right_mapping_v<_Mapping>;
+  }
+}
+
 template <class _Mdspan, class _Tp>
 struct __mdspan_fill_fn
 {
@@ -63,27 +78,20 @@ _CCCL_REQUIRES(__is_cuda_std_mdspan_v<_Dst> _CCCL_AND is_assignable_v<typename _
 _CCCL_API constexpr void fill(const _Dst& __dst, const _Tp& __v)
 {
   using _Element = typename _Dst::element_type;
-  using _Layout  = typename _Dst::layout_type;
-
-  constexpr bool __is_layout_left_or_right =
-    ::cuda::std::__is_cuda_std_layout_left_or_right_mapping_v<typename _Dst::mapping_type>;
 
   // Only reorder assignments when they are non-volatile, built-in, same-type stores.
   if constexpr (_Dst::rank() > 1 && ::cuda::std::__mdspan_fill_can_use_pointer_v<typename _Dst::accessor_type>
                 && ::cuda::std::is_same_v<_Element, _Tp> && ::cuda::std::is_arithmetic_v<_Element>
-                && !::cuda::std::is_volatile_v<_Element>
-                && (__is_layout_left_or_right || ::cuda::std::is_same_v<_Layout, ::cuda::std::layout_stride>) )
+                && !::cuda::std::is_volatile_v<_Element>)
   {
     if (__dst.empty())
     {
       return;
     }
 
-    const auto __span_size = static_cast<typename _Dst::size_type>(__dst.mapping().required_span_size());
-    // A unique layout_stride mapping has no padding when every offset is used.
-    if (__is_layout_left_or_right || __span_size == __dst.size())
+    if (::cuda::std::__mdspan_fill_is_contiguous(__dst))
     {
-      ::cuda::std::fill_n(__dst.accessor().offset(__dst.data_handle(), 0), __span_size, __v);
+      ::cuda::std::fill_n(__dst.accessor().offset(__dst.data_handle(), 0), __dst.size(), __v);
       return;
     }
   }
