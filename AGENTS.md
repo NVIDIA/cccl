@@ -340,7 +340,7 @@ Tags appended to the commit summary (case-sensitive) control PR CI behavior:
 
 Third-party smoke tests (MatX, PyTorch, RAPIDS) run in nightly CI only.
 
-> ⚠️ All of these tags block merging until removed and a full CI run (with no overrides) succeeds.
+> ⚠️ All of these tags except `[skip-compile-time-bench]` block merging until removed and a full CI run (with no overrides) succeeds.
 
 Use these tags for early iterations to save resources. Remove them before review/merge.
 
