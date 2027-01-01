@@ -5,18 +5,20 @@
 
 #include <cub/device/device_reduce.cuh>
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h>
-
+#include <cuda/buffer>
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
+#include <cuda/std/utility>
 
 #include <cstdint>
 
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::ArgMinMax, device_arg_minmax);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::ArgMinLastMax, device_arg_minlastmax);
@@ -28,15 +30,15 @@ using offset_types = c2h::type_list<std::int32_t, std::uint32_t, std::uint64_t>;
 
 // Dispatches to ArgMinMax (first maximum) or ArgMinLastMax (last maximum) so a single test body covers both APIs.
 template <typename... Args>
-void call_argminmax_launch_wrapper(bool last_max, Args... args)
+void call_argminmax_launch_wrapper(bool last_max, Args&&... args)
 {
   if (last_max)
   {
-    device_arg_minlastmax(args...);
+    device_arg_minlastmax(cuda::std::forward<Args>(args)...);
   }
   else
   {
-    device_arg_minmax(args...);
+    device_arg_minmax(cuda::std::forward<Args>(args)...);
   }
 }
 
@@ -68,6 +70,8 @@ struct repeated_extrema_op
 CUB_TEST(
   "Device ArgMin[Last]Max reports first/last extremum across partitions", "[reduce][device]", CUB_SMALL, offset_types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using index_t  = uint64_t;
   using offset_t = typename c2h::get<0, TestType>;
   using item_t   = int;
@@ -92,24 +96,18 @@ CUB_TEST(
     cuda::counting_iterator(index_t{}),
     repeated_extrema_op<item_t>{min_pos_first, min_pos_last, max_pos_first, max_pos_last});
 
-  c2h::device_vector<item_t> min_out(1, thrust::no_init);
-  c2h::device_vector<item_t> max_out(1, thrust::no_init);
-  c2h::device_vector<cuda::std::int64_t> min_index(1, thrust::no_init);
-  c2h::device_vector<cuda::std::int64_t> max_index(1, thrust::no_init);
+  auto min_out   = c2h::make_device_buffer<item_t>(stream, 1, cuda::no_init);
+  auto max_out   = c2h::make_device_buffer<item_t>(stream, 1, cuda::no_init);
+  auto min_index = c2h::make_device_buffer<cuda::std::int64_t>(stream, 1, cuda::no_init);
+  auto max_index = c2h::make_device_buffer<cuda::std::int64_t>(stream, 1, cuda::no_init);
 
   call_argminmax_launch_wrapper(
-    last_max,
-    d_in_it,
-    thrust::raw_pointer_cast(min_out.data()),
-    thrust::raw_pointer_cast(min_index.data()),
-    thrust::raw_pointer_cast(max_out.data()),
-    thrust::raw_pointer_cast(max_index.data()),
-    num_items);
+    last_max, d_in_it, min_out.data(), min_index.data(), max_out.data(), max_index.data(), num_items, stream);
 
   const auto expected_max_index = static_cast<cuda::std::int64_t>(last_max ? max_pos_last : max_pos_first);
 
-  REQUIRE(min_out[0] == item_t{0});
-  REQUIRE(min_index[0] == static_cast<cuda::std::int64_t>(min_pos_first));
-  REQUIRE(max_out[0] == item_t{2});
-  REQUIRE(max_index[0] == expected_max_index);
+  REQUIRE(c2h::read_single(stream, min_out) == item_t{0});
+  REQUIRE(c2h::read_single(stream, min_index) == static_cast<cuda::std::int64_t>(min_pos_first));
+  REQUIRE(c2h::read_single(stream, max_out) == item_t{2});
+  REQUIRE(c2h::read_single(stream, max_index) == expected_max_index);
 }
