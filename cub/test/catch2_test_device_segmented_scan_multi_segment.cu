@@ -30,7 +30,7 @@
 #include <utility>
 #include <vector>
 
-#include "catch2_test_device_scan.cuh"
+#include "catch2_test_device_scan.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"

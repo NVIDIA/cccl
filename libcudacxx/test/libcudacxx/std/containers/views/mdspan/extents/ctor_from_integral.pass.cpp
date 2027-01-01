@@ -31,6 +31,7 @@
 //
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
 

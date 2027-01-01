@@ -18,6 +18,7 @@ import subprocess
 from itertools import product
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cuda.pathfinder import find_nvidia_binary_utility
@@ -178,6 +179,8 @@ def test_returned_payload_helpers_aliases_and_register_exports(
         (1, "load", np.int64),
         (4, "store", np.uint64),
         (1, "load", np.float32),
+        (4, "load", np.float16),
+        (1, "store", ml_dtypes.bfloat16),
         (4, "store", np.float64),
     },
 )

@@ -15,7 +15,6 @@
 #include <climits>
 #include <cstddef>
 #include <cstdint>
-#include <type_traits>
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
@@ -500,9 +499,9 @@ CUB_TEST("Radix operations reorder values for pair types",
          fundamental_signed_types)
 {
   using T1    = typename c2h::get<0, TestType>;
-  using UT1   = std::make_unsigned_t<T1>;
+  using UT1   = cuda::std::make_unsigned_t<T1>;
   using T2    = typename c2h::get<1, TestType>;
-  using UT2   = std::make_unsigned_t<T2>;
+  using UT2   = cuda::std::make_unsigned_t<T2>;
   using tpl_t = cuda::std::tuple<T1, T2>;
 
   using traits            = cub::detail::radix::traits_t<tpl_t>;

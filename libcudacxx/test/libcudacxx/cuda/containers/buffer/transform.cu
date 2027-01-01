@@ -12,21 +12,27 @@
 
 #include <thrust/host_vector.h>
 #include <thrust/sequence.h>
+#include <thrust/system/cuda/detail/execution_policy.h>
 
 #include <cuda/algorithm>
 #include <cuda/buffer>
 #include <cuda/hierarchy>
 #include <cuda/launch>
 #include <cuda/memory_resource>
+#include <cuda/std/array>
+#include <cuda/std/functional>
+#include <cuda/std/span>
 #include <cuda/std/tuple>
-#include <cuda/std/type_traits>
-#include <cuda/std/utility>
+#include <cuda/stream>
 
 #include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <vector>
 
-#include "helper.h"
+#include <testing.cuh>
+
 #include "test_macros.h"
-#include "types.h"
 
 C2H_TEST("DeviceTransform::Transform cuda::device_buffer", "[device][launch_transform]")
 {

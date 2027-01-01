@@ -16,6 +16,7 @@
 #include <cuda/devices>
 #include <cuda/std/__type_traits/always_false.h>
 #include <cuda/std/limits>
+#include <cuda/std/span>
 #include <cuda/std/utility>
 #include <cuda/stream>
 
@@ -82,6 +83,37 @@ make_generator_buffer(cuda::stream_ref stream, std::size_t num_items, [[maybe_un
 }
 } // namespace detail
 
+//! @brief Generates random keys and values for the custom types in @p data on @p stream.
+//!
+//! Policy members and padding bytes retain their existing contents.
+//!
+//! @pre Querying the device of @p stream must succeed and return the current C2H test device.
+//! @pre @p data must be writable from the device associated with @p stream.
+template <std::size_t Extent, template <typename> class... Ps>
+void gen(cuda::stream_ref stream,
+         seed_t seed,
+         ::cuda::std::span<custom_type_t<Ps...>, Extent> data,
+         const custom_type_t<Ps...>& min = ::cuda::std::numeric_limits<custom_type_t<Ps...>>::lowest(),
+         const custom_type_t<Ps...>& max = ::cuda::std::numeric_limits<custom_type_t<Ps...>>::max())
+{
+  ::c2h::detail::gen_custom_type_state(
+    stream, seed, reinterpret_cast<char*>(data.data()), min, max, data.size(), sizeof(custom_type_t<Ps...>));
+}
+
+//! @brief Generates random values in @p data on @p stream.
+//!
+//! @pre Querying the device of @p stream must succeed and return the current C2H test device.
+//! @pre @p data must be writable from the device associated with @p stream.
+template <typename T, std::size_t Extent>
+void gen(cuda::stream_ref stream,
+         seed_t seed,
+         ::cuda::std::span<T, Extent> data,
+         T min = ::cuda::std::numeric_limits<T>::lowest(),
+         T max = ::cuda::std::numeric_limits<T>::max())
+{
+  ::c2h::detail::gen_values_between<T>(stream, seed, data, min, max);
+}
+
 //! @brief Generates random values in @p data using its associated stream.
 //!
 //! @pre Querying the device of the stream associated with @p data must succeed and return the current C2H test device.
@@ -91,8 +123,7 @@ void gen(seed_t seed,
          custom_type_t<Ps...> min = ::cuda::std::numeric_limits<custom_type_t<Ps...>>::lowest(),
          custom_type_t<Ps...> max = ::cuda::std::numeric_limits<custom_type_t<Ps...>>::max())
 {
-  ::c2h::detail::gen_custom_type_state(
-    data.stream(), seed, reinterpret_cast<char*>(data.data()), min, max, data.size(), sizeof(custom_type_t<Ps...>));
+  ::c2h::gen(data.stream(), seed, data.first(data.size()), min, max);
 }
 
 //! @brief Generates random values in @p data using its associated stream.
@@ -104,7 +135,7 @@ void gen(seed_t seed,
          T min = ::cuda::std::numeric_limits<T>::lowest(),
          T max = ::cuda::std::numeric_limits<T>::max())
 {
-  ::c2h::detail::gen_values_between(data.stream(), seed, data.first(data.size()), min, max);
+  ::c2h::gen(data.stream(), seed, data.first(data.size()), min, max);
 }
 
 //! @brief Holds generated device and host buffers for the same logical sequence.

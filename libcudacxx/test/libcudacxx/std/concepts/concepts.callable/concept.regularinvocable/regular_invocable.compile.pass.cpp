@@ -10,7 +10,6 @@
 // template<class T, class U>
 // concept regular_invocable;
 
-#include <cuda/std/chrono>
 #include <cuda/std/concepts>
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>

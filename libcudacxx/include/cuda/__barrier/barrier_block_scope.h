@@ -450,52 +450,29 @@ public:
     wait(arrive());
   }
 
-private:
-#if _CCCL_CUDA_COMPILATION()
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void __arrive_and_drop_sm90()
-  {
-    if (::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::shared))
-    {
-      // TODO(bgruber): expose mbarrier.arrive_drop.shared in cuda::ptx
-      asm volatile("mbarrier.arrive_drop.shared.b64 _, [%0];" ::"r"(static_cast<::cuda::std::uint32_t>(
-        ::__cvta_generic_to_shared(&__barrier)))
-                   : "memory");
-      return;
-    }
-
-    _CCCL_ASSERT(!::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::cluster_shared),
-                 "barrier must be in cta shared or global memory, not other's block shared memory in the cluster");
-
-    __barrier.arrive_and_drop();
-  }
-
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void __arrive_and_drop_sm80()
-  {
-    // Fallback to slowpath on device
-    if (!::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::shared))
-    {
-      __barrier.arrive_and_drop();
-      return;
-    }
-
-    // TODO(bgruber): expose mbarrier.arrive_drop.shared in cuda::ptx
-    asm volatile("mbarrier.arrive_drop.shared.b64 _, [%0];" ::"r"(static_cast<::cuda::std::uint32_t>(
-      ::__cvta_generic_to_shared(&__barrier)))
-                 : "memory");
-  }
-#endif // _CCCL_CUDA_COMPILATION()
-
-public:
   _CCCL_HOST_DEVICE_API void arrive_and_drop()
   {
     NV_DISPATCH_TARGET(
       NV_PROVIDES_SM_90,
-      (__arrive_and_drop_sm90();),
+      (if (::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::shared)) {
+        (void) ::cuda::ptx::mbarrier_arrive_drop(
+          ::cuda::ptx::sem_release, ::cuda::ptx::scope_cta, ::cuda::ptx::space_shared, __native_handle(), 1);
+        return;
+      }),
       NV_PROVIDES_SM_80,
-      (__arrive_and_drop_sm80();),
-      // Fallback to slowpath on device
-      NV_ANY_TARGET,
-      (__barrier.arrive_and_drop();))
+      (if (::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::shared)) {
+        // TODO(bgruber): expose mbarrier.arrive_drop.shared in cuda::ptx
+        asm volatile("mbarrier.arrive_drop.shared.b64 _, [%0];" ::"r"(static_cast<::cuda::std::uint32_t>(
+          ::__cvta_generic_to_shared(&__barrier)))
+                     : "memory");
+        return;
+      }))
+    NV_IF_TARGET(
+      NV_PROVIDES_SM_90,
+      (_CCCL_ASSERT(!::cuda::device::is_object_from(__barrier, ::cuda::device::address_space::cluster_shared),
+                    "barrier must be in cta shared or global memory, not other's block shared memory in the cluster");))
+    // fallback implementation
+    __barrier.arrive_and_drop();
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr ::cuda::std::ptrdiff_t max() noexcept

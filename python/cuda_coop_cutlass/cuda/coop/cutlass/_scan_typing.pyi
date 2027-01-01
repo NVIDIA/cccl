@@ -19,6 +19,7 @@ from cuda.coop.cutlass._typing import CompilerScalarLike, _ExactScalar
 
 # CUTLASS is optional for consumers of the CUTLASS API.
 from cutlass import (
+    Float16,
     Float32,
     Float64,
     Int8,
@@ -91,6 +92,13 @@ class _CutlassUint64(_CompilerIdentity[Uint64], Protocol):  # type: ignore[no-an
 _SeedUint64: TypeAlias = _ExactScalar[numpy.uint64]  # noqa: PYI047 - Imported by scan overloads.
 _NumpyUint64T = TypeVar("_NumpyUint64T", bound=numpy.uint64)  # noqa: PYI018 - Imported by scan overloads.
 _CompilerUint64T = TypeVar("_CompilerUint64T", bound=_CutlassUint64)  # noqa: PYI018 - Imported by scan overloads.
+
+class _CutlassFloat16(_CompilerIdentity[Float16], Protocol):  # type: ignore[no-any-unimported, unused-ignore]
+    ...
+
+_SeedFloat16: TypeAlias = _ExactScalar[numpy.float16]  # noqa: PYI047 - Imported by scan overloads.
+_NumpyFloat16T = TypeVar("_NumpyFloat16T", bound=numpy.float16)  # noqa: PYI018 - Imported by scan overloads.
+_CompilerFloat16T = TypeVar("_CompilerFloat16T", bound=_CutlassFloat16)  # noqa: PYI018 - Imported by scan overloads.
 
 class _CutlassFloat32(_CompilerIdentity[Float32], Protocol):  # type: ignore[no-any-unimported, unused-ignore]
     ...

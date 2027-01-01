@@ -74,9 +74,12 @@ template <class _Iter>
 struct __is_primary_std_template : true_type
 {};
 
+// nvcc 13.0 and older cannot deduce class template arguments if a constraint names a member of a conditional_t
+// NOLINTBEGIN(cccl-modernize-type-traits)
 template <class _Iter, class _OtherTraits>
 using __select_traits _CCCL_NODEBUG =
-  conditional_t<__is_primary_cccl_template<_Iter>::value, _OtherTraits, iterator_traits<_Iter>>;
+  typename conditional<__is_primary_cccl_template<_Iter>::value, _OtherTraits, iterator_traits<_Iter>>::type;
+// NOLINTEND(cccl-modernize-type-traits)
 
 #else // ^^^ _CCCL_FREESTANDING() ^^^ / vvv _CCCL_HOSTED() vvv
 
@@ -99,9 +102,19 @@ struct __is_primary_std_template : bool_constant<__is_primary_std_template_impl<
 // libc++ uses the same mechanism than we do with __primary_template
 template <class _Traits>
 using __test_for_primary_std_template = enable_if_t<is_same_v<_Traits, typename _Traits::__primary_template>>;
+
+// Pointers must not instantiate `::std::iterator_traits`, which is a hard error for `void*` before C++20
+template <class _Iter, bool = is_pointer_v<_Iter>>
+struct __is_primary_std_template_impl
+    : _IsValidExpansion<__test_for_primary_std_template, ::std::iterator_traits<_Iter>>
+{};
+template <class _Iter>
+struct __is_primary_std_template_impl<_Iter, true> : true_type
+{};
+
 // This must be a class template and not an alias template, because we need to specialize it for `common_iterator`
 template <class _Iter>
-struct __is_primary_std_template : _IsValidExpansion<__test_for_primary_std_template, ::std::iterator_traits<_Iter>>
+struct __is_primary_std_template : __is_primary_std_template_impl<_Iter>
 {};
 
 #  elif _CCCL_HOST_STD_LIB(STL)
@@ -119,11 +132,13 @@ struct __is_primary_std_template : bool_constant<__is_primary_std_template_impl<
 {};
 #  endif // ^^^ _CCCL_HOST_STD_LIB(STL) ^^^
 
+// NOLINTBEGIN(cccl-modernize-type-traits)
 template <class _Iter, class _OtherTraits>
-using __select_traits _CCCL_NODEBUG =
-  conditional_t<__is_primary_std_template<_Iter>::value,
-                conditional_t<__is_primary_cccl_template<_Iter>::value, _OtherTraits, iterator_traits<_Iter>>,
-                ::std::iterator_traits<_Iter>>;
+using __select_traits _CCCL_NODEBUG = typename conditional<
+  __is_primary_std_template<_Iter>::value,
+  typename conditional<__is_primary_cccl_template<_Iter>::value, _OtherTraits, iterator_traits<_Iter>>::type,
+  ::std::iterator_traits<_Iter>>::type;
+// NOLINTEND(cccl-modernize-type-traits)
 
 #endif // _CCCL_HOSTED()
 

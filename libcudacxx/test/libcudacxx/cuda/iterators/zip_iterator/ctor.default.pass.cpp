@@ -10,6 +10,7 @@
 // iterator() = default;
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
 #include <cuda/std/tuple>
 
 #include "test_macros.h"

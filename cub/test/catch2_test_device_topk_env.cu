@@ -14,7 +14,7 @@ struct stream_registry_factory_t;
 
 #include <thrust/device_vector.h>
 #include <thrust/memory.h>
-#include <thrust/sort.h>
+#include <thrust/sort.h> // IWYU pragma: keep
 
 #include <cuda/devices>
 #include <cuda/execution.determinism.h>
@@ -30,7 +30,7 @@ struct stream_registry_factory_t;
 #include <algorithm>
 #include <cstddef>
 #include <numeric>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_launch_helper.h"

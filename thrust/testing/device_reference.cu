@@ -4,6 +4,10 @@
 #include <thrust/device_ptr.h>
 #include <thrust/device_reference.h>
 #include <thrust/device_vector.h>
+#include <thrust/execution_policy.h>
+#include <thrust/for_each.h>
+#include <thrust/host_vector.h>
+#include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/memory.h>
 
@@ -109,6 +113,49 @@ TEST_CASE("TestDeviceReferenceAssignmentFromDeviceReference", "[device_reference
   REQUIRE(ref0 == ref2);
 }
 
+struct overloaded_address_of
+{
+  int value;
+
+  _CCCL_HOST_DEVICE overloaded_address_of* operator&()
+  {
+    return this;
+  }
+
+  _CCCL_HOST_DEVICE const overloaded_address_of* operator&() const
+  {
+    return this + 1;
+  }
+};
+
+struct assign_values
+{
+  thrust::device_vector<overloaded_address_of>::iterator result;
+  const overloaded_address_of* values;
+
+  _CCCL_HOST_DEVICE void operator()(int i) const
+  {
+    result[i] = values[i];
+  }
+};
+
+TEST_CASE("TestDeviceReferenceAssignmentFromValueOverloadedAddressOf", "[device_reference]")
+{
+  // The const operator& of the assigned value must not be used to find it
+  const overloaded_address_of values[2]{{1}, {2}};
+  thrust::device_vector<overloaded_address_of> v(2);
+
+  v[0] = values[0];
+  REQUIRE(static_cast<overloaded_address_of>(v[0]).value == 1);
+
+  const thrust::device_vector<overloaded_address_of> d_values(values, values + 2);
+  thrust::for_each_n(thrust::device,
+                     thrust::counting_iterator<int>{0},
+                     1,
+                     assign_values{v.begin() + 1, thrust::raw_pointer_cast(d_values.data())});
+  REQUIRE(static_cast<overloaded_address_of>(v[1]).value == 1);
+}
+
 TEST_CASE("TestDeviceReferenceManipulation", "[device_reference]")
 {
   using T1 = int;
@@ -150,6 +197,16 @@ TEST_CASE("TestDeviceReferenceManipulation", "[device_reference]")
 
   // test prefix decrement
   --ref;
+  REQUIRE(-1 == ref);
+  REQUIRE(-1 == *ptr);
+  REQUIRE(-1 == v[0]);
+
+  // reset
+  ref = 0;
+
+  // test postfix decrement
+  const T1 x2 = ref--;
+  REQUIRE(0 == x2);
   REQUIRE(-1 == ref);
   REQUIRE(-1 == *ptr);
   REQUIRE(-1 == v[0]);
@@ -209,6 +266,15 @@ TEST_CASE("TestDeviceReferenceManipulation", "[device_reference]")
   REQUIRE(1 == v[0]);
 
   // reset
+  ref = 3;
+
+  // test AND-assignment
+  ref &= 1;
+  REQUIRE(1 == ref);
+  REQUIRE(1 == *ptr);
+  REQUIRE(1 == v[0]);
+
+  // reset
   ref = 0;
 
   // test OR-assignment
@@ -229,6 +295,70 @@ TEST_CASE("TestDeviceReferenceManipulation", "[device_reference]")
   // test equality of const references
   const thrust::device_reference<const T1> ref1 = v[0];
   REQUIRE(ref1 == ref);
+}
+
+// Applies each increment, decrement and compound assignment operator of a device_reference in device code, and stores
+// the value returned and the value referred to afterwards
+template <typename T>
+#if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
+__global__
+#endif
+  void manipulate_device_reference(thrust::device_ptr<T> ptr, T* results)
+{
+  thrust::device_reference<T> ref = *ptr;
+  int i                           = 0;
+
+  ref          = 0;
+  results[i++] = ++ref;
+  results[i++] = ref;
+  ref          = 0;
+  results[i++] = ref++;
+  results[i++] = ref;
+  ref          = 0;
+  results[i++] = --ref;
+  results[i++] = ref;
+  ref          = 0;
+  results[i++] = ref--;
+  results[i++] = ref;
+  ref          = 0;
+  results[i++] = ref += 5;
+  ref          = 0;
+  results[i++] = ref -= 5;
+  ref          = 1;
+  results[i++] = ref *= 5;
+  ref          = 5;
+  results[i++] = ref /= 5;
+  ref          = 5;
+  results[i++] = ref %= 5;
+  ref          = 1;
+  results[i++] = ref <<= 1;
+  ref          = 2;
+  results[i++] = ref >>= 1;
+  ref          = 3;
+  results[i++] = ref &= 1;
+  ref          = 0;
+  results[i++] = ref |= 1;
+  ref          = 1;
+  results[i++] = ref ^= 1;
+  results[i++] = *ptr;
+}
+
+TEST_CASE("TestDeviceReferenceManipulationInDeviceCode", "[device_reference]")
+{
+  using T = int;
+
+  thrust::device_vector<T> v(1, 0);
+  thrust::device_vector<T> results(19, 42);
+
+#if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
+  manipulate_device_reference<<<1, 1>>>(v.data(), thrust::raw_pointer_cast(results.data()));
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+#else
+  manipulate_device_reference(v.data(), thrust::raw_pointer_cast(results.data()));
+#endif
+
+  const thrust::host_vector<T> expected{1, 1, 0, 1, -1, -1, 0, -1, 5, -5, 5, 1, 0, 2, 1, 1, 1, 0, 0};
+  REQUIRE(expected == results);
 }
 
 TEST_CASE("TestDeviceReferenceSwap", "[device_reference]")

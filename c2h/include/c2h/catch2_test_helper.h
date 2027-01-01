@@ -235,6 +235,10 @@ std::vector<T> to_vec(cuda::buffer<T, Props...> const& buf)
 
 namespace c2h::detail
 {
+// Catch2's ITransientExpression has a protected non-virtual destructor, which GCC's -Wnon-virtual-dtor flags on every
+// derived class even though it cannot be deleted through a base pointer.
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_GCC("-Wnon-virtual-dtor")
 // Copy of Catch2::MatchExpr, but streamReconstructedExpression does not print arg
 template <typename ArgT, typename MatcherT>
 class QuietMatchExpr : public Catch::ITransientExpression
@@ -258,6 +262,8 @@ public:
     os << m_matcher.toString();
   }
 };
+
+_CCCL_DIAG_POP
 
 template <typename ArgT, typename MatcherT>
 QuietMatchExpr(ArgT&&, MatcherT) -> QuietMatchExpr<ArgT, MatcherT>;
@@ -624,7 +630,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 template <typename T, typename... Props>
 ::std::ostream& operator<<(::std::ostream& os, const cuda::buffer<T, Props...>& buffer)
 {
-  const auto host_buf = cuda::make_buffer(buffer.stream(), cuda::mr::legacy_pinned_memory_resource{}, buffer);
+  const auto host_buf = ::cuda::make_buffer(buffer.stream(), cuda::mr::legacy_pinned_memory_resource{}, buffer);
 
   buffer.stream().sync();
   os << ::Catch::Detail::stringify(::std::vector<T>{host_buf.begin(), host_buf.end()});

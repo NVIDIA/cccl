@@ -4,8 +4,8 @@
 #include <thrust/host_vector.h>
 #include <thrust/system/cuda/execution_policy.h>
 
-#include <algorithm>
-#include <cstddef>
+#include <algorithm> // IWYU pragma: keep
+#include <cstddef> // IWYU pragma: keep
 
 #include <unittest/unittest.h>
 

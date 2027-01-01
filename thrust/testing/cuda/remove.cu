@@ -6,7 +6,7 @@
 
 #include <cuda/functional>
 
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 
 #include <unittest/unittest.h>
 

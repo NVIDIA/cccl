@@ -17,6 +17,7 @@ These algorithms may only be invoked by ``1 <= n <= 32`` *consecutive* threads i
 * :cpp:class:`cub::WarpLoad` loads a linear segment of items from memory into a CUDA warp
 * :cpp:class:`cub::WarpMergeSort` sorts items partitioned across a CUDA warp
 * :cpp:struct:`cub::WarpReduce` computes reduction of items partitioned across a CUDA warp
+* :cpp:class:`cub::WarpReduceBroadcast` computes the reduction for every lane in the logical warp
 * :cpp:struct:`cub::WarpReduceBatched` computes reduction of multiple batches of items partitioned across a CUDA warp
 * :cpp:struct:`cub::WarpScan` computes a prefix scan of items partitioned across a CUDA warp
 * :cpp:class:`cub::WarpStore` stores items partitioned across a CUDA warp to a linear segment of memory

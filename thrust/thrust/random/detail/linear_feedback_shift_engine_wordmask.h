@@ -20,13 +20,13 @@ namespace random::detail
 template <typename T, int W, int Idx = W - 1>
 struct linear_feedback_shift_engine_wordmask
 {
-  static const T value = (T(1u) << Idx) | linear_feedback_shift_engine_wordmask<T, W, Idx - 1>::value;
+  static constexpr T value = (T(1u) << Idx) | linear_feedback_shift_engine_wordmask<T, W, Idx - 1>::value;
 }; // end linear_feedback_shift_engine_wordmask
 
 template <typename T, int W>
 struct linear_feedback_shift_engine_wordmask<T, W, 0>
 {
-  static const T value = 0;
+  static constexpr T value = 0;
 }; // end linear_feedback_shift_engine_wordmask
 } // namespace random::detail
 

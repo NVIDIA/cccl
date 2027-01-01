@@ -20,6 +20,7 @@
 #include <cuda/std/type_traits>
 
 #include "../simd_test_utils.h"
+#include "test_macros.h"
 
 template <typename T>
 struct repeat_counts

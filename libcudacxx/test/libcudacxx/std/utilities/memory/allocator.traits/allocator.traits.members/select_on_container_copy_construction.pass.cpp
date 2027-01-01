@@ -19,7 +19,6 @@
 
 #include <cuda/std/__memory_>
 #include <cuda/std/cassert>
-#include <cuda/std/type_traits>
 
 #include "incomplete_type_helper.h"
 #include "test_macros.h"

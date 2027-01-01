@@ -8,6 +8,7 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/mdspan>
+#include <cuda/std/cassert>
 
 #include "test_macros.h"
 

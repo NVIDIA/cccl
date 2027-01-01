@@ -3,7 +3,7 @@
 #include <thrust/fill.h>
 #include <thrust/for_each.h>
 #include <thrust/iterator/counting_iterator.h>
-#include <thrust/iterator/iterator_categories.h>
+#include <thrust/iterator/detail/device_system_tag.h>
 #include <thrust/sequence.h>
 
 #include <iostream>

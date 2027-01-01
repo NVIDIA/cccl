@@ -14,6 +14,7 @@
 #include <cuda/std/concepts>
 
 #include "compare_types.h"
+#include "test_macros.h"
 
 using cuda::std::equality_comparable;
 

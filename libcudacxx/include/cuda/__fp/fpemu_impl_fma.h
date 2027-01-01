@@ -123,11 +123,6 @@ __internal_fp64emu_fma_unpacked(__fpbits64_unpacked __a, __fpbits64_unpacked __b
   int32_t __delta_a = __exponent_r - __exponent_ab_new;
   int32_t __delta_b = __exponent_r - __exponent_c;
 
-  NV_IF_TARGET(NV_IS_HOST, ({
-                 __delta_a = (__delta_a > 127) ? 127 : __delta_a;
-                 __delta_b = (__delta_b > 127) ? 127 : __delta_b;
-               }))
-
   // Shift mantissas with jam only (SoftFloat shiftRightJam*); round at pack
   __mantissa_ab = ::cuda::__shr_128_jam(__mantissa_ab, __delta_a);
   __mantissa_c  = ::cuda::__shr_128_jam(__mantissa_c << 64, __delta_b);
@@ -162,10 +157,12 @@ __internal_fp64emu_fma_unpacked(__fpbits64_unpacked __a, __fpbits64_unpacked __b
   }
 
   // Normalize mantissa_r
-  // use reinterpret_cast to avoid slowdown from bit_cast
-  uint64_t* __m = reinterpret_cast<uint64_t*>(&__mantissa_r);
-  int __nzeros  = (__m[1] == 0) ? (::cuda::std::countl_zero((uint64_t) (__m[0] + 64)))
-                                : (::cuda::std::countl_zero((uint64_t) (__m[1] << 1)));
+  const uint64_t __hi = ::cuda::__fpemu_hi64(__mantissa_r);
+  const uint64_t __lo = ::cuda::__fpemu_lo64(__mantissa_r);
+  // __nzeros is the 128-bit leading zero count minus one: countl_zero(__hi << 1) for a nonzero upper word,
+  // (64 + countl_zero(__lo)) - 1 when the upper word is zero
+  int __nzeros =
+    (__hi == 0) ? (::cuda::std::countl_zero(__lo) + 63) : (::cuda::std::countl_zero((uint64_t) (__hi << 1)));
 
   // Shift mantissa_r
   __mantissa_r = (__nzeros == 0) ? (__mantissa_r >> 1) : (__mantissa_r << (__nzeros - 1));
@@ -214,13 +211,12 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_fma(__fpbits64 __x, 
       {
         // Exact cancellation (a*b + c == 0 with opposite effective signs)
         // must yield -0 under round-toward-negative. The rounding-independent
-        // core packs an exact zero to +0 (r.mantissa == 0); a misaligned
-        // remainder can also surface as a tiny artifact. Both map to -0 here.
-        // A genuine underflow keeps a nonzero core mantissa and stays +0.
+        // core packs an exact zero to +0 (r.mantissa == 0), which maps to -0
+        // here. A nonzero result, including a subnormal one such as 2^-1042,
+        // keeps its value.
         const bool __opposite_signs = ((__a.sign ^ __b.sign) != __c.sign);
         const bool __exact_zero     = (__r.mantissa == 0) && ((__result << 1) == 0);
-        const bool __tiny_artifact  = (__result == UINT64_C(0x0000000100000000));
-        if (__opposite_signs && (__exact_zero || __tiny_artifact))
+        if (__opposite_signs && __exact_zero)
         {
           __fpbits64_unpacked __zneg;
           __zneg.sign     = 1U << 31;

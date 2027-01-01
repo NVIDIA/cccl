@@ -19,7 +19,6 @@
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/null_type.cuh>
-#include <cub/device/device_radix_sort.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/dispatch_radix_sort.cuh>
 #include <cub/thread/thread_load.cuh>

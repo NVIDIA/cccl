@@ -9,10 +9,14 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/__driver/driver_api.h>
+#include <cuda/__driver/entry_point.h>
+#include <cuda/std/__exception/cuda_error.h>
 #include <cuda/std/type_traits>
 
+#include <cuda.h>
 #include <testing.cuh>
 
+#include "test_macros.h"
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 

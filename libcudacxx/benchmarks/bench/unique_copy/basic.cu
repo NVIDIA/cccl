@@ -11,11 +11,11 @@
 #include <thrust/device_vector.h>
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/transform.h>
-#include <thrust/unique.h>
 
-#include <cuda/memory_pool>
 #include <cuda/std/execution>
-#include <cuda/stream_ref>
+#include <cuda/std/functional>
+
+#include <cstddef>
 
 #include "nvbench_helper.cuh"
 

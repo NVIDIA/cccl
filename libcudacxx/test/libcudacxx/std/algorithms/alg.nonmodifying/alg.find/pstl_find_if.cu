@@ -11,15 +11,17 @@
 // template<class ExecutionPolicy, class ForwardIterator, class UnaryPredicate>
 // void find_if(ExecutionPolicy&& exec ForwardIterator first, ForwardIterator last, UnaryPredicate pred);
 
+#include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
-#include <cuda/std/functional>
 #include <cuda/stream>
 
+#include <cstddef>
+
 #include <testing.cuh>
-#include <utility.cuh>
 
 inline constexpr size_t size = 1000;
 

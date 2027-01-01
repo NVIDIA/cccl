@@ -15,7 +15,13 @@
  * exercised end-to-end through a localized_array allocation.
  */
 
-#include <cuda/experimental/__stf/localization/composite_slice.cuh>
+#include <cuda/experimental/__places/cute_partition.cuh>
+#include <cuda/experimental/__places/places.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <algorithm>

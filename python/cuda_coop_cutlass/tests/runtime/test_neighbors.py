@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cuda.pathfinder import find_nvidia_binary_utility
@@ -292,6 +293,8 @@ def _run(
         (4, "adjacent_difference", "left", np.uint32),
         (1, "adjacent_difference", "right", np.int64),
         (4, "discontinuity", "tails", np.uint64),
+        (4, "adjacent_difference", "left", np.float16),
+        (1, "discontinuity", "heads_and_tails", ml_dtypes.bfloat16),
         (1, "discontinuity", "heads", np.float32),
         (4, "discontinuity", "heads_and_tails", np.float64),
     },

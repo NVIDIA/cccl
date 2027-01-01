@@ -14,6 +14,7 @@
 //       noexcept(noexcept(ranges::iter_swap(x.current, y.current)));
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
 
 #include "test_iterators.h"
 #include "test_macros.h"

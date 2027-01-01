@@ -1,15 +1,15 @@
 #include <thrust/execution_policy.h>
-#include <thrust/extrema.h>
+#include <thrust/extrema.h> // IWYU pragma: keep
 #include <thrust/merge.h>
-#include <thrust/sort.h>
+#include <thrust/sort.h> // IWYU pragma: keep
 #include <thrust/system/cuda/execution_policy.h>
 
 #include <cuda/buffer>
 #include <cuda/cccl_runtime_test_helper.cuh>
-#include <cuda/launch>
+#include <cuda/launch> // IWYU pragma: keep
 #include <cuda/stream>
 
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 
 #include <unittest/unittest.h>
 

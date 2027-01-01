@@ -10,7 +10,6 @@
 #include <cstddef>
 #include <iomanip>
 #include <iostream>
-#include <numeric>
 
 // Helper routines
 

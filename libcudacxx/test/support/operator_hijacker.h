@@ -11,6 +11,7 @@
 
 #include <cuda/std/cstddef>
 #include <cuda/std/functional>
+#include <cuda/std/type_traits>
 
 #include "test_macros.h"
 

@@ -11,6 +11,7 @@
 // constexpr auto operator->() const noexcept
 //   requires contiguous_iterator<I>;
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 #include <cuda/std/utility>
 

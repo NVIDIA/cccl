@@ -14,6 +14,7 @@
 // [simd.overview], [simd.mask.overview], disabled specializations
 
 #include <cuda/std/complex>
+#include <cuda/std/cstddef>
 #include <cuda/std/simd>
 #include <cuda/std/type_traits>
 

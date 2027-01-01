@@ -16,7 +16,9 @@
 
 #include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/ranges>
+#include <cuda/std/type_traits>
 
 #include "../types.h"
 #include "test_macros.h"

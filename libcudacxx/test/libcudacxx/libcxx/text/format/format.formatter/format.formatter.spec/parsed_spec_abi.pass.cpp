@@ -17,8 +17,11 @@
 #include <cuda/std/__format_>
 #include <cuda/std/cassert>
 #include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/cstring>
 #include <cuda/std/utility>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

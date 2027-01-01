@@ -13,6 +13,7 @@
 //   constexpr optional<T> make_optional(initializer_list<U> il, Args&&... args);
 
 #include <cuda/std/cassert>
+#include <cuda/std/initializer_list>
 // #include <cuda/std/memory>
 #include <cuda/std/optional>
 // #include <cuda/std/string>
