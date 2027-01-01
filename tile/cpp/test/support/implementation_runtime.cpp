@@ -441,9 +441,9 @@ extern "C" __device__ __constant__ unsigned long long cuda_coop_tile_resource_si
 };
 )CUDA";
   std::vector<uint64_t> expected;
-  if (!check(provider::compile_resource_query_to_sizes(
-               oracle, python_request.target().sm_arch, python_metadata.include_paths, 3, &expected, &error),
-             error.c_str())
+  const bool oracle_compiled = provider::compile_resource_query_to_sizes(
+    oracle, python_request.target().sm_arch, python_metadata.include_paths, 3, &expected, &error);
+  if (!check(oracle_compiled, error.c_str())
       || !check(expected.size() == 3 && estimate.static_smem_bytes == expected[0]
                   && estimate.scratch_alignment_bytes == expected[1] && estimate.temp_storage_bytes == expected[2],
                 "provider scratch disagrees with independent CUB layout"))
@@ -462,11 +462,9 @@ extern "C" __device__ __constant__ unsigned long long cuda_coop_tile_resource_si
   source = provider::replace_all(
     std::move(source), "%ADVERTISED_SCRATCH_ALIGNMENT%", std::to_string(estimate.scratch_alignment_bytes));
   std::vector<char> ltoir;
-  if (!check(
-        provider::compile_source_to_ltoir(
-          source, "probe_sum", python_request.target().sm_arch, 128, 2, python_metadata.include_paths, &ltoir, &error),
-        error.c_str())
-      || !check(!ltoir.empty(), "valid CUB source produced no LTO IR"))
+  const bool source_compiled = provider::compile_source_to_ltoir(
+    source, "probe_sum", python_request.target().sm_arch, 128, 2, python_metadata.include_paths, &ltoir, &error);
+  if (!check(source_compiled, error.c_str()) || !check(!ltoir.empty(), "valid CUB source produced no LTO IR"))
   {
     return 1;
   }
