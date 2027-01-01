@@ -168,7 +168,12 @@ html_static_path = ["_static"] if os.path.exists("_static") else []
 if os.path.exists("img"):
     html_static_path.append("img")
 
-html_js_files = ["deduplicate_toc.js"]
+html_js_files = [
+    "deduplicate_toc.js",
+    "search_scorer.js",
+    ("search_postprocess.js", {"defer": "defer"}),
+]
+html_css_files = ["search_custom.css"]
 
 html_title = "CUDA Core Compute Libraries"
 
