@@ -1,3 +1,8 @@
+if (NOT CUB_ENABLE_LAUNCH_NO_LAUNCHER)
+  # Benchmarks do not define lid variants; treat them as core-only artifacts.
+  return()
+endif()
+
 include(${CMAKE_SOURCE_DIR}/benchmarks/cmake/CCCLBenchmarkRegistry.cmake)
 
 cccl_get_nvbench_helper()
