@@ -15,15 +15,17 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_device.cuh>
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h>
-
+#include <cuda/buffer>
 #include <cuda/std/functional>
 
 #include <cstddef>
 
+#include "catch2_test_unique_by_key.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 using namespace cub;
 
@@ -45,66 +47,57 @@ struct my_policy_hub
 
 CUB_TEST("DispatchUniqueByKey::Dispatch: custom policy hub", "[select_unique_by_key][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using key_t    = int;
   using value_t  = int;
   using offset_t = int;
   using eq_op_t  = cuda::std::equal_to<>;
 
-  const c2h::host_vector<key_t> h_keys_in{1, 1, 2, 2, 2, 3, 1};
-  const c2h::host_vector<value_t> h_vals_in{10, 11, 20, 21, 22, 30, 40};
-  c2h::device_vector<key_t> d_keys_in   = h_keys_in;
-  c2h::device_vector<value_t> d_vals_in = h_vals_in;
-  c2h::device_vector<key_t> d_keys_out(h_keys_in.size());
-  c2h::device_vector<value_t> d_vals_out(h_vals_in.size());
-  c2h::device_vector<offset_t> d_num_selected(1);
+  const auto keys_in    = c2h::make_device_buffer<key_t>(stream, {1, 1, 2, 2, 2, 3, 1});
+  const auto vals_in    = c2h::make_device_buffer<value_t>(stream, {10, 11, 20, 21, 22, 30, 40});
+  auto keys_out         = c2h::make_device_buffer<key_t>(stream, keys_in.size(), cuda::no_init);
+  auto vals_out         = c2h::make_device_buffer<value_t>(stream, vals_in.size(), cuda::no_init);
+  auto num_selected_out = c2h::make_device_buffer<offset_t>(stream, 1, cuda::no_init);
 
-  c2h::host_vector<key_t> expected_keys;
-  c2h::host_vector<value_t> expected_vals;
-  for (std::size_t i = 0; i < h_keys_in.size(); ++i)
-  {
-    if (i == 0 || h_keys_in[i] != h_keys_in[i - 1])
-    {
-      expected_keys.push_back(h_keys_in[i]);
-      expected_vals.push_back(h_vals_in[i]);
-    }
-  }
+  const auto expected_keys = c2h::make_host_buffer<key_t>(stream, {1, 2, 3, 1});
+  const auto expected_vals = c2h::make_host_buffer<value_t>(stream, {10, 20, 30, 40});
 
   using policy_hub_t = my_policy_hub<key_t, value_t>;
   using dispatch_t =
-    DispatchUniqueByKey<key_t*, value_t*, key_t*, value_t*, offset_t*, eq_op_t, offset_t, policy_hub_t>;
+    DispatchUniqueByKey<const key_t*, const value_t*, key_t*, value_t*, offset_t*, eq_op_t, offset_t, policy_hub_t>;
 
-  size_t temp_size = 0;
+  std::size_t temp_size = 0;
   REQUIRE(
     cudaSuccess
     == dispatch_t::Dispatch(
       nullptr,
       temp_size,
-      thrust::raw_pointer_cast(d_keys_in.data()),
-      thrust::raw_pointer_cast(d_vals_in.data()),
-      thrust::raw_pointer_cast(d_keys_out.data()),
-      thrust::raw_pointer_cast(d_vals_out.data()),
-      thrust::raw_pointer_cast(d_num_selected.data()),
+      keys_in.data(),
+      vals_in.data(),
+      keys_out.data(),
+      vals_out.data(),
+      num_selected_out.data(),
       eq_op_t{},
-      static_cast<offset_t>(h_keys_in.size()),
-      /* stream */ nullptr));
-  c2h::device_vector<unsigned char> temp_storage(temp_size, thrust::no_init);
+      static_cast<offset_t>(keys_in.size()),
+      stream.get()));
+  auto temp_storage = c2h::make_device_buffer<unsigned char>(stream, temp_size, cuda::no_init);
   REQUIRE(
     cudaSuccess
     == dispatch_t::Dispatch(
-      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_storage.data(),
       temp_size,
-      thrust::raw_pointer_cast(d_keys_in.data()),
-      thrust::raw_pointer_cast(d_vals_in.data()),
-      thrust::raw_pointer_cast(d_keys_out.data()),
-      thrust::raw_pointer_cast(d_vals_out.data()),
-      thrust::raw_pointer_cast(d_num_selected.data()),
+      keys_in.data(),
+      vals_in.data(),
+      keys_out.data(),
+      vals_out.data(),
+      num_selected_out.data(),
       eq_op_t{},
-      static_cast<offset_t>(h_keys_in.size()),
-      /* stream */ nullptr));
+      static_cast<offset_t>(keys_in.size()),
+      stream.get()));
 
-  const auto num_selected = static_cast<std::size_t>(d_num_selected[0]);
-  d_keys_out.resize(num_selected);
-  d_vals_out.resize(num_selected);
-  REQUIRE(d_keys_out == expected_keys);
-  REQUIRE(d_vals_out == expected_vals);
+  const auto num_selected = static_cast<std::size_t>(c2h::read_single(stream, num_selected_out));
+  REQUIRE(num_selected == expected_keys.size());
+  require_unique_by_key_prefix(stream, keys_out, expected_keys, num_selected);
+  require_unique_by_key_prefix(stream, vals_out, expected_vals, num_selected);
 }

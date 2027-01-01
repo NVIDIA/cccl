@@ -16,9 +16,8 @@ struct stream_registry_factory_t;
 #include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 #include <cub/util_device.cuh> // IWYU pragma: keep
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h> // IWYU pragma: keep
-
+#include <cuda/__cccl_config>
+#include <cuda/buffer>
 #include <cuda/devices> // IWYU pragma: keep
 #include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator> // IWYU pragma: keep
@@ -32,12 +31,19 @@ struct stream_registry_factory_t;
 #include <cstdint> // IWYU pragma: keep
 #include <sstream> // IWYU pragma: keep
 
+#include <cuda_device_runtime_api.h>
+#include <cuda_runtime_api.h>
+#include <driver_types.h>
+
 #include "block_size_extracting_helpers.h" // IWYU pragma: keep
 #include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_device_select_common.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
+#include "catch2_test_unique_by_key.cuh"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector_generators.h> // IWYU pragma: keep
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSelect::UniqueByKey, device_select_unique_by_key);
 
@@ -48,6 +54,10 @@ DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSelect::UniqueByKey, device_select_unique_
 namespace stdexec = cuda::std::execution;
 
 #if TEST_LAUNCH == 0
+#  include <cuda/__functional/call_or.h>
+
+#  include <c2h/buffer_generators.cuh>
+#  include <c2h/custom_type.h>
 
 using block_size_check_t = block_size_extracting_op<cuda::std::equal_to<>>;
 
@@ -94,17 +104,6 @@ inline c2h::custom_type_t<c2h::equal_comparable_t> to_bound(const unsigned long 
   val.val = bound;
   return val;
 }
-template <typename EqualityOpT>
-struct project_first
-{
-  EqualityOpT equality_op;
-  template <typename Tuple>
-  __host__ __device__ bool operator()(const Tuple& lhs, const Tuple& rhs) const
-  {
-    return equality_op(cuda::std::get<0>(lhs), cuda::std::get<0>(rhs));
-  }
-};
-
 template <typename T>
 struct custom_equality_op
 {
@@ -119,86 +118,79 @@ CUB_TEST("DeviceSelect::UniqueByKey works with user provided memory and environm
          "[device][select_unique_by_key]",
          CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type     = int;
   using val_type = c2h::custom_type_t<c2h::equal_comparable_t>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> keys_in(num_items, thrust::default_init);
-  c2h::device_vector<val_type> vals_in(num_items, thrust::default_init);
-  c2h::device_vector<type> keys_out(num_items, thrust::default_init);
-  c2h::device_vector<val_type> vals_out(num_items, thrust::default_init);
-  c2h::gen(C2H_SEED(2), keys_in, to_bound<type>(0), to_bound<type>(42));
-  c2h::gen(C2H_SEED(1), vals_in);
+  auto keys_out       = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  auto vals_out       = c2h::make_device_buffer<val_type>(stream, num_items, cuda::no_init);
+  auto keys           = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items, to_bound<type>(0), to_bound<type>(42));
+  const auto& keys_in = keys.d_items;
+  auto values         = c2h::gen_buffers<val_type>(stream, C2H_SEED(1), num_items);
+  const auto& vals_in = values.d_items;
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
   size_t expected_allocation_size = 0;
   auto error                      = cub::DeviceSelect::UniqueByKey(
     static_cast<void*>(nullptr),
     expected_allocation_size,
-    keys_in.begin(),
-    vals_in.begin(),
-    keys_out.begin(),
-    vals_out.begin(),
-    d_first_num_selected_out,
+    keys_in.data(),
+    vals_in.data(),
+    keys_out.data(),
+    vals_out.data(),
+    num_selected_out.data(),
     num_items);
   REQUIRE(error == cudaSuccess);
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
-  void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
+  auto temp_storage = c2h::make_device_buffer<std::uint8_t>(stream, expected_allocation_size, cuda::no_init);
 
-  auto test_unique_by_key = [&](const auto& env) {
-    size_t num_bytes = 0;
-    error            = cub::DeviceSelect::UniqueByKey(
+  auto& reference_keys        = keys.h_items;
+  auto& reference_vals        = values.h_items;
+  const auto num_selected_std = compute_unique_by_key_reference(reference_keys, reference_vals);
+
+  // Capture the reference count by value to avoid a GCC 7 ICE in this generic lambda.
+  auto test_unique_by_key = [&, num_selected_std](const auto& env) {
+    const auto launch_stream = cuda::__call_or(cuda::get_stream, c2h::default_stream_ref(), env);
+    size_t num_bytes         = 0;
+    error                    = cub::DeviceSelect::UniqueByKey(
       static_cast<void*>(nullptr),
       num_bytes,
-      keys_in.begin(),
-      vals_in.begin(),
-      keys_out.begin(),
-      vals_out.begin(),
-      d_first_num_selected_out,
+      keys_in.data(),
+      vals_in.data(),
+      keys_out.data(),
+      vals_out.data(),
+      num_selected_out.data(),
       num_items,
       env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
     REQUIRE(expected_allocation_size == num_bytes);
 
     error = cub::DeviceSelect::UniqueByKey(
-      temp_storage,
+      temp_storage.data(),
       num_bytes,
-      keys_in.begin(),
-      vals_in.begin(),
-      keys_out.begin(),
-      vals_out.begin(),
-      d_first_num_selected_out,
+      keys_in.data(),
+      vals_in.data(),
+      keys_out.data(),
+      vals_out.data(),
+      num_selected_out.data(),
       num_items,
       env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-    // Ensure that we create the same output as std
-    c2h::host_vector<type> reference_keys     = keys_in;
-    c2h::host_vector<val_type> reference_vals = vals_in;
-    const auto zip_begin                      = cuda::make_zip_iterator(reference_keys.begin(), reference_vals.begin());
-    const auto zip_end                        = cuda::make_zip_iterator(reference_keys.end(), reference_vals.end());
-    const auto boundary =
-      std::unique(zip_begin, zip_end, project_first<cuda::std::equal_to<>>{cuda::std::equal_to<>{}});
-
-    keys_out.resize(num_selected_out[0]);
-    vals_out.resize(num_selected_out[0]);
-    reference_keys.resize(num_selected_out[0]);
-    reference_vals.resize(num_selected_out[0]);
-    REQUIRE(static_cast<int>(boundary - zip_begin) == num_selected_out[0]);
-    REQUIRE(reference_keys == keys_out);
-    REQUIRE(reference_vals == vals_out);
+    REQUIRE(num_selected_std == static_cast<std::size_t>(c2h::read_single(launch_stream, num_selected_out)));
+    require_unique_by_key_prefix(launch_stream, keys_out, reference_keys, num_selected_std);
+    require_unique_by_key_prefix(launch_stream, vals_out, reference_vals, num_selected_std);
   };
 
+  stream.sync();
   test_with_custom_streams(test_unique_by_key);
 }
 
@@ -206,21 +198,22 @@ CUB_TEST("DeviceSelect::UniqueByKey works with user provided operator, memory an
          "[device][select_unique_by_key]",
          CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type        = int;
   using custom_op_t = custom_equality_op<type>;
   using val_type    = c2h::custom_type_t<c2h::equal_comparable_t>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  c2h::device_vector<type> keys_in(num_items, thrust::default_init);
-  c2h::device_vector<val_type> vals_in(num_items, thrust::default_init);
-  c2h::device_vector<type> keys_out(num_items, thrust::default_init);
-  c2h::device_vector<val_type> vals_out(num_items, thrust::default_init);
-  c2h::gen(C2H_SEED(2), keys_in, to_bound<type>(0), to_bound<type>(42));
-  c2h::gen(C2H_SEED(1), vals_in);
+  auto keys_out       = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
+  auto vals_out       = c2h::make_device_buffer<val_type>(stream, num_items, cuda::no_init);
+  auto keys           = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items, to_bound<type>(0), to_bound<type>(42));
+  const auto& keys_in = keys.d_items;
+  auto values         = c2h::gen_buffers<val_type>(stream, C2H_SEED(1), num_items);
+  const auto& vals_in = values.d_items;
 
   // Needs to be device accessible
-  c2h::device_vector<int> num_selected_out(1, 0);
-  int* d_first_num_selected_out = thrust::raw_pointer_cast(num_selected_out.data());
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
 
   custom_op_t op{static_cast<type>(8)};
 
@@ -228,145 +221,140 @@ CUB_TEST("DeviceSelect::UniqueByKey works with user provided operator, memory an
   auto error                      = cub::DeviceSelect::UniqueByKey(
     static_cast<void*>(nullptr),
     expected_allocation_size,
-    keys_in.begin(),
-    vals_in.begin(),
-    keys_out.begin(),
-    vals_out.begin(),
-    d_first_num_selected_out,
+    keys_in.data(),
+    vals_in.data(),
+    keys_out.data(),
+    vals_out.data(),
+    num_selected_out.data(),
     num_items,
-    op);
+    op,
+    stream);
   REQUIRE(error == cudaSuccess);
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
-  void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
+  auto temp_storage = c2h::make_device_buffer<std::uint8_t>(stream, expected_allocation_size, cuda::no_init);
 
-  auto test_unique_by_key = [&](const auto& env) {
-    size_t num_bytes = 0;
-    error            = cub::DeviceSelect::UniqueByKey(
+  auto& reference_keys        = keys.h_items;
+  auto& reference_vals        = values.h_items;
+  const auto num_selected_std = compute_unique_by_key_reference(reference_keys, reference_vals, op);
+
+  // Capture the reference count by value to avoid a GCC 7 ICE in this generic lambda.
+  auto test_unique_by_key = [&, num_selected_std](const auto& env) {
+    const auto launch_stream = cuda::__call_or(cuda::get_stream, c2h::default_stream_ref(), env);
+    size_t num_bytes         = 0;
+    error                    = cub::DeviceSelect::UniqueByKey(
       static_cast<void*>(nullptr),
       num_bytes,
-      keys_in.begin(),
-      vals_in.begin(),
-      keys_out.begin(),
-      vals_out.begin(),
-      d_first_num_selected_out,
+      keys_in.data(),
+      vals_in.data(),
+      keys_out.data(),
+      vals_out.data(),
+      num_selected_out.data(),
       num_items,
       op,
       env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
     REQUIRE(expected_allocation_size == num_bytes);
 
     error = cub::DeviceSelect::UniqueByKey(
-      temp_storage,
+      temp_storage.data(),
       num_bytes,
-      keys_in.begin(),
-      vals_in.begin(),
-      keys_out.begin(),
-      vals_out.begin(),
-      d_first_num_selected_out,
+      keys_in.data(),
+      vals_in.data(),
+      keys_out.data(),
+      vals_out.data(),
+      num_selected_out.data(),
       num_items,
       op,
       env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
-    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-    // Ensure that we create the same output as std
-    c2h::host_vector<type> reference_keys     = keys_in;
-    c2h::host_vector<val_type> reference_vals = vals_in;
-    const auto zip_begin                      = cuda::make_zip_iterator(reference_keys.begin(), reference_vals.begin());
-    const auto zip_end                        = cuda::make_zip_iterator(reference_keys.end(), reference_vals.end());
-    const auto boundary                       = std::unique(zip_begin, zip_end, project_first<custom_op_t>{op});
-
-    keys_out.resize(num_selected_out[0]);
-    vals_out.resize(num_selected_out[0]);
-    reference_keys.resize(num_selected_out[0]);
-    reference_vals.resize(num_selected_out[0]);
-    REQUIRE(static_cast<int>(boundary - zip_begin) == num_selected_out[0]);
-    REQUIRE(reference_keys == keys_out);
-    REQUIRE(reference_vals == vals_out);
+    REQUIRE(num_selected_std == static_cast<std::size_t>(c2h::read_single(launch_stream, num_selected_out)));
+    require_unique_by_key_prefix(launch_stream, keys_out, reference_keys, num_selected_std);
+    require_unique_by_key_prefix(launch_stream, vals_out, reference_vals, num_selected_std);
   };
 
+  stream.sync();
   test_with_custom_streams(test_unique_by_key);
 }
 
 CUB_TEST_CASE("Device select unique_by_key works with default environment", "[select][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using value_t     = int;
   using num_items_t = int;
 
   const num_items_t num_items = 8;
-  auto d_keys_in              = c2h::device_vector<value_t>{0, 2, 2, 9, 5, 5, 5, 8};
-  auto d_values_in            = c2h::device_vector<value_t>{1, 2, 3, 4, 5, 6, 7, 8};
-  auto d_keys_out             = c2h::device_vector<value_t>(num_items);
-  auto d_values_out           = c2h::device_vector<value_t>(num_items);
-  auto d_num_selected         = c2h::device_vector<unsigned int>(1);
+  const auto d_keys_in        = c2h::make_device_buffer<value_t>(stream, {0, 2, 2, 9, 5, 5, 5, 8});
+  const auto d_values_in      = c2h::make_device_buffer<value_t>(stream, {1, 2, 3, 4, 5, 6, 7, 8});
+  auto d_keys_out             = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  auto d_values_out           = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  auto d_num_selected         = c2h::make_device_buffer<unsigned int>(stream, 1, cuda::no_init);
 
+  stream.sync();
   REQUIRE(
     cudaSuccess
     == cub::DeviceSelect::UniqueByKey(
-      d_keys_in.begin(),
-      d_values_in.begin(),
-      d_keys_out.begin(),
-      d_values_out.begin(),
-      d_num_selected.begin(),
-      num_items));
+      d_keys_in.data(), d_values_in.data(), d_keys_out.data(), d_values_out.data(), d_num_selected.data(), num_items));
 
-  const c2h::device_vector<value_t> expected_keys{0, 2, 9, 5, 8};
-  const c2h::device_vector<value_t> expected_values{1, 2, 4, 5, 8};
-  const c2h::device_vector<int> expected_num_selected{5};
+  const auto expected_keys   = c2h::make_host_buffer<value_t>(stream, {0, 2, 9, 5, 8});
+  const auto expected_values = c2h::make_host_buffer<value_t>(stream, {1, 2, 4, 5, 8});
 
-  REQUIRE(d_num_selected == expected_num_selected);
-  d_keys_out.resize(d_num_selected[0]);
-  d_values_out.resize(d_num_selected[0]);
-  REQUIRE(d_keys_out == expected_keys);
-  REQUIRE(d_values_out == expected_values);
+  REQUIRE(
+    static_cast<std::size_t>(c2h::read_single(c2h::default_stream_ref(), d_num_selected)) == expected_keys.size());
+
+  require_unique_by_key_prefix(c2h::default_stream_ref(), d_keys_out, expected_keys, expected_keys.size());
+  require_unique_by_key_prefix(c2h::default_stream_ref(), d_values_out, expected_values, expected_values.size());
 }
 
 CUB_TEST_CASE("Device select unique_by_key works with default environment and explicit env",
               "[select][device]",
               CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using value_t     = int;
   using num_items_t = int;
 
   const num_items_t num_items = 8;
-  auto d_keys_in              = c2h::device_vector<value_t>{0, 2, 2, 9, 5, 5, 5, 8};
-  auto d_values_in            = c2h::device_vector<value_t>{1, 2, 3, 4, 5, 6, 7, 8};
-  auto d_keys_out             = c2h::device_vector<value_t>(num_items);
-  auto d_values_out           = c2h::device_vector<value_t>(num_items);
-  auto d_num_selected         = c2h::device_vector<int>(1);
+  const auto d_keys_in        = c2h::make_device_buffer<value_t>(stream, {0, 2, 2, 9, 5, 5, 5, 8});
+  const auto d_values_in      = c2h::make_device_buffer<value_t>(stream, {1, 2, 3, 4, 5, 6, 7, 8});
+  auto d_keys_out             = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  auto d_values_out           = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  auto d_num_selected         = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
   auto env = stdexec::env{};
 
+  stream.sync();
   REQUIRE(
     cudaSuccess
     == cub::DeviceSelect::UniqueByKey(
-      d_keys_in.begin(),
-      d_values_in.begin(),
-      d_keys_out.begin(),
-      d_values_out.begin(),
-      d_num_selected.begin(),
+      d_keys_in.data(),
+      d_values_in.data(),
+      d_keys_out.data(),
+      d_values_out.data(),
+      d_num_selected.data(),
       num_items,
       env));
 
-  const c2h::device_vector<value_t> expected_keys{0, 2, 9, 5, 8};
-  const c2h::device_vector<value_t> expected_values{1, 2, 4, 5, 8};
-  const c2h::device_vector<int> expected_num_selected{5};
+  const auto expected_keys   = c2h::make_host_buffer<value_t>(stream, {0, 2, 9, 5, 8});
+  const auto expected_values = c2h::make_host_buffer<value_t>(stream, {1, 2, 4, 5, 8});
 
-  REQUIRE(d_num_selected == expected_num_selected);
-  d_keys_out.resize(d_num_selected[0]);
-  d_values_out.resize(d_num_selected[0]);
-  REQUIRE(d_keys_out == expected_keys);
-  REQUIRE(d_values_out == expected_values);
+  REQUIRE(
+    static_cast<std::size_t>(c2h::read_single(c2h::default_stream_ref(), d_num_selected)) == expected_keys.size());
+
+  require_unique_by_key_prefix(c2h::default_stream_ref(), d_keys_out, expected_keys, expected_keys.size());
+  require_unique_by_key_prefix(c2h::default_stream_ref(), d_values_out, expected_values, expected_values.size());
 }
 
 CUB_TEST_CASE("Device select unique_by_key default tuning chooses target block size", "[select][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using num_items_t = int;
   using key_t       = int;
   using value_t     = int;
@@ -379,44 +367,47 @@ CUB_TEST_CASE("Device select unique_by_key default tuning chooses target block s
   const auto target_block_size = selector_t{}(cc).threads_per_block;
 
   const num_items_t num_items = 1;
-  auto d_keys_in              = c2h::device_vector<key_t>{0};
-  auto d_keys_out             = c2h::device_vector<key_t>(1);
-  auto d_values_out           = c2h::device_vector<value_t>(1);
-  auto d_num_selected         = c2h::device_vector<unsigned int>(1);
-  auto d_block_size           = c2h::device_vector<unsigned int>(1);
-  const block_size_check_t equality_op{thrust::raw_pointer_cast(d_block_size.data())};
-  auto d_values_in = cuda::constant_iterator(value_t{1});
+  const auto d_keys_in        = c2h::make_device_buffer<key_t>(stream, {0});
+  auto d_keys_out             = c2h::make_device_buffer<key_t>(stream, 1, cuda::no_init);
+  auto d_values_out           = c2h::make_device_buffer<value_t>(stream, 1, cuda::no_init);
+  auto d_num_selected         = c2h::make_device_buffer<unsigned int>(stream, 1, cuda::no_init);
+  auto d_block_size           = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
+  const block_size_check_t equality_op{d_block_size.data()};
+  const auto d_values_in = cuda::constant_iterator(value_t{1});
 
+  stream.sync();
   REQUIRE(
     cudaSuccess
     == cub::DeviceSelect::UniqueByKey(
-      d_keys_in.begin(),
+      d_keys_in.data(),
       d_values_in,
-      d_keys_out.begin(),
-      d_values_out.begin(),
-      d_num_selected.begin(),
+      d_keys_out.data(),
+      d_values_out.data(),
+      d_num_selected.data(),
       num_items,
       equality_op));
 
-  REQUIRE(d_num_selected[0] == 1);
-  REQUIRE(d_keys_out[0] == key_t{0});
-  REQUIRE(d_values_out[0] == value_t{1});
-  REQUIRE(d_block_size[0] == static_cast<unsigned int>(target_block_size));
+  REQUIRE(c2h::read_single(c2h::default_stream_ref(), d_num_selected) == 1);
+  REQUIRE(c2h::read_single(c2h::default_stream_ref(), d_keys_out) == key_t{0});
+  REQUIRE(c2h::read_single(c2h::default_stream_ref(), d_values_out) == value_t{1});
+  REQUIRE(c2h::read_single(c2h::default_stream_ref(), d_block_size) == static_cast<unsigned int>(target_block_size));
 }
 
 #endif // TEST_LAUNCH == 0
 
 CUB_TEST("Device select unique_by_key uses environment", "[select][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using value_t     = int;
   using num_items_t = int;
 
   const num_items_t num_items = 10;
-  auto d_keys_in              = c2h::device_vector<value_t>{1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
-  auto d_values_in            = c2h::device_vector<value_t>{10, 11, 20, 21, 30, 31, 40, 41, 50, 51};
-  auto d_keys_out             = c2h::device_vector<value_t>(num_items);
-  auto d_values_out           = c2h::device_vector<value_t>(num_items);
-  auto d_num_selected         = c2h::device_vector<unsigned int>(1);
+  const auto d_keys_in        = c2h::make_device_buffer<value_t>(stream, {1, 1, 2, 2, 3, 3, 4, 4, 5, 5});
+  const auto d_values_in      = c2h::make_device_buffer<value_t>(stream, {10, 11, 20, 21, 30, 31, 40, 41, 50, 51});
+  auto d_keys_out             = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  auto d_values_out           = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  auto d_num_selected         = c2h::make_device_buffer<unsigned int>(stream, 1, cuda::no_init);
 
   size_t expected_bytes_allocated{};
   REQUIRE(
@@ -424,47 +415,48 @@ CUB_TEST("Device select unique_by_key uses environment", "[select][device]", CUB
     == cub::DeviceSelect::UniqueByKey(
       nullptr,
       expected_bytes_allocated,
-      d_keys_in.begin(),
-      d_values_in.begin(),
-      d_keys_out.begin(),
-      d_values_out.begin(),
-      d_num_selected.begin(),
-      num_items));
+      d_keys_in.data(),
+      d_values_in.data(),
+      d_keys_out.data(),
+      d_values_out.data(),
+      d_num_selected.data(),
+      num_items,
+      stream));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  auto env = stdexec::env{cuda::stream_ref{stream}, expected_allocation_size(expected_bytes_allocated)};
 
   device_select_unique_by_key(
-    d_keys_in.begin(),
-    d_values_in.begin(),
-    d_keys_out.begin(),
-    d_values_out.begin(),
-    d_num_selected.begin(),
+    d_keys_in.data(),
+    d_values_in.data(),
+    d_keys_out.data(),
+    d_values_out.data(),
+    d_num_selected.data(),
     num_items,
     ::cuda::std::equal_to<>{},
     env);
 
-  const c2h::device_vector<value_t> expected_keys{1, 2, 3, 4, 5};
-  const c2h::device_vector<value_t> expected_values{10, 20, 30, 40, 50};
-  const c2h::device_vector<int> expected_num_selected{5};
+  const auto expected_keys   = c2h::make_host_buffer<value_t>(stream, {1, 2, 3, 4, 5});
+  const auto expected_values = c2h::make_host_buffer<value_t>(stream, {10, 20, 30, 40, 50});
 
-  REQUIRE(d_num_selected == expected_num_selected);
-  d_keys_out.resize(d_num_selected[0]);
-  d_values_out.resize(d_num_selected[0]);
-  REQUIRE(d_keys_out == expected_keys);
-  REQUIRE(d_values_out == expected_values);
+  REQUIRE(static_cast<std::size_t>(c2h::read_single(stream, d_num_selected)) == expected_keys.size());
+
+  require_unique_by_key_prefix(stream, d_keys_out, expected_keys, expected_keys.size());
+  require_unique_by_key_prefix(stream, d_values_out, expected_values, expected_values.size());
 }
 
 CUB_TEST("Device select unique_by_key uses environment without equality_op", "[select][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using value_t     = int;
   using num_items_t = int;
 
   const num_items_t num_items = 10;
-  auto d_keys_in              = c2h::device_vector<value_t>{1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
-  auto d_values_in            = c2h::device_vector<value_t>{10, 11, 20, 21, 30, 31, 40, 41, 50, 51};
-  auto d_keys_out             = c2h::device_vector<value_t>(num_items);
-  auto d_values_out           = c2h::device_vector<value_t>(num_items);
-  auto d_num_selected         = c2h::device_vector<int>(1);
+  const auto d_keys_in        = c2h::make_device_buffer<value_t>(stream, {1, 1, 2, 2, 3, 3, 4, 4, 5, 5});
+  const auto d_values_in      = c2h::make_device_buffer<value_t>(stream, {10, 11, 20, 21, 30, 31, 40, 41, 50, 51});
+  auto d_keys_out             = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  auto d_values_out           = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  auto d_num_selected         = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
   size_t expected_bytes_allocated{};
   REQUIRE(
@@ -472,49 +464,41 @@ CUB_TEST("Device select unique_by_key uses environment without equality_op", "[s
     == cub::DeviceSelect::UniqueByKey(
       nullptr,
       expected_bytes_allocated,
-      d_keys_in.begin(),
-      d_values_in.begin(),
-      d_keys_out.begin(),
-      d_values_out.begin(),
-      d_num_selected.begin(),
-      num_items));
+      d_keys_in.data(),
+      d_values_in.data(),
+      d_keys_out.data(),
+      d_values_out.data(),
+      d_num_selected.data(),
+      num_items,
+      stream));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  auto env = stdexec::env{cuda::stream_ref{stream}, expected_allocation_size(expected_bytes_allocated)};
 
   device_select_unique_by_key(
-    d_keys_in.begin(),
-    d_values_in.begin(),
-    d_keys_out.begin(),
-    d_values_out.begin(),
-    d_num_selected.begin(),
-    num_items,
-    env);
+    d_keys_in.data(), d_values_in.data(), d_keys_out.data(), d_values_out.data(), d_num_selected.data(), num_items, env);
 
-  const c2h::device_vector<value_t> expected_keys{1, 2, 3, 4, 5};
-  const c2h::device_vector<value_t> expected_values{10, 20, 30, 40, 50};
-  const c2h::device_vector<int> expected_num_selected{5};
+  const auto expected_keys   = c2h::make_host_buffer<value_t>(stream, {1, 2, 3, 4, 5});
+  const auto expected_values = c2h::make_host_buffer<value_t>(stream, {10, 20, 30, 40, 50});
 
-  REQUIRE(d_num_selected == expected_num_selected);
-  d_keys_out.resize(d_num_selected[0]);
-  d_values_out.resize(d_num_selected[0]);
-  REQUIRE(d_keys_out == expected_keys);
-  REQUIRE(d_values_out == expected_values);
+  REQUIRE(static_cast<std::size_t>(c2h::read_single(stream, d_num_selected)) == expected_keys.size());
+
+  require_unique_by_key_prefix(stream, d_keys_out, expected_keys, expected_keys.size());
+  require_unique_by_key_prefix(stream, d_values_out, expected_values, expected_values.size());
 }
 
 CUB_TEST_CASE("Device select unique_by_key uses custom stream", "[select][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using value_t     = int;
   using num_items_t = int;
 
   const num_items_t num_items = 8;
-  auto d_keys_in              = c2h::device_vector<value_t>{0, 2, 2, 9, 5, 5, 5, 8};
-  auto d_values_in            = c2h::device_vector<value_t>{1, 2, 3, 4, 5, 6, 7, 8};
-  auto d_keys_out             = c2h::device_vector<value_t>(num_items);
-  auto d_values_out           = c2h::device_vector<value_t>(num_items);
-  auto d_num_selected         = c2h::device_vector<unsigned int>(1);
-
-  cudaStream_t custom_stream;
-  REQUIRE(cudaSuccess == cudaStreamCreate(&custom_stream));
+  const auto d_keys_in        = c2h::make_device_buffer<value_t>(stream, {0, 2, 2, 9, 5, 5, 5, 8});
+  const auto d_values_in      = c2h::make_device_buffer<value_t>(stream, {1, 2, 3, 4, 5, 6, 7, 8});
+  auto d_keys_out             = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  auto d_values_out           = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  auto d_num_selected         = c2h::make_device_buffer<unsigned int>(stream, 1, cuda::no_init);
 
   size_t expected_bytes_allocated{};
   REQUIRE(
@@ -522,39 +506,34 @@ CUB_TEST_CASE("Device select unique_by_key uses custom stream", "[select][device
     == cub::DeviceSelect::UniqueByKey(
       nullptr,
       expected_bytes_allocated,
-      d_keys_in.begin(),
-      d_values_in.begin(),
-      d_keys_out.begin(),
-      d_values_out.begin(),
-      d_num_selected.begin(),
-      num_items));
+      d_keys_in.data(),
+      d_values_in.data(),
+      d_keys_out.data(),
+      d_values_out.data(),
+      d_num_selected.data(),
+      num_items,
+      stream));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{stream}};
   auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   device_select_unique_by_key(
-    d_keys_in.begin(),
-    d_values_in.begin(),
-    d_keys_out.begin(),
-    d_values_out.begin(),
-    d_num_selected.begin(),
+    d_keys_in.data(),
+    d_values_in.data(),
+    d_keys_out.data(),
+    d_values_out.data(),
+    d_num_selected.data(),
     num_items,
     ::cuda::std::equal_to<>{},
     env);
 
-  REQUIRE(cudaSuccess == cudaStreamSynchronize(custom_stream));
+  const auto expected_keys   = c2h::make_host_buffer<value_t>(stream, {0, 2, 9, 5, 8});
+  const auto expected_values = c2h::make_host_buffer<value_t>(stream, {1, 2, 4, 5, 8});
 
-  const c2h::device_vector<value_t> expected_keys{0, 2, 9, 5, 8};
-  const c2h::device_vector<value_t> expected_values{1, 2, 4, 5, 8};
-  const c2h::device_vector<int> expected_num_selected{5};
+  REQUIRE(static_cast<std::size_t>(c2h::read_single(stream, d_num_selected)) == expected_keys.size());
 
-  REQUIRE(d_num_selected == expected_num_selected);
-  d_keys_out.resize(d_num_selected[0]);
-  d_values_out.resize(d_num_selected[0]);
-  REQUIRE(d_keys_out == expected_keys);
-  REQUIRE(d_values_out == expected_values);
-
-  REQUIRE(cudaSuccess == cudaStreamDestroy(custom_stream));
+  require_unique_by_key_prefix(stream, d_keys_out, expected_keys, expected_keys.size());
+  require_unique_by_key_prefix(stream, d_values_out, expected_values, expected_values.size());
 }
 
 #if TEST_LAUNCH != 1
@@ -578,30 +557,32 @@ using block_sizes =
 
 CUB_TEST("DeviceSelect::UniqueByKey can be tuned", "[select][device]", CUB_SMALL, block_sizes)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
-  auto d_keys_in                           = c2h::device_vector<int>{0, 0, 1, 1, 2, 2, 3, 3};
-  auto d_values_in                         = c2h::device_vector<int>{1, 2, 3, 4, 5, 6, 7, 8};
-  auto d_keys_out                          = c2h::device_vector<int>(8);
-  auto d_values_out                        = c2h::device_vector<int>(8);
-  auto d_num_selected                      = c2h::device_vector<unsigned int>(1);
-  auto d_block_size                        = c2h::device_vector<unsigned int>(1);
+  const auto d_keys_in                     = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 2, 2, 3, 3});
+  const auto d_values_in                   = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4, 5, 6, 7, 8});
+  auto d_keys_out                          = c2h::make_device_buffer<int>(stream, 8, cuda::no_init);
+  auto d_values_out                        = c2h::make_device_buffer<int>(stream, 8, cuda::no_init);
+  auto d_num_selected                      = c2h::make_device_buffer<unsigned int>(stream, 1, cuda::no_init);
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
 
   using eq_op_t = block_size_extracting_op<cuda::std::equal_to<>>;
-  const eq_op_t equality_op{thrust::raw_pointer_cast(d_block_size.data())};
+  const eq_op_t equality_op{d_block_size.data()};
 
-  auto env = cuda::execution::tune(unique_by_key_tuning<target_block_size>{});
+  auto env = stdexec::env{cuda::stream_ref{stream}, cuda::execution::tune(unique_by_key_tuning<target_block_size>{})};
 
   device_select_unique_by_key(
-    d_keys_in.begin(),
-    d_values_in.begin(),
-    d_keys_out.begin(),
-    d_values_out.begin(),
-    d_num_selected.begin(),
+    d_keys_in.data(),
+    d_values_in.data(),
+    d_keys_out.data(),
+    d_values_out.data(),
+    d_num_selected.data(),
     8,
     equality_op,
     env);
-  REQUIRE(d_num_selected[0] == 4);
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_num_selected) == 4);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 template <unsigned int BlockThreads>
@@ -617,45 +598,48 @@ struct unique_by_key_tuning_transform
 
 CUB_TEST("DeviceSelect::UniqueByKey tuning can be modified", "[select][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr unsigned int target_block_size = 96; // must be different from any value we use in production
-  auto d_keys_in                           = c2h::device_vector<int>{0, 0, 1, 1, 2, 2, 3, 3};
-  auto d_values_in                         = c2h::device_vector<int>{1, 2, 3, 4, 5, 6, 7, 8};
-  auto d_keys_out                          = c2h::device_vector<int>(8);
-  auto d_values_out                        = c2h::device_vector<int>(8);
-  auto d_num_selected                      = c2h::device_vector<unsigned int>(1, thrust::no_init);
-  auto d_block_size                        = c2h::device_vector<unsigned int>(1);
+  const auto d_keys_in                     = c2h::make_device_buffer<int>(stream, {0, 0, 1, 1, 2, 2, 3, 3});
+  const auto d_values_in                   = c2h::make_device_buffer<int>(stream, {1, 2, 3, 4, 5, 6, 7, 8});
+  auto d_keys_out                          = c2h::make_device_buffer<int>(stream, 8, cuda::no_init);
+  auto d_values_out                        = c2h::make_device_buffer<int>(stream, 8, cuda::no_init);
+  auto d_num_selected                      = c2h::make_device_buffer<unsigned int>(stream, 1, cuda::no_init);
+  auto d_block_size                        = c2h::make_device_buffer<unsigned int>(stream, 1, 0u);
 
   using eq_op_t = block_size_extracting_op<cuda::std::equal_to<>>;
-  const eq_op_t equality_op{thrust::raw_pointer_cast(d_block_size.data())};
+  const eq_op_t equality_op{d_block_size.data()};
 
   {
     device_select_unique_by_key(
-      d_keys_in.begin(),
-      d_values_in.begin(),
-      d_keys_out.begin(),
-      d_values_out.begin(),
-      d_num_selected.begin(),
+      d_keys_in.data(),
+      d_values_in.data(),
+      d_keys_out.data(),
+      d_values_out.data(),
+      d_num_selected.data(),
       8,
       equality_op,
-      cuda::std::execution::env<>{});
-    const unsigned int default_block_size = d_block_size[0];
+      stdexec::env{cuda::stream_ref{stream}});
+    const unsigned int default_block_size = c2h::read_single(stream, d_block_size);
     REQUIRE(default_block_size != target_block_size);
-    d_block_size[0] = 0u;
+    c2h::fill(stream, d_block_size, 0u);
   }
 
-  auto env = cuda::execution::tune(unique_by_key_tuning_transform<target_block_size>{});
+  auto env =
+    stdexec::env{cuda::stream_ref{stream}, cuda::execution::tune(unique_by_key_tuning_transform<target_block_size>{})};
 
   device_select_unique_by_key(
-    d_keys_in.begin(),
-    d_values_in.begin(),
-    d_keys_out.begin(),
-    d_values_out.begin(),
-    d_num_selected.begin(),
+    d_keys_in.data(),
+    d_values_in.data(),
+    d_keys_out.data(),
+    d_values_out.data(),
+    d_num_selected.data(),
     8,
     equality_op,
     env);
-  REQUIRE(d_num_selected[0] == 4);
-  REQUIRE(d_block_size[0] == target_block_size);
+  REQUIRE(c2h::read_single(stream, d_num_selected) == 4);
+  REQUIRE(c2h::read_single(stream, d_block_size) == target_block_size);
 }
 
 #  if _CCCL_COMPILER(GCC, >=, 8) // gcc 7 cannot preserve constexpr-ness from p1 to p2
