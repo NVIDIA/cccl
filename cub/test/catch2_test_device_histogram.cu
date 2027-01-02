@@ -1303,3 +1303,85 @@ CUB_TEST("DeviceHistogram::HistogramEven byte samples",
     REQUIRE(expected[channel] == d_histogram[channel]);
   }
 }
+
+// A negative sample is below every unsigned level and must not be counted. It used to be converted to the level type
+// (HistogramRange) or to the common type of sample and level (HistogramEven), which wrapped it into the last bin.
+CUB_TEST_LIST("DeviceHistogram::Histogram* negative samples with unsigned levels",
+              "[histogram][device]",
+              CUB_SMALL,
+              int8_t,
+              int16_t,
+              int32_t)
+{
+  using sample_t                 = TestType;
+  const sample_t h_samples[]     = {-6, -1, 5, 120};
+  auto d_samples                 = c2h::device_vector<sample_t>(cs::begin(h_samples), cs::end(h_samples));
+  const auto* const d_sample_ptr = thrust::raw_pointer_cast(d_samples.data());
+
+  SECTION("HistogramEven")
+  {
+    constexpr int num_bins         = 4;
+    constexpr uint32_t lower_level = 0;
+    constexpr uint32_t upper_level = cs::numeric_limits<uint32_t>::max();
+    auto d_histogram               = c2h::device_vector<int>(num_bins);
+    histogram_even(
+      d_sample_ptr,
+      thrust::raw_pointer_cast(d_histogram.data()),
+      num_bins + 1,
+      lower_level,
+      upper_level,
+      static_cast<int>(d_samples.size()));
+    CHECK(d_histogram == c2h::host_vector<int>{2, 0, 0, 0});
+  }
+
+  SECTION("HistogramRange")
+  {
+    const uint8_t h_levels[] = {0, 100, 200, 255};
+    auto d_levels            = c2h::device_vector<uint8_t>(cs::begin(h_levels), cs::end(h_levels));
+    auto d_histogram         = c2h::device_vector<int>(3);
+    histogram_range(
+      d_sample_ptr,
+      thrust::raw_pointer_cast(d_histogram.data()),
+      static_cast<int>(d_levels.size()),
+      thrust::raw_pointer_cast(d_levels.data()),
+      static_cast<int>(d_samples.size()));
+    CHECK(d_histogram == c2h::host_vector<int>{1, 1, 0});
+  }
+}
+
+// A sample above the largest value of the level type is above every level and must not be counted. It used to be
+// converted to the level type, which wrapped it into a bin.
+CUB_TEST("DeviceHistogram::HistogramRange samples above the level type's range", "[histogram_range][device]", CUB_SMALL)
+{
+  SECTION("signed samples, unsigned levels")
+  {
+    const int16_t h_samples[] = {5, 300};
+    const uint8_t h_levels[]  = {0, 100, 200, 255};
+    auto d_samples            = c2h::device_vector<int16_t>(cs::begin(h_samples), cs::end(h_samples));
+    auto d_levels             = c2h::device_vector<uint8_t>(cs::begin(h_levels), cs::end(h_levels));
+    auto d_histogram          = c2h::device_vector<int>(3);
+    histogram_range(
+      thrust::raw_pointer_cast(d_samples.data()),
+      thrust::raw_pointer_cast(d_histogram.data()),
+      static_cast<int>(d_levels.size()),
+      thrust::raw_pointer_cast(d_levels.data()),
+      static_cast<int>(d_samples.size()));
+    CHECK(d_histogram == c2h::host_vector<int>{1, 0, 0});
+  }
+
+  SECTION("unsigned samples, signed levels")
+  {
+    const uint8_t h_samples[] = {5, 250};
+    const int8_t h_levels[]   = {-10, 0, 10};
+    auto d_samples            = c2h::device_vector<uint8_t>(cs::begin(h_samples), cs::end(h_samples));
+    auto d_levels             = c2h::device_vector<int8_t>(cs::begin(h_levels), cs::end(h_levels));
+    auto d_histogram          = c2h::device_vector<int>(2);
+    histogram_range(
+      thrust::raw_pointer_cast(d_samples.data()),
+      thrust::raw_pointer_cast(d_histogram.data()),
+      static_cast<int>(d_levels.size()),
+      thrust::raw_pointer_cast(d_levels.data()),
+      static_cast<int>(d_samples.size()));
+    CHECK(d_histogram == c2h::host_vector<int>{0, 1});
+  }
+}
