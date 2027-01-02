@@ -3,7 +3,10 @@
 
 #include <cub/thread/thread_load.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/memory.h>
+
+#include <cuda/memory>
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
@@ -99,4 +102,45 @@ CUB_TEST("ThreadLoad loads types aligned to 32 bytes", "[thread][load]", CUB_SMA
       REQUIRE(h_output[i].values[j] == (8 * i) + j);
     }
   }
+}
+
+// Fails a REQUIRE in its copy constructor if the object it is copied from is misaligned
+struct alignas(64) alignment_checking
+{
+  int values[16];
+
+  alignment_checking() = default;
+
+  __host__ __device__ alignment_checking(const alignment_checking& other)
+  {
+    REQUIRE(cuda::is_aligned(&other, alignof(alignment_checking)));
+    for (int i = 0; i < 16; i++)
+    {
+      values[i] = other.values[i];
+    }
+  }
+
+  alignment_checking& operator=(const alignment_checking&) = default;
+};
+
+template <cub::CacheLoadModifier Modifier>
+__global__ void thread_load_alignment_kernel(const alignment_checking* input, int* output)
+{
+  output[threadIdx.x] = cub::ThreadLoad<Modifier>(input + threadIdx.x).values[0];
+}
+
+// ThreadLoad copies the loaded T out of an array of smaller words, which must be aligned like T. The copy constructor
+// of alignment_checking takes the address of the words, so they live in local memory where the alignment is visible.
+CUB_TEST("ThreadLoad copies over-aligned types from aligned storage", "[thread][load]", CUB_SMALL, modifiers)
+{
+  constexpr auto modifier = c2h::get<0, TestType>::value;
+  constexpr int num_items = 128;
+
+  const c2h::device_vector<alignment_checking> d_input(num_items);
+  c2h::device_vector<int> d_output(num_items, thrust::no_init);
+
+  thread_load_alignment_kernel<modifier>
+    <<<1, num_items>>>(thrust::raw_pointer_cast(d_input.data()), thrust::raw_pointer_cast(d_output.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 }
