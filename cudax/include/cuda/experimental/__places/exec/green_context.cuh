@@ -417,6 +417,12 @@ UNITTEST("green context data_place equality")
   EXPECT(!dp0a.is_device());
   EXPECT(dev0.is_resolved());
   EXPECT(dev0.is_device());
+
+  // The ordinal index loses the green context identity.
+  EXPECT(!dp0a.is_canonical());
+  EXPECT(to_index(dp0a) == to_index(dp1));
+  EXPECT(to_index(dp0a) == to_index(dev0));
+  EXPECT(from_index(to_index(dp0a)) == dev0);
 };
 
 UNITTEST("green context data_place to_string distinguishes contexts on the same device")
