@@ -184,6 +184,31 @@ TEST_CASE("TestVectorAllocatorConstructorsDevice", "[vector_allocators]")
 }
 
 template <typename Vector>
+void test_vector_allocator_fill_assign()
+{
+  using Alloc = typename Vector::allocator_type;
+  const Alloc alloc1(1);
+
+  Vector v(2, alloc1);
+  Alloc::last_allocated = 0;
+
+  v.assign(10, 17); // 10 > capacity()
+  REQUIRE(v == std::vector<int>(10, 17));
+  REQUIRE(v.get_allocator() == alloc1);
+  REQUIRE(Alloc::last_allocated == 1);
+}
+
+TEST_CASE("TestVectorAllocatorFillAssignHost", "[vector_allocators]")
+{
+  test_vector_allocator_fill_assign<host_vector>();
+}
+
+TEST_CASE("TestVectorAllocatorFillAssignDevice", "[vector_allocators]")
+{
+  test_vector_allocator_fill_assign<device_vector>();
+}
+
+template <typename Vector>
 void test_vector_allocator_propagate_on_copy_assignment()
 {
   REQUIRE(cuda::std::allocator_traits<typename Vector::allocator_type>::propagate_on_container_copy_assignment::value);

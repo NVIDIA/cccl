@@ -1058,9 +1058,7 @@ _CCCL_HOST_API void vector_base<T, Alloc>::fill_assign(size_type n, const T& x)
 {
   if (n > capacity())
   {
-    // XXX we should also include a copy of the allocator:
-    // vector_base<T,Alloc> temp(n, x, get_allocator());
-    vector_base<T, Alloc> temp(n, x);
+    vector_base<T, Alloc> temp(n, x, get_allocator());
     temp.swap(*this);
   } // end if
   else if (n > size())
