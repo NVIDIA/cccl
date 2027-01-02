@@ -97,6 +97,15 @@ def test_logical_group_contract(width, kind, algorithm, exhaustive):
         assert not _rendering.bundle_scratch_layout_probes([request])
 
 
+def test_nested_transpose_scratch():
+    group = this_warp().group_by(16).group_by(8).group_by(4)
+    request = _request(4, group=group, algorithm="transpose")
+    assert request.plan.resolved_group.groups_per_parent == 2
+    assert request.plan.topology.instances == request.group_instances == 16
+    assert request.plan.temp_storage.instances == 16
+    assert _load_store._required_static_elements(request) == 128
+
+
 @pytest.mark.parametrize("width", _WIDTHS)
 def test_subgroup_tile_bounds(width):
     """Limit valid_items to one tile while keeping each group's fixed stride.

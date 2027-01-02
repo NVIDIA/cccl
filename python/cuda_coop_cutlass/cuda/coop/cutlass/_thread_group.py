@@ -39,7 +39,7 @@ that the function does not accept.
 
    * - Primitive
      - ``this_block()``
-     - ``this_warp()``, ``this_warp().group_by(n)``
+     - ``this_warp()`` or a group of lanes
    * - ``load``, ``store``
      - ``cub::BlockLoad``, ``cub::BlockStore``
      - ``cub::WarpLoad``, ``cub::WarpStore``
@@ -97,7 +97,9 @@ These rules hold for block and warp primitives:
   ``topk`` functions and
   the two ``run_length_decode`` functions take one-dimensional blocks only.
 * A warp group needs a block whose size is a multiple of 32, so that every
-  warp is complete.
+  warp is complete. Where a primitive takes ``this_warp().group_by(n)``,
+  it also takes nested groups of the same width that cover the warp.
+  See :meth:`~cuda.coop.cutlass.ThreadGroup.group_by` for partial groups.
 * Each group works on its own :term:`tile`. Load and Store place the tiles
   of a block's warps, or of its groups of lanes, one after another. In a
   kernel with more than one block, pass Load and Store an ``offset``
@@ -123,8 +125,8 @@ Here a block, a warp and a group of lanes answer them:
 ``rank`` is where this thread, or its warp, sits in the group, and ``count``
 is how many the group holds. For a level outside the group, ``rank`` is
 where the group sits in that level, and ``count`` is how many such groups
-the level holds. A group made with ``group_by`` takes the levels up to the
-group it splits: ``"thread"`` and ``"warp"`` for a group of lanes. A query
+the level holds. For a group of lanes, pass the parent group to ask where
+the child sits in it. See :ref:`the example <coop-nested-lanes>`. A query
 at the ``"grid"`` level needs a launch that states the grid size with
 constants, as it does the block size.
 
@@ -145,7 +147,7 @@ ask.
      - Block barrier
    * - ``this_warp()``
      - Warp barrier, ``__syncwarp()``
-   * - ``this_warp().group_by(n)``
+   * - A group of lanes
      - Warp barrier for the lanes of that group
    * - ``this_cluster()``
      - Cluster barrier on targets that have one, from ``sm_90``. Block
@@ -185,7 +187,7 @@ class ThreadGroup(PlanningThreadGroup):
 
     A kernel gets one from :func:`cuda.coop.cutlass.this_block`,
     :func:`cuda.coop.cutlass.this_warp` or another ``this_`` function, and
-    splits a warp or a block with
+    splits a warp, a group of lanes or a block with
     :meth:`~cuda.coop.cutlass.ThreadGroup.group_by`. Creating a group emits
     no code. A primitive or one of the methods below does.
     """
@@ -195,11 +197,13 @@ class ThreadGroup(PlanningThreadGroup):
 
         Parameters
         ----------
-        level : str, optional
+        level : str or ThreadGroup, optional
             ``"thread"`` (the default), ``"warp"``, ``"block"``,
             ``"cluster"`` or ``"grid"``. ``"gpu_thread"`` also means
             ``"thread"``. ``"grid"`` needs a launch that states the grid
-            size with constants.
+            size with constants. For a group of lanes, you can also pass
+            its immediate parent. See
+            :meth:`~cuda.coop.cutlass.ThreadGroup.group_by`.
 
         Returns
         -------
@@ -225,8 +229,8 @@ class ThreadGroup(PlanningThreadGroup):
 
         Parameters
         ----------
-        level : str, optional
-            A level name, as for
+        level : str or ThreadGroup, optional
+            A level name or parent, as for
             :meth:`~cuda.coop.cutlass.ThreadGroup.rank`.
 
         Returns
@@ -253,8 +257,8 @@ class ThreadGroup(PlanningThreadGroup):
             CUTLASS type such as ``cutlass.Int32``, a NumPy integer type, or
             Python ``int``, which means ``Int32``. ``None`` keeps the
             default of :meth:`~cuda.coop.cutlass.ThreadGroup.rank`.
-        level : str, optional
-            A level name, as for
+        level : str or ThreadGroup, optional
+            A level name or parent, as for
             :meth:`~cuda.coop.cutlass.ThreadGroup.rank`.
 
         Returns
@@ -277,8 +281,8 @@ class ThreadGroup(PlanningThreadGroup):
         dtype : type, optional
             An integer type, as for
             :meth:`~cuda.coop.cutlass.ThreadGroup.rank_as`.
-        level : str, optional
-            A level name, as for
+        level : str or ThreadGroup, optional
+            A level name or parent, as for
             :meth:`~cuda.coop.cutlass.ThreadGroup.rank`.
 
         Returns
@@ -326,15 +330,14 @@ class ThreadGroup(PlanningThreadGroup):
         Returns
         -------
         cutlass.Uint8
-            One for every thread, except in a group made with
-            ``group_by(count, exhaustive=False)``, where the lanes or warps
-            left over get zero.
+            Zero for a lane or warp left out by any split on the way to
+            this group. One for every other thread.
 
         Notes
         -----
-        For a group made with ``exhaustive=False``, call its primitives
-        inside ``if group.is_member():``, so that the threads left over skip
-        them. A left-over thread's ``rank`` in the group means nothing.
+        If any split can leave threads out, guard calls with
+        ``if group.is_member():`` on the final group. This includes calls
+        to ``sync``. Only members have a rank.
         :meth:`~cuda.coop.cutlass.ThreadGroup.group_by` has an example.
         """
         from ._lowering._thread_group import provider_group_membership

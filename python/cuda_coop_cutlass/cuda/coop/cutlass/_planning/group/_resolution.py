@@ -72,7 +72,7 @@ def resolve_thread_group(
     The group's own level determines how much hierarchy an operation needs.
     ``through_level`` can request more, for example when a group query asks
     for a count at an enclosing level. A mapped group needs the dimensions
-    of its physical parent.
+    of its enclosing physical warp or block.
 
     Exact dimensions remain distinct from upper bounds. Cluster and grid
     resolution require verified cluster-launch state. A verified non-cluster
@@ -266,8 +266,11 @@ def resolve_thread_group(
         )
     if group.mapping is not None:
         parent_units = (
-            32 if group.kind == "threads_within_warp" else block_threads // 32
+            group.parent_unit_count
+            if group.kind == "threads_within_warp"
+            else block_threads // 32
         )
+        assert parent_units is not None
         if group.mapping.count > parent_units:
             return _resolution_failure(
                 group,

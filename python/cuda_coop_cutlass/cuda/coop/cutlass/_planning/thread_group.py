@@ -337,7 +337,7 @@ Hierarchy = ThreadHierarchy
 
 @dataclass(frozen=True)
 class GroupByMapping:
-    """Describe a static partition of a physical warp or block.
+    """Describe a static partition of a warp, a group of lanes or a block.
 
     ``ThreadGroup.group_by`` creates this record. A warp partitions into
     sets of threads; a block partitions into sets of complete physical
@@ -349,8 +349,8 @@ class GroupByMapping:
     unit : str
         Unit placed in each subgroup: ``thread`` or ``warp``.
     parent : str
-        Physical parent level: ``warp`` or ``block``. ``ThreadGroup`` checks
-        that it matches the selected unit and mapped group kind.
+        Immediate parent kind. ``ThreadGroup`` checks that it matches the
+        selected unit and mapped group kind.
     count : int
         Positive number of units in one subgroup, known during compilation.
     exhaustive : bool
@@ -373,8 +373,8 @@ class GroupByMapping:
 
         if self.unit not in {"thread", "warp"}:
             raise ValueError("GroupByMapping unit must be thread or warp")
-        if self.parent not in {"warp", "block"}:
-            raise ValueError("GroupByMapping parent must be warp or block")
+        if self.parent not in {"warp", "threads_within_warp", "block"}:
+            raise ValueError("GroupByMapping requires a warp, lanes or block")
         if not isinstance(self.count, int) or isinstance(self.count, bool):
             raise TypeError("GroupByMapping count must be a static integer")
         if self.count <= 0:
@@ -402,8 +402,7 @@ class GroupByMapping:
 
 
 def _validate_mapped_group_extent(
-    kind: str,
-    hierarchy: ThreadHierarchy,
+    parent: ThreadGroup,
     mapping: GroupByMapping,
 ) -> None:
     """Check a partition against the parent dimensions already known.
@@ -411,19 +410,22 @@ def _validate_mapped_group_extent(
     Mapped groups require complete physical warps. Their count cannot exceed
     the parent's units, and an exhaustive count must divide those units.
     For a block with an unknown size, defer these extent checks to launch
-    resolution. A warp's 32-thread extent is already known.
+    resolution. Lane groups always have a known extent.
     """
 
-    block_threads = hierarchy.block_thread_count
+    block_threads = parent.hierarchy.block_thread_count
     if block_threads is not None and block_threads % 32 != 0:
         raise ValueError(
             "mapped group_by requires an enclosing block "
             "composed of complete warps"
         )
-    if kind == "threads_within_warp":
-        parent_units = 32
+    if mapping.unit == "thread":
+        parent_units = parent.group_thread_count
         if mapping.count > parent_units:
-            raise ValueError("warp group_by count cannot exceed 32 threads")
+            raise ValueError(
+                f"{parent.kind} group_by count cannot exceed "
+                f"{parent_units} threads"
+            )
     else:
         if block_threads is None:
             return
@@ -456,7 +458,7 @@ class ThreadGroup:
     def __post_init__(self) -> None:
         """Check that the kind, parent, and partition describe one group.
 
-        Mapped groups must use the expected physical parent and the same
+        Mapped groups must use a compatible parent and the same
         hierarchy. Physical groups carry no mapping metadata. Known dimensions
         also let construction reject impossible partition sizes early.
         """
@@ -479,18 +481,16 @@ class ThreadGroup:
                 )
             if not isinstance(self.mapping, GroupByMapping):
                 raise TypeError("mapped ThreadGroup requires GroupByMapping")
-            expected_parent = (
-                "warp" if kind == "threads_within_warp" else "block"
-            )
-            expected_unit = (
-                "thread" if kind == "threads_within_warp" else "warp"
-            )
-            if self.parent.kind != expected_parent:
-                raise ValueError(
-                    f"{kind} requires a physical {expected_parent} parent"
-                )
+            if kind == "threads_within_warp":
+                expected_unit = "thread"
+                if self.parent.kind not in {"warp", "threads_within_warp"}:
+                    raise ValueError(f"{kind} requires a warp or lane group")
+            else:
+                expected_unit = "warp"
+                if self.parent.kind != "block":
+                    raise ValueError(f"{kind} requires a physical block parent")
             if (
-                self.mapping.parent != expected_parent
+                self.mapping.parent != self.parent.kind
                 or self.mapping.unit != expected_unit
             ):
                 raise ValueError(
@@ -500,7 +500,7 @@ class ThreadGroup:
                 raise ValueError(
                     "mapped ThreadGroup hierarchy must match its parent"
                 )
-            _validate_mapped_group_extent(kind, hierarchy, self.mapping)
+            _validate_mapped_group_extent(self.parent, self.mapping)
         elif self.parent is not None or self.mapping is not None:
             raise ValueError(
                 "physical ThreadGroup cannot carry mapping metadata"
@@ -586,7 +586,7 @@ class ThreadGroup:
     def is_static(self) -> bool:
         """Return whether the hierarchy has the extents this group needs.
 
-        Mapped groups use their physical parent's result. A known subgroup
+        Mapped groups use their parent's result. A known subgroup
         size alone does not supply an unknown enclosing block shape.
         """
 
@@ -599,13 +599,14 @@ class ThreadGroup:
     def parent_unit_count(self) -> int | None:
         """Return the parent's known unit count for a mapped group.
 
-        A warp parent has 32 thread units. A block parent has one unit per
+        A lane group has one unit per thread. A block parent has one unit per
         complete physical warp. Return ``None`` for a physical group or an
         unknown parent count.
         """
 
         if self.kind == "threads_within_warp":
-            return 32
+            assert self.parent is not None
+            return self.parent.group_thread_count
         if self.kind == "warps_within_block":
             hierarchy = self.hierarchy
             assert hierarchy is not None
@@ -617,7 +618,7 @@ class ThreadGroup:
 
     @property
     def groups_per_parent(self) -> int | None:
-        """Count complete mapped subgroups within one physical parent.
+        """Count complete mapped subgroups within the immediate parent.
 
         Exclude any remainder allowed by a non-exhaustive mapping. Return
         ``None`` when the group is physical or its parent count is unknown.
@@ -634,7 +635,7 @@ class ThreadGroup:
     def remainder_count(self) -> int | None:
         """Count parent units left outside complete mapped subgroups.
 
-        The unit is a thread for a warp parent and a warp for a block parent.
+        The unit is a warp for a block parent and a thread otherwise.
         Return ``None`` for a physical group or an unknown parent count.
         """
 
@@ -647,7 +648,7 @@ class ThreadGroup:
 
     @property
     def complete_membership(self) -> bool | None:
-        """Report whether the mapping covers all units of its physical parent.
+        """Report whether every split covers all units of its parent.
 
         Return ``None`` until a mapped parent's unit count is known. Physical
         groups return true because no mapping excludes members. Execution can
@@ -659,7 +660,8 @@ class ThreadGroup:
         remainder = self.remainder_count
         if remainder is None:
             return None
-        return remainder == 0
+        assert self.parent is not None
+        return remainder == 0 and self.parent.complete_membership
 
     @property
     def symbol_suffix(self) -> str:
@@ -668,6 +670,9 @@ class ThreadGroup:
         if self.mapping is None:
             return f"{self.kind}_{self.hierarchy.symbol_suffix}"  # type: ignore[union-attr]
         mode = "all" if self.mapping.exhaustive else "partial"
+        assert self.parent is not None
+        if self.parent.mapping is not None:
+            return f"{self.parent.symbol_suffix}_by_{self.mapping.count}_{mode}"
         return (
             f"{self.kind}_{self.mapping.count}_{mode}_"
             f"{self.hierarchy.symbol_suffix}"  # type: ignore[union-attr]
@@ -706,7 +711,7 @@ class ThreadGroup:
 
         Resolvers attach launch dimensions; ``this_grid`` changes only
         the source label. Keep the concrete backend type. For a mapped group,
-        give its physical parent the same hierarchy so both descriptions stay
+        give all its parents the same hierarchy so the descriptions stay
         consistent. Construction rechecks the mapping against known dimensions.
         """
 
@@ -730,40 +735,48 @@ class ThreadGroup:
         *,
         exhaustive: bool = True,
     ) -> _ThreadGroupT:
-        """Split a warp into groups of lanes, or a block into groups of warps.
+        """Split a warp or lane group into smaller groups, or group whole warps.
 
         Parameters
         ----------
         count : int
-            A Python integer. On ``this_warp()`` it is the number of
-            neighboring lanes in each group, at most 32. On ``this_block()``
-            it is the number of neighboring warps in each group, so
+            A positive Python integer. On a warp or group of lanes it is
+            the number of neighboring lanes in each child, up to the size
+            of the parent. On ``this_block()`` it is the number of
+            neighboring warps in each group, so
             ``this_block().group_by(2)`` is a group of 64 threads.
         exhaustive : bool, optional
-            With the default ``True``, ``count`` must divide the 32 lanes of
-            the warp, or the number of warps in the block. With ``False``,
-            the lanes or warps left over at the end belong to no group, and
+            With the default ``True``, ``count`` must divide the number of
+            lanes or warps in each parent. With ``False``, the lanes or
+            warps left over in each parent belong to no child.
             :meth:`~cuda.coop.cutlass.ThreadGroup.is_member` tells a thread
-            whether it is in one.
+            whether it belongs to the child.
 
         Returns
         -------
         cuda.coop.cutlass.ThreadGroup
-            The calling thread's group. It cannot be split again.
+            The calling thread's group. A group of lanes can split again.
 
         Notes
         -----
-        The block size must be a multiple of 32. Primitives accept groups of
-        1, 2, 4, 8, 16 or 32 lanes, which CUB calls logical warps.
-        :func:`cuda.coop.cutlass.reduce` and :func:`cuda.coop.cutlass.sum`
-        also accept 17 to 31 lanes, made with ``exhaustive=False``. A group
-        of warps answers ``rank``, ``count`` and ``is_member``. Primitives
-        do not take one, and it has no ``sync``.
+        The block size must be a multiple of 32. Each split starts at
+        rank zero in each parent. For ``child = parent.group_by(4)`` on
+        lanes, ``child.rank()`` is the lane's position in its group of four.
+        ``child.rank(parent)`` is the child's position in its parent.
+        ``child.count(parent)`` counts the complete groups in that parent.
+        Pass the same parent object that made the child. When the parent
+        is a physical warp, ``"warp"`` also works. A query that skips a
+        parent is rejected. See :ref:`the nested example <coop-nested-lanes>`.
 
-        On a group of lanes, ``rank`` and ``count`` take the levels
-        ``"thread"`` and ``"warp"``. On a group of warps they take
-        ``"thread"``, ``"warp"`` and ``"block"``. Higher levels are
-        rejected.
+        When a split leaves lanes out, members can still query and
+        synchronize their group. The only primitives that accept such
+        groups are :func:`cuda.coop.cutlass.sum` and
+        :func:`cuda.coop.cutlass.reduce`. See the latter for supported
+        widths and alignment.
+
+        A group of warps answers ``rank`` and ``count`` for ``"thread"``,
+        ``"warp"`` and ``"block"``, and answers ``is_member``. It has no
+        further split, barrier or primitive.
 
         Examples
         --------
@@ -781,9 +794,9 @@ class ThreadGroup:
             :dedent: 4
         """
 
-        if self.mapping is not None:
+        if self.kind == "warps_within_block":
             raise NotImplementedError(
-                "nested ThreadGroup.group_by is not supported"
+                "ThreadGroup.group_by cannot split a group of warps"
             )
         if not isinstance(count, int) or isinstance(count, bool):
             raise TypeError(
@@ -794,7 +807,7 @@ class ThreadGroup:
         if not isinstance(exhaustive, bool):
             raise TypeError("ThreadGroup.group_by exhaustive must be a bool")
 
-        if self.kind == "warp":
+        if self.kind in {"warp", "threads_within_warp"}:
             kind = "threads_within_warp"
             unit = "thread"
             synchronizer = "lane"
@@ -804,8 +817,8 @@ class ThreadGroup:
             synchronizer = "barrier"
         else:
             raise NotImplementedError(
-                "ThreadGroup.group_by supports only physical warp "
-                "and block parents"
+                "ThreadGroup.group_by requires a warp, a group of lanes "
+                "or a block"
             )
 
         mapping = GroupByMapping(

@@ -74,6 +74,19 @@ class _NativeGroupRequest:
         return "_".join(parts)
 
 
+def _check_mapped_level(group: ThreadGroup, level: str) -> None:
+    mapping = group.mapping
+    if mapping is not None and level not in {
+        "thread",
+        mapping.unit,
+        mapping.parent,
+    }:
+        raise NotImplementedError(
+            f"{_SCOPE} mapped ThreadGroup queries support only constituent "
+            "units and the immediate parent"
+        )
+
+
 def _resolve_method_group(group, op, level="thread"):
     """Resolve the hierarchy needed by a query, membership test, or barrier.
 
@@ -106,15 +119,8 @@ def _resolve_method_group(group, op, level="thread"):
 
     if not isinstance(group, ThreadGroup):
         raise TypeError(f"{_SCOPE}.ThreadGroup method requires a ThreadGroup")
-    if (
-        op in _QUERY_OPS
-        and group.mapping is not None
-        and (_LEVEL_ORDER[level] > _LEVEL_ORDER[group.mapping.parent])
-    ):
-        raise NotImplementedError(
-            f"{_SCOPE} mapped ThreadGroup queries above the immediate parent "
-            "require recursive group composition"
-        )
+    if op in _QUERY_OPS:
+        _check_mapped_level(group, level)
     if op in _SYNC_OPS:
         if group.kind == "warps_within_block":
             raise NotImplementedError(
@@ -128,7 +134,9 @@ def _resolve_method_group(group, op, level="thread"):
     return resolve_thread_group(
         group,
         current_kernel_launch_facts(),
-        through_level=level if op in _QUERY_OPS else None,
+        through_level=(
+            level if op in _QUERY_OPS and group.mapping is None else None
+        ),
     ).require_supported()
 
 
@@ -177,18 +185,13 @@ def _query_expr(group: ThreadGroup, operation: str, level: str) -> str:
 
     if group.mapping is not None:
         mapping = group.mapping
-        if _LEVEL_ORDER[level] > _LEVEL_ORDER[mapping.parent]:
-            raise NotImplementedError(
-                "mapped ThreadGroup queries above the immediate parent "
-                "require recursive group composition"
-            )
-        rank = _native_query_expr(group, "rank", mapping.unit, mapping.parent)
+        _check_mapped_level(group, level)
+        assert group.parent is not None
+        rank = _query_expr(group.parent, "rank", mapping.unit)
         if level == mapping.parent:
             if operation == "rank":
                 return f"({rank}) / {mapping.count}"
-            count = _native_query_expr(
-                group, "count", mapping.unit, mapping.parent
-            )
+            count = _query_expr(group.parent, "count", mapping.unit)
             return f"({count}) / {mapping.count}"
         if level == mapping.unit:
             return (
@@ -210,14 +213,21 @@ def _query_expr(group: ThreadGroup, operation: str, level: str) -> str:
 
 
 def _membership_expr(group: ThreadGroup) -> str:
-    """Exclude only units outside the complete mapped prefix."""
+    """Keep only units in a complete group at every split."""
 
-    if group.mapping is None or group.mapping.exhaustive:
+    if group.mapping is None:
         return "true"
+    assert group.parent is not None
+    parent_member = _membership_expr(group.parent)
+    if group.mapping.exhaustive:
+        return parent_member
     mapping = group.mapping
-    rank = _native_query_expr(group, "rank", mapping.unit, mapping.parent)
-    count = _native_query_expr(group, "count", mapping.unit, mapping.parent)
-    return f"({rank}) < (({count}) / {mapping.count}) * {mapping.count}"
+    rank = _query_expr(group.parent, "rank", mapping.unit)
+    count = _query_expr(group.parent, "count", mapping.unit)
+    return (
+        f"{parent_member} && "
+        f"({rank}) < (({count}) / {mapping.count}) * {mapping.count}"
+    )
 
 
 def _sync_lines(group: ThreadGroup, operation: str) -> list[str]:
@@ -231,11 +241,12 @@ def _sync_lines(group: ThreadGroup, operation: str) -> list[str]:
         assert group.mapping is not None
         width = group.mapping.count
         lane = _native_query_expr(group, "rank", "thread", "warp")
+        local_rank = _query_expr(group, "rank", "thread")
         return [
             f"  if (!({_membership_expr(group)})) {{",
             "    return;",
             "  }",
-            f"  const auto group_first_lane = ({lane} / {width}) * {width};",
+            f"  const auto group_first_lane = {lane} - ({local_rank});",
             f"  ::__syncwarp({(1 << width) - 1}u << group_first_lane);",
         ]
     if group.kind == "block":
@@ -337,8 +348,8 @@ def provider_group_query(*, group, op, level="thread", result_type=None):
         Group relative to which rank or count is requested.
     op : str
         Either rank or count.
-    level : str
-        Hierarchy unit to count or rank, such as thread, warp, or block.
+    level : str or ThreadGroup
+        Hierarchy level or the immediate parent of a lane group.
     result_type : object or None
         Optional integral dtype selector. None uses Uint64 for grid queries
         and Uint32 for the other supported levels.
@@ -351,9 +362,17 @@ def provider_group_query(*, group, op, level="thread", result_type=None):
 
     if op not in _QUERY_OPS:
         raise ValueError(f"unsupported group query {op!r}")
-    level = normalize_thread_level(
-        level, scope=_SCOPE, feature=f"ThreadGroup.{op}"
-    )
+    if isinstance(level, ThreadGroup):
+        if group.kind != "threads_within_warp" or level is not group.parent:
+            raise NotImplementedError(
+                f"{_SCOPE}.ThreadGroup.{op} requires the immediate parent "
+                "of a lane group"
+            )
+        level = level.kind
+    else:
+        level = normalize_thread_level(
+            level, scope=_SCOPE, feature=f"ThreadGroup.{op}"
+        )
     group = _resolve_method_group(group, op, level)
     dtype = _result_type(group, level, result_type)
     return _emit(_NativeGroupRequest(group, op, level, dtype), dtype)

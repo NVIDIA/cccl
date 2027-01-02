@@ -126,3 +126,61 @@ def test_higher_mapped_query_rejected():
 
     with pytest.raises(Exception, match="immediate parent"):
         cute.compile[(GPUArch("sm_80"),)](launch)
+
+
+def test_nested_group_compile():
+    @cute.kernel
+    def kernel(memory: cute.Pointer):
+        output = cute.make_tensor(memory, cute.make_layout(32))
+        half = coop.this_warp().group_by(16)
+        eight = half.group_by(8)
+        four = eight.group_by(4)
+        assert isinstance(four.rank(eight), cutlass.Uint32)
+        assert isinstance(four.count_as(cutlass.Int16, eight), cutlass.Int16)
+        four.sync()
+        total = coop.sum(four, four.rank_as(int))
+        if four.rank() == 0:
+            output[cute.arch.thread_idx()[0]] = total
+
+    @cute.jit
+    def launch(memory: cute.Pointer):
+        kernel(memory).launch(grid=1, block=32)
+
+    assert cute.compile[(GPUArch("sm_80"),)](launch, _pointer()) is not None
+
+
+@pytest.mark.parametrize("op", ("rank", "count"))
+@pytest.mark.parametrize("target", ("warp", "grandparent", "other"))
+def test_nested_query_rejects_nonparent(op, target):
+    @cute.kernel
+    def kernel():
+        half = coop.this_warp().group_by(16)
+        child = half.group_by(8).group_by(4)
+        if cutlass.const_expr(target == "warp"):
+            getattr(child, op)("warp")
+        elif cutlass.const_expr(target == "grandparent"):
+            getattr(child, op)(half)
+        else:
+            getattr(child, op)(half.group_by(8))
+
+    @cute.jit
+    def launch():
+        kernel().launch(grid=1, block=32)
+
+    with pytest.raises(Exception, match="immediate parent"):
+        cute.compile[(GPUArch("sm_80"),)](launch)
+
+
+def test_nested_reduce_rejects_misaligned_ancestor():
+    @cute.kernel
+    def kernel():
+        parent = coop.this_warp().group_by(15, exhaustive=False)
+        child = parent.group_by(8, exhaustive=False).group_by(4)
+        coop.sum(child, cutlass.Int32(1))
+
+    @cute.jit
+    def launch():
+        kernel().launch(grid=1, block=32)
+
+    with pytest.raises(Exception, match="aligned to their width"):
+        cute.compile[(GPUArch("sm_80"),)](launch)

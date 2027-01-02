@@ -87,6 +87,27 @@ A thread's rank is its position in its group. ``rank`` returns it,
 barrier. :ref:`Thread groups <coop-thread-groups>` in the API reference
 lists the groups each primitive takes.
 
+.. _coop-nested-lanes:
+
+Nested groups of lanes
+^^^^^^^^^^^^^^^^^^^^^^
+
+In a block of 64 threads, each thread contributes its index ``thread``.
+Each group of four writes its sum at the first thread's index in ``output``.
+
+.. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_group_hierarchy.py
+   :language: python
+   :start-after: # cutlass-nested-groups-begin
+   :end-before: # cutlass-nested-groups-end
+   :dedent: 8
+
+Thread 27 has slot 3 in the group spanning threads 24 to 27. Its group
+is the first of two in threads 24 to 31, so ``position`` is 0 and
+``groups`` is 2. A single ``warp.group_by(4)`` puts the same lanes together
+and gives that group rank 6 in the warp. See
+:meth:`~cuda.coop.cutlass.ThreadGroup.group_by` for the query and
+participation rules.
+
 .. _coop-concepts-payloads:
 
 ThreadData

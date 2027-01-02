@@ -107,7 +107,9 @@ def _group_topology(
         index = "linear_thread_rank"
         thread_rank = "0"
         execution_scope = SynchronizationScope.NONE
-    elif kind == "warp":
+    elif kind == "warp" or (
+        kind == "threads_within_warp" and resolved_group.complete_membership
+    ):
         if block_threads is None:
             raise ValueError("warp contracts require exact block dimensions")
         if block_threads % group_size != 0:
@@ -117,24 +119,18 @@ def _group_topology(
         thread_rank = f"linear_thread_rank % {group_size}"
         execution_scope = SynchronizationScope.WARP
     elif kind == "threads_within_warp":
-        if block_threads is None:
-            raise ValueError("warp contracts require exact block dimensions")
-        mapping = resolved_group.mapping
-        assert mapping is not None
-        groups_per_warp = resolved_group.groups_per_parent
-        assert groups_per_warp is not None
-        instances = (block_threads // 32) * groups_per_warp
-        if resolved_group.complete_membership is True:
-            index = f"linear_thread_rank / {group_size}"
-            thread_rank = f"linear_thread_rank % {group_size}"
-        else:
-            # Restart the mapping inside each physical warp. Its trailing
-            # lanes do not form another complete logical group.
-            index = (
-                f"(linear_thread_rank / 32) * {groups_per_warp} + "
-                f"((linear_thread_rank % 32) / {group_size})"
-            )
-            thread_rank = f"(linear_thread_rank % 32) % {group_size}"
+        # Restart inside each parent. Remainders can leave gaps between
+        # successive groups, even when the last split is exhaustive.
+        assert resolved_group.parent is not None
+        parent = _group_topology(resolved_group.parent, launch)
+        children = resolved_group.groups_per_parent
+        assert children is not None
+        instances = parent.instances * children
+        index = (
+            f"({parent.instance_index}) * {children} + "
+            f"(({parent.thread_rank}) / {group_size})"
+        )
+        thread_rank = f"({parent.thread_rank}) % {group_size}"
         execution_scope = SynchronizationScope.WARP
     elif kind == "warps_within_block":
         if block_threads is None:
@@ -339,6 +335,11 @@ def _cub_warp_width(group: ThreadGroup) -> int:
             "CUB-backed logical-warp operations require a power-of-two group "
             "width in [1, 32] that divides the 32-thread physical warp; "
             f"got {width!r}"
+        )
+    if group.complete_membership is False:
+        raise ValueError(
+            "CUB logical-warp operations other than sum and reduce require "
+            "complete membership across all lane splits"
         )
     return width
 
