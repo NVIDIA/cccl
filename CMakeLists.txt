@@ -26,6 +26,7 @@ project(CCCL LANGUAGES CXX)
 # Enable CCCL specific platform files
 list(PREPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 
+option(CCCL_ENABLE_TILE_COOP "Enable CUDA Tile cooperative primitives." OFF)
 include(cmake/CCCLInstallRules.cmake)
 
 # Support adding CCCL to a parent project via add_subdirectory.
@@ -130,6 +131,10 @@ set(CCCL_CUDA_SMOKE_TARGET cccl.test.cuda_runtime_smoke)
 add_subdirectory(libcudacxx)
 add_subdirectory(cub)
 add_subdirectory(thrust)
+
+if (CCCL_ENABLE_TILE_COOP)
+  add_subdirectory(tile)
+endif()
 
 if (CCCL_ENABLE_UNSTABLE)
   add_subdirectory(cudax)

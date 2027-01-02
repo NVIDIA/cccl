@@ -219,6 +219,39 @@ html[data-theme="dark"] .coop-load {
 .coop-load-notes p { margin: 6px 0; }
 .coop-load .coop-load-caption { font-size: 0.75rem; color: var(--coop-muted); margin-bottom: 0; }
 
+/* Tile explorers print the call for the current settings in each language. */
+.coop-load-call { display: grid; gap: 6px; margin-top: 12px; }
+.coop-load-call p {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  margin: 0;
+}
+.coop-load-call span {
+  color: var(--coop-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.coop-load-call code {
+  color: var(--coop-text);
+  background: var(--coop-panel);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A family's function buttons share one row, or wrap evenly on a narrow page. */
+.coop-load[data-layout="tile"] .coop-load-options { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+/* A Tile explorer with one frame has nothing to step through. */
+.coop-load[data-layout="tile"][data-frames="1"] .coop-load-transport,
+.coop-load[data-layout="tile"][data-frames="1"] .coop-load-phases { display: none; }
+
 @media screen {
   .coop-load-ready .coop-visualization-fallback { display: none; }
 }
