@@ -65,6 +65,7 @@
 
 #ifdef UNITTESTED_FILE
 #  include <cuda/experimental/__stf/internal/data_interface.cuh>
+#  include <cuda/experimental/__stf/internal/execution_policy.cuh>
 #  include <cuda/experimental/__stf/internal/slice.cuh>
 #  include <cuda/experimental/__stf/utility/memory.cuh>
 
@@ -1173,6 +1174,43 @@ _CCCL_HOST_API inline void unit_test_launch_graph()
 UNITTEST("basic launch test (graph_ctx)")
 {
   ::cuda::experimental::stf::reserved::unit_test_launch_graph();
+};
+
+_CCCL_HOST_API inline void unit_test_graph_device_scratch()
+{
+  graph_ctx ctx;
+  int* result = nullptr;
+  cuda_safe_call(cudaMalloc(&result, sizeof(int)));
+  cuda_safe_call(cudaMemset(result, 0, sizeof(int)));
+  auto x = ctx.logical_data(make_slice(result, 1), data_place::current_device());
+  // Two blocks force the outer level to use device storage.
+  auto spec = par<2>(mem(32 * sizeof(int)), con<32>());
+  ctx.launch(spec, exec_place::current_device(), x.rw())->*[] _CCCL_DEVICE(auto th, slice<int> out) {
+    if (th.rank() == 0)
+    {
+      auto tmp = th.template storage<int>(0);
+      if (tmp.data_handle() && tmp.size() == 32)
+      {
+        // Force a real access at the end of the allocation on both launches.
+        volatile int* ptr = tmp.data_handle();
+        ptr[31]           = out(0) + 1;
+        out(0)            = ptr[31];
+      }
+    }
+  };
+
+  const auto exec = ctx.instantiate();
+  cuda_safe_call(cudaGraphLaunch(*exec, nullptr));
+  cuda_safe_call(cudaGraphLaunch(*exec, nullptr));
+  int value = 0;
+  cuda_safe_call(cudaMemcpy(&value, result, sizeof(value), cudaMemcpyDeviceToHost));
+  cuda_safe_call(cudaFree(result));
+  EXPECT(value == 2);
+}
+
+UNITTEST("graph launches provide device scratch on every replay")
+{
+  ::cuda::experimental::stf::reserved::unit_test_graph_device_scratch();
 };
 
 _CCCL_HOST_API inline void unit_test_launch_many_graph_ctx()
