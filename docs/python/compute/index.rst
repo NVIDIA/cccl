@@ -308,8 +308,11 @@ Each algorithm computes a cache key from:
 * **Algorithm-specific parameters** — such as initial value dtype or determinism mode
 
 Note that array *contents* or *pointers* are not part of the cache key—only
-the array's dtype. Calls with different arrays of the same type can use the same
-compiled build.
+the array's type, dtype and whether it is contiguous. Calls with different
+contiguous arrays of the same type can use the same compiled build. Passing a
+non-contiguous array to an algorithm or a ``make_*`` function raises a
+``ValueError``. Arrays wrapped in an iterator, or passed to an already built
+algorithm object, must also be contiguous, but this is not checked.
 
 .. _cuda.compute.multi_gpu:
 
