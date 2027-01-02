@@ -3,62 +3,58 @@
 Thread Groups
 =============
 
-.. code:: cuda
+A thread group identifies the threads participating in a collective operation.
+For example, ``cuda::make_pipeline`` uses the size of the group to initialize the
+pipeline barriers. The thread with rank zero initializes the shared state, then
+all participating threads synchronize before using it.
 
-   struct ThreadGroup {
-     static constexpr cuda::thread_scope thread_scope;
-     Integral size() const;
-     Integral thread_rank() const;
-     void sync() const;
-   };
+Requirements for a pipeline group
+---------------------------------
 
-The *ThreadGroup concept* defines the requirements of a type that represents a group of cooperating threads.
-
-The `CUDA Cooperative Groups Library <https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cooperative-groups.html#cooperative-groups>`_
-provides a number of types that satisfy this concept.
-
-Data Members
-------------
+``ThreadGroup`` names the following requirements in the libcu++ documentation.
+For a const group object ``g``, the following expressions must be valid.
 
 .. list-table::
    :widths: 25 75
-   :header-rows: 0
+   :header-rows: 1
 
-   * - ``thread_scope``
-     - The scope at which ``ThreadGroup::sync()`` synchronizes memory operations and thread execution.
+   * - Expression
+     - Meaning
+   * - ``g.size()``
+     - Returns the number of participating threads as an integral value.
+   * - ``g.thread_rank()``
+     - Returns the calling thread's unique integral rank in ``[0, g.size())``.
+   * - ``g.sync()``
+     - Synchronizes the threads in the group. All members must participate.
+       Memory accesses before the synchronization are visible to the group
+       after it completes.
 
-Member Functions
-----------------
+The scope of the ``cuda::pipeline_shared_state`` must include all threads in the
+group. The group type itself need not declare a ``thread_scope`` member.
 
-.. list-table::
-   :widths: 25 75
-   :header-rows: 0
+The `CUDA Cooperative Groups library <https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cooperative-groups.html#cooperative-groups>`_
+provides groups such as ``cooperative_groups::thread_block`` that meet these requirements.
 
-   * - ``size``
-     - Returns the number of participating threads.
-   * - ``thread_rank``
-     - Returns a unique value for each participating thread (``0 <= ThreadGroup::thread_rank() < ThreadGroup::size()``).
-   * - ``sync``
-     - Synchronizes the participating threads.
+Hierarchy-aware groups
+----------------------
 
-Notes
------
-
-This concept is defined for documentation purposes but is not materialized in the library.
+:ref:`CCCL Cooperative Groups <cudax-coop-group>` describe a group in terms of
+its constituent units and an upper boundary in the execution hierarchy.
+For example, a group of warps within a block can be queried in units of
+threads or warps. Use ``cuda::gpu_thread.count(g)`` and ``cuda::gpu_thread.rank(g)``
+to count and rank threads, or ``cuda::warp.count(g)`` and ``cuda::warp.rank(g)``
+to count and rank warps in that group. When passing a group to a pipeline,
+check that it exposes the thread-level operations above.
 
 Example
 -------
 
+A group containing only the calling thread needs no synchronization with other threads.
+
 .. code:: cuda
 
-   #include <cuda/atomic>
-   #include <cuda/std/cstddef>
-
    struct single_thread_group {
-     static constexpr cuda::thread_scope thread_scope = cuda::thread_scope::thread_scope_thread;
-     cuda::std::size_t size() const { return 1; }
-     cuda::std::size_t thread_rank() const { return 0; }
-     void sync() const {}
+     __host__ __device__ constexpr unsigned size() const { return 1; }
+     __host__ __device__ constexpr unsigned thread_rank() const { return 0; }
+     __host__ __device__ void sync() const {}
    };
-
-`See it on Godbolt <https://godbolt.org/z/6c16KxqY7>`_
