@@ -557,3 +557,59 @@ TEST_CASE("copy d2d contiguous kernel outer size > max grid y", "[copy][d2d][con
   REQUIRE(d_dst[size_t{M - 1} * N] == static_cast<char>(0x42));
   REQUIRE(d_dst[(size_t{M} * N) - 1] == static_cast<char>(0x42));
 }
+
+TEST_CASE("copy d2d sliding windows with an outer unit stride", "[copy][d2d][vectorize]")
+{
+  test_copy_stride_relaxed<int, 2>(9, 0, {2, 8}, {1, 1}, 16, 0, {8, 1});
+}
+
+// Full alignment isolates the GPU vector width limit from the pointer alignment check.
+struct alignas(32) aligned_type_32
+{
+  cuda::std::array<int, 8> data;
+
+  friend bool operator==(const aligned_type_32& lhs, const aligned_type_32& rhs)
+  {
+    return lhs.data == rhs.data;
+  }
+};
+
+static_assert(sizeof(aligned_type_32) == alignof(aligned_type_32));
+
+TEST_CASE("copy d2d padded rows with limited vector width", "[copy][d2d][vectorize]")
+{
+  using extents_t   = cuda::std::dextents<int, 2>;
+  using layout_t    = cuda::std::layout_stride;
+  const int columns = GENERATE(4, 8192);
+  const int pitch   = columns + 4;
+  const layout_t::mapping<extents_t> mapping(extents_t(2, columns), cuda::std::array<int, 2>{pitch, 1});
+
+  SECTION("element alignment is less than its size")
+  {
+    using pixel = cuda::std::array<unsigned char, 4>;
+    thrust::device_vector<unsigned char> src(2 * pitch * sizeof(pixel) + 1, 42);
+    thrust::device_vector<pixel> dst(2 * pitch, pixel{});
+    auto* ptr = reinterpret_cast<pixel*>(thrust::raw_pointer_cast(src.data()) + 1);
+    cuda::copy(cuda::device_mdspan<pixel, extents_t, layout_t>(ptr, mapping),
+               cuda::device_mdspan<pixel, extents_t, layout_t>(thrust::raw_pointer_cast(dst.data()), mapping),
+               copy_stream);
+    copy_stream.sync();
+    const thrust::host_vector<pixel> result(dst);
+    for (int i = 0; i < 2 * pitch; ++i)
+    {
+      const pixel expected = i % pitch < columns ? pixel{42, 42, 42, 42} : pixel{};
+      REQUIRE(result[i] == expected);
+    }
+  }
+
+  SECTION("32-byte elements")
+  {
+    thrust::host_vector<aligned_type_32> data(mapping.required_span_size(), aligned_type_32{});
+    for (int i = 0; i < columns; ++i)
+    {
+      data[i].data[0]         = i + 1;
+      data[pitch + i].data[7] = i + 2;
+    }
+    test_copy_strided<aligned_type_32, 2>(data, {2, columns}, {pitch, 1});
+  }
+}

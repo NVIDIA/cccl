@@ -23,6 +23,7 @@
 
 #if !_CCCL_CUDA_COMPILER(NVRTC)
 #  include <cuda/__driver/driver_api.h>
+#  include <cuda/__memory/__vectorized_storage.h>
 #  include <cuda/devices>
 #endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
@@ -36,16 +37,16 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 
 //! @brief Query the maximum vector access width supported by the current GPU architecture.
 //!
-//! @return Maximum vector width in bytes (32 for SM >= 10.0, 16 otherwise)
+//! @return Maximum vector width in bytes (32 for SM >= 10.0 with CTK >= 13.0, 16 otherwise)
 [[nodiscard]] _CCCL_HOST_API inline ::cuda::std::size_t __max_gpu_arch_vector_size()
 {
 #  if _CCCL_CTK_AT_LEAST(13, 0)
   const auto __dev_id = ::cuda::__driver::__cudevice_to_ordinal(::cuda::__driver::__ctxGetDevice());
   const auto __dev    = ::cuda::devices[__dev_id];
   const auto __major  = __dev.attribute<::cudaDevAttrComputeCapabilityMajor>();
-  return (__major >= 10) ? 32 : 16;
+  return (__major >= 10) ? 32 : __max_vector_size_pre_sm100;
 #  else // ^^^ _CCCL_CTK_AT_LEAST(13, 0) ^^^ / vvv _CCCL_CTK_BELOW(13, 0) vvv
-  return 16;
+  return __max_vector_size_pre_sm100;
 #  endif // _CCCL_CTK_BELOW(13, 0)
 }
 

@@ -42,19 +42,19 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 
 //! @brief Compute the maximum vectorization width in bytes for a raw tensor.
 //!
-//! Expects mode 0 to be the contiguous mode (stride == 1), as established by
-//! @ref __sort_by_stride_paired. Computes the largest power-of-two vector width such that:
+//! For vectorization, mode 0 must be contiguous (stride == 1), after applying @ref __sort_by_stride_paired.
+//! The function computes the largest power-of-two vector width such that:
 //! - The pointer is aligned to that width.
-//! - All non-contiguous strides (in bytes) are divisible by it.
+//! - All outer strides (in bytes) are divisible by it.
 //! - The contiguous mode's shape is divisible by the element count.
-//! The result is capped at 16 bytes. If mode 0 is not contiguous, returns sizeof(_Tp).
+//! A width below sizeof(_Tp) requires an element-wise copy, namely alignof(_Tp) < sizeof(_Tp)
 //!
 //! @pre `__tensor.__rank` is in [1, _MaxRank].
 //! @pre All shapes must be > 1 (no degenerate modes).
 //! @pre Strides are sorted by @ref __sort_by_stride_paired (mode 0 has the smallest absolute stride).
 //!
 //! @param[in] __tensor Raw tensor with strides sorted by @ref __sort_by_stride_paired
-//! @return Maximum safe vectorization width in bytes, in [sizeof(_Tp), 16]
+//! @return Maximum safe vectorization width in bytes
 template <typename _ExtentT, typename _StrideT, typename _Tp, ::cuda::std::size_t _MaxRank>
 [[nodiscard]] _CCCL_HOST_API ::cuda::std::size_t
 __max_alignment(const __raw_tensor<_ExtentT, _StrideT, _Tp, _MaxRank>& __tensor) noexcept
@@ -67,23 +67,15 @@ __max_alignment(const __raw_tensor<_ExtentT, _StrideT, _Tp, _MaxRank>& __tensor)
   {
     return sizeof(_Tp);
   }
-  // (1) pointer alignment
-  size_t __alignment = ::cuda::__ptr_alignment(__tensor.__data);
-  // (2) alignment over all strides
-  for (__rank_t __i = 0; __i < __tensor.__rank; ++__i)
+  // Only mode 0 is vectorized. An outer stride still advances by one element
+  const auto __inner_bytes = static_cast<size_t>(__tensor.__extents[0]) * sizeof(_Tp);
+  auto __alignment         = ::cuda::std::gcd(::cuda::__ptr_alignment(__tensor.__data), __inner_bytes);
+  for (__rank_t __i = 1; __i < __tensor.__rank; ++__i)
   {
     const auto __stride = ::cuda::__abs_integer(__tensor.__strides[__i]);
-    if (__stride != 1)
-    {
-      const size_t __stride_bytes = static_cast<size_t>(__stride) * sizeof(_Tp);
-      __alignment                 = ::cuda::std::gcd(__alignment, __stride_bytes);
-    }
+    __alignment         = ::cuda::std::gcd(__alignment, static_cast<size_t>(__stride) * sizeof(_Tp));
   }
-  _CCCL_ASSERT(__alignment % sizeof(_Tp) == 0, "alignment is not a multiple of the element size");
-  // (3) Compute the number of items per vector over the contiguous mode
-  size_t __elem_alignment = __alignment / sizeof(_Tp);
-  __elem_alignment        = ::cuda::std::gcd(__elem_alignment, static_cast<size_t>(__tensor.__extents[0]));
-  return __elem_alignment * sizeof(_Tp);
+  return __alignment;
 }
 
 template <::cuda::std::size_t _VectorBytes, typename _Tp>
