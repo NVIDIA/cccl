@@ -24,7 +24,6 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__functional/perfect_forward.h>
-#include <cuda/std/__tuple_dir/tuple.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/is_constructible.h>
 #include <cuda/std/__type_traits/is_move_constructible.h>
@@ -60,8 +59,8 @@ _CCCL_CONCEPT __can_bind_front =
 
 _CCCL_TEMPLATE(class _Fn, class... _Args)
 _CCCL_REQUIRES(__can_bind_front<_Fn, _Args...>)
-_CCCL_API constexpr auto
-bind_front(_Fn&& __f, _Args&&... __args) noexcept(is_nothrow_constructible_v<tuple<decay_t<_Args>...>, _Args&&...>)
+_CCCL_API constexpr auto bind_front(_Fn&& __f, _Args&&... __args) noexcept(
+  is_nothrow_constructible_v<__bind_front_t<decay_t<_Fn>, decay_t<_Args>...>, _Fn&&, _Args&&...>)
 {
   return __bind_front_t<decay_t<_Fn>, decay_t<_Args>...>(
     ::cuda::std::forward<_Fn>(__f), ::cuda::std::forward<_Args>(__args)...);
