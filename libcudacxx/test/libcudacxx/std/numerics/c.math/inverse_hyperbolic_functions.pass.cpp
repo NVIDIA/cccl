@@ -54,7 +54,7 @@ TEST_HOST_DEVICE_FUNC void test_acosh(T val)
     {
       assert(is_about(cuda::std::acosh(T(2)), 1.31695789692481670862504634730796844q));
       // The adjacent binary128 values on either side of 1 both round to 1 in double.
-      const T eps = cuda::std::numeric_limits<T>::epsilon();
+      constexpr T eps = cuda::std::numeric_limits<T>::epsilon();
       assert(is_about(cuda::std::acosh(T(1) + eps), 1.96261557335471882424172796495445433e-17q));
       assert(cuda::std::isnan(cuda::std::acosh(T(1) - eps / 2)));
     }
@@ -124,7 +124,7 @@ TEST_HOST_DEVICE_FUNC void test_asinh(T val)
     {
       assert(is_about(cuda::std::asinh(T(1)), 0.881373587019543025232609324979792309q));
       assert(cuda::std::signbit(cuda::std::asinh(-val)));
-      assert(is_about(cuda::std::asinh(cuda::std::numeric_limits<T>::max()), 11357.2165534747038948013483100922231q));
+      assert(is_about(cuda::std::asinh((cuda::std::numeric_limits<T>::max)()), 11357.2165534747038948013483100922231q));
     }
     else
 #endif // _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
@@ -210,7 +210,7 @@ TEST_HOST_DEVICE_FUNC void test_atanh(T val)
     {
       assert(is_about(cuda::std::atanh(T(0.5)), 0.549306144334054845697622618461262852q));
       assert(cuda::std::signbit(cuda::std::atanh(-val)));
-      const T eps = cuda::std::numeric_limits<T>::epsilon();
+      constexpr T eps = cuda::std::numeric_limits<T>::epsilon();
       assert(is_about(cuda::std::atanh(T(1) - eps / 2), 39.5093892919168826367822309231160644q));
       assert(cuda::std::isnan(cuda::std::atanh(T(1) + eps)));
     }
