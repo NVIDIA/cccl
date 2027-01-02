@@ -1556,7 +1556,8 @@ public:
       {
         for (auto i : each(1, ref_copies.size()))
         {
-          auto& inst = get_data_instance(instance_id_t(i));
+          // i is an index in ref_copies, not an instance id
+          auto& inst = get_data_instance(ref_copies[i]);
           if (inst.get_dplace() == target_memory_node)
           {
             available_instances.push_back(ref_copies[i]);
@@ -1626,12 +1627,20 @@ public:
       // We first try to get an available instance
       if (available_instances.size() > 0)
       {
-        copy_instance_id = available_instances.back();
-        available_instances.pop_back();
-
-        // This instance will be used, and we add the current list of events to its existing one
-        auto& inst = get_data_instance(copy_instance_id);
-        inst.add_read_prereq(bctx, prereqs);
+        // Prefer the target instance: its content is overwritten by the
+        // copy. If another instance received the copy, the target would be
+        // reduced into with the content it had before.
+        auto target_it = ::std::find(available_instances.begin(), available_instances.end(), target_instance_id);
+        if (target_it != available_instances.end())
+        {
+          copy_instance_id = target_instance_id;
+          available_instances.erase(target_it);
+        }
+        else
+        {
+          copy_instance_id = available_instances.back();
+          available_instances.pop_back();
+        }
 
         // fprintf(stderr, "REUSE INSTANCE %d to copy\n", copy_instance_id);
 #ifdef REDUCTION_DEBUG
@@ -1660,6 +1669,12 @@ public:
         reserved::dep_allocate(
           pimpl->ctx, *this, access_mode::read, target_memory_node, e_place_n, copy_instance_id, prereqs);
       }
+      else
+      {
+        // dep_allocate already collects these events for a fresh allocation.
+        // Reusing storage must also wait for its last writer and all readers.
+        prereqs.merge(copy_inst.get_read_prereq(), copy_inst.get_write_prereq());
+      }
 
       // Copy the last instance to the destination
       instance_id_t src_instance_id = per_node[n].back();
@@ -1669,7 +1684,19 @@ public:
       assert(get_data_instance(src_instance_id).is_allocated());
       assert(get_data_instance(copy_instance_id).is_allocated());
       // fprintf(stderr, "REDUCTION : copy id %d to id %d\n", src_instance_id, copy_instance_id);
+      // The copy must also wait for the pending operations on its source, such
+      // as the relaxed task that contributes to it
+      prereqs.merge(get_data_instance(src_instance_id).get_read_prereq());
       data_copy(target_memory_node, copy_instance_id, memory_node, src_instance_id, prereqs);
+
+      // Another reconstruction may reuse the source while this copy
+      // is still reading it. Preserve any other concurrent readers.
+      get_data_instance(src_instance_id).add_write_prereq(bctx, prereqs);
+
+      // The copy now covers all prior accesses to the destination, even
+      // when it goes directly into the target and no reduction follows.
+      copy_inst.set_read_prereq(prereqs);
+      copy_inst.clear_write_prereq();
 
       // The copied instance will use the same operator as the source
       auto ops = get_data_instance(src_instance_id).get_redux_op();
