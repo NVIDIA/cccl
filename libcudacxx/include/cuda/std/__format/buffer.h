@@ -34,8 +34,8 @@
 #include <cuda/std/__iterator/back_insert_iterator.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/iterator_traits.h>
-#include <cuda/std/__memory/allocate_at_least.h>
 #include <cuda/std/__memory/allocator.h>
+#include <cuda/std/__memory/allocator_traits.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__utility/move.h>
@@ -428,7 +428,7 @@ class __fmt_allocating_buffer : public __fmt_output_buffer<_CharT>
     // _CharT is an implicit lifetime type so can be used without explicit
     // construction or destruction.
     _Alloc __alloc;
-    auto __result = ::cuda::std::allocate_at_least(__alloc, __capacity);
+    auto __result = allocator_traits<_Alloc>::allocate_at_least(__alloc, __capacity);
     ::cuda::std::copy_n(__ptr_, this->__size(), __result.ptr);
     if (__ptr_ != __small_buffer_)
     {
@@ -619,7 +619,7 @@ class __fmt_retarget_buffer
   {
     _CCCL_ASSERT(__capacity > __capacity_, "the buffer must grow");
     _Alloc __alloc;
-    auto __result = ::cuda::std::allocate_at_least(__alloc, __capacity);
+    auto __result = allocator_traits<_Alloc>::allocate_at_least(__alloc, __capacity);
     ::cuda::std::copy_n(__ptr_, __size_, __result.ptr);
     __alloc.deallocate(__ptr_, __capacity_);
 
@@ -671,9 +671,10 @@ public:
     // - 1 multiplied by the grow factor is 1 and thus the buffer never
     //   grows.
     _Alloc __alloc;
-    auto __result = ::cuda::std::allocate_at_least(__alloc, (::cuda::std::max) (__size_hint, 256 / sizeof(_CharT)));
-    __ptr_        = __result.ptr;
-    __capacity_   = __result.count;
+    auto __result =
+      allocator_traits<_Alloc>::allocate_at_least(__alloc, (::cuda::std::max) (__size_hint, 256 / sizeof(_CharT)));
+    __ptr_      = __result.ptr;
+    __capacity_ = __result.count;
   }
 
   __fmt_retarget_buffer(const __fmt_retarget_buffer&)            = delete;
