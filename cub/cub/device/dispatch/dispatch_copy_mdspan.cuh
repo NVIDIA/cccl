@@ -29,7 +29,6 @@
 #include <cuda/__stream/stream_ref.h>
 #include <cuda/std/__exception/cuda_error.h>
 #include <cuda/std/__exception/exception_macros.h>
-#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__fwd/mdspan.h>
@@ -120,17 +119,17 @@ copy(::cuda::std::mdspan<TIn, EIn, LIn, AIn> mdspan_in,
 
     _CCCL_HOST_API ::cudaError_t operator()() const
     {
+      if (input.extents() != output.extents())
+      {
+        return ::cudaErrorInvalidValue;
+      }
+      if (input.size() == 0)
+      {
+        return ::cudaSuccess;
+      }
+#if _CCCL_HOSTED() && _CCCL_HAS_EXCEPTIONS()
       _CCCL_TRY
       {
-#if _CCCL_HOSTED()
-        if (input.extents() != output.extents())
-        {
-          _CCCL_THROW_STD(invalid_argument, "mdspan extents must be equal");
-        }
-        if (input.size() == 0)
-        {
-          return ::cudaSuccess;
-        }
         using mdspan_in_t    = ::cuda::device_mdspan<TIn, EIn, LIn, AIn>;
         using mdspan_out_t   = ::cuda::device_mdspan<TOut, EOut, LOut, AOut>;
         using accessor_in_t  = ::cuda::device_accessor<AIn>;
@@ -152,11 +151,7 @@ copy(::cuda::std::mdspan<TIn, EIn, LIn, AIn> mdspan_in,
           const ::cuda::__ensure_current_context ctx{stream};
           ::cuda::copy(mdspan_in, mdspan_out, stream);
         }
-#else // ^^^ _CCCL_HOSTED() ^^^ / vvv !_CCCL_HOSTED() vvv
-        return _CUB::detail::copy_mdspan::__copy_with_cub(input, output, environment);
-#endif // !_CCCL_HOSTED()
       }
-#if _CCCL_HOSTED()
       _CCCL_CATCH (const ::cuda::cuda_error& error)
       {
         return error.status();
@@ -166,12 +161,15 @@ copy(::cuda::std::mdspan<TIn, EIn, LIn, AIn> mdspan_in,
         static_cast<void>(error);
         return ::cudaErrorInvalidValue;
       }
-#endif // _CCCL_HOSTED
       _CCCL_CATCH_ALL
       {
         return ::cudaErrorUnknown;
       }
       return ::cudaSuccess;
+#else
+      // cuda::copy terminates on errors when exceptions are disabled. Keep the CUB error-code path.
+      return _CUB::detail::copy_mdspan::__copy_with_cub(input, output, environment);
+#endif
     }
   };
   [[maybe_unused]] const copy_on_host_t copy_on_host{mdspan_in, mdspan_out, env};
