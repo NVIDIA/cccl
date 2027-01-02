@@ -94,6 +94,26 @@ CCCL_C_API CUresult cccl_device_reduce_compile(
   const char* ctk_path,
   const cccl_build_config* config);
 
+//! @brief Compile as in @c cccl_device_reduce_compile with an explicit host variable access policy.
+//! The policy applies only when returning a linked image. An LTO-IR result
+//! carries no policy. Choose the policy again at final link.
+CCCL_C_API CUresult cccl_device_reduce_compile_ex(
+  cccl_device_reduce_build_result_t* build,
+  cccl_iterator_t d_in,
+  cccl_iterator_t d_out,
+  cccl_op_t op,
+  cccl_type_info init,
+  cccl_init_kind_t init_kind,
+  cccl_determinism_t determinism,
+  int cc_major,
+  int cc_minor,
+  const char* cub_path,
+  const char* thrust_path,
+  const char* libcudacxx_path,
+  const char* ctk_path,
+  const cccl_build_config* config,
+  cccl_host_variable_access_t host_variable_access);
+
 CCCL_C_API CUresult cccl_device_reduce_load(cccl_device_reduce_build_result_t* build);
 
 CCCL_C_API CUresult cccl_device_reduce(
@@ -120,6 +140,15 @@ CCCL_C_API CUresult cccl_device_reduce_nondeterministic(
 
 CCCL_C_API CUresult cccl_device_reduce_link_ltoir(
   cccl_device_reduce_build_result_t* build, const void** input_blobs, const size_t* input_sizes, size_t num_inputs);
+
+//! @brief Link as in @c cccl_device_reduce_link_ltoir with an explicit host variable access policy.
+//! See @c cccl_host_variable_access_t for the contract on the complete image.
+CCCL_C_API CUresult cccl_device_reduce_link_ltoir_ex(
+  cccl_device_reduce_build_result_t* build,
+  const void** input_blobs,
+  const size_t* input_sizes,
+  size_t num_inputs,
+  cccl_host_variable_access_t host_variable_access);
 
 // Serializes a populated build_result into a self-describing byte buffer.
 // On success *out_buf points to a heap allocation that the caller must free

@@ -62,3 +62,6 @@ file(
 foreach (test_src IN LISTS test_srcs)
   cccl_c_parallel_add_test(test_target "${test_src}")
 endforeach()
+
+# The reduce test uses the driver API to check host access to linked globals.
+target_link_libraries(cccl.c.parallel.test.reduce PRIVATE CUDA::cuda_driver)
