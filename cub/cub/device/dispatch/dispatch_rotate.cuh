@@ -41,7 +41,7 @@ __launch_bounds__(threads_per_block)
 {
   const ::cuda::std::int64_t num_swaps = num_items / 2;
   const ::cuda::std::int64_t stride    = ::cuda::std::int64_t{gridDim.x} * threads_per_block;
-  for (::cuda::std::int64_t i = ::cuda::std::int64_t{blockIdx.x} * threads_per_block + threadIdx.x; i < num_swaps;
+  for (::cuda::std::int64_t i = (::cuda::std::int64_t{blockIdx.x} * threads_per_block) + threadIdx.x; i < num_swaps;
        i += stride)
   {
     const auto lower       = first + i;

@@ -9,18 +9,19 @@ struct stream_registry_factory_t;
 
 #include <cub/device/device_rotate.cuh>
 
-#include <thrust/memory.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
+#include <thrust/memory.h> // IWYU pragma: keep
 
-#include <cuda/__functional/call_or.h>
+#include <cuda/__functional/call_or.h> // IWYU pragma: keep
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <cstddef>
 
-#include "catch2_test_custom_streams.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
-#include "stream_registry_factory.h"
+#include "stream_registry_factory.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
 #include <c2h/vector.h>
 

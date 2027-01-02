@@ -5,17 +5,18 @@
 
 #include <cub/device/device_rotate.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/equal.h>
 #include <thrust/memory.h>
 #include <thrust/sequence.h>
 
+#include <cuda/__cccl_config>
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
 #include <cuda/std/iterator>
-#include <cuda/std/tuple>
 
 #include <algorithm>
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 #include <cstdint>
 #include <numeric>
 #include <vector>
@@ -26,9 +27,9 @@
 #include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
 #include <c2h/device_policy.h>
-#include <c2h/extended_types.h>
-#include <c2h/test_util_vec.h>
+#include <c2h/test_util_vec.h> // IWYU pragma: keep
 #include <c2h/vector.h>
+#include <c2h/vector_generators.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -67,9 +68,9 @@ std::vector<std::int64_t> interesting_middles(std::int64_t num_items)
     256, // a multiple of a thread block
     257,
     num_items / 3,
-    num_items / 2 - 1,
+    (num_items / 2) - 1,
     num_items / 2, // swaps both halves
-    num_items / 2 + 1,
+    (num_items / 2) + 1,
     num_items * 618 / 1000, // close to the golden ratio, the worst case for Euclid-style decompositions
     num_items - 257,
     num_items - 256,
@@ -96,7 +97,14 @@ using value_types =
                  float,
                  std::int64_t,
                  double,
-                 ulonglong4_32a,
+// WAR bug in vec type handling in NVCC 12.0 + GCC 11.4 + C++20
+#if !(_CCCL_CUDA_COMPILER(NVCC, ==, 12, 0) && _CCCL_COMPILER(GCC, ==, 11, 4) && _CCCL_STD_VER == 2020)
+#  if _CCCL_CTK_AT_LEAST(13, 0)
+                 ulonglong4_16a,
+#  else // _CCCL_CTK_AT_LEAST(13, 0)
+                 ulonglong4,
+#  endif // _CCCL_CTK_AT_LEAST(13, 0)
+#endif // !(NVCC 12.0 and GCC 11.4 and C++20)
                  c2h::custom_type_t<c2h::equal_comparable_t>>;
 
 CUB_TEST("DeviceRotate::Rotate works for various value types", "[rotate][device]", CUB_SMALL, value_types)
@@ -176,7 +184,7 @@ CUB_TEST("DeviceRotate::Rotate by a and then by b equals rotating by a + b", "[r
   REQUIRE(d_data == d_rotated_twice);
 
   // rotating back by the remaining distance restores the input
-  rotate(thrust::raw_pointer_cast(d_data.data()), num_items, num_items - (first + second) % num_items);
+  rotate(thrust::raw_pointer_cast(d_data.data()), num_items, num_items - ((first + second) % num_items));
   REQUIRE(d_data == d_original);
 }
 
@@ -192,7 +200,7 @@ CUB_TEST("DeviceRotate::Rotate only modifies the given range, at any alignment",
   const std::int64_t num_items_after  = GENERATE(0, 1, 5, 16);
   const std::int64_t num_items        = GENERATE(0, 1, 15, 16, 17, 1000, 70'001);
   const std::int64_t middle =
-    GENERATE_COPY(values<std::int64_t>({0, num_items / 3, num_items - num_items / 7, num_items}));
+    GENERATE_COPY(values<std::int64_t>({0, num_items / 3, num_items - (num_items / 7), num_items}));
   CAPTURE(c2h::type_name<value_t>(), num_items_before, num_items_after, num_items, middle);
 
   c2h::device_vector<value_t> d_data(num_items_before + num_items + num_items_after, thrust::default_init);
@@ -341,7 +349,7 @@ try
   using value_t = c2h::get<0, TestType>;
 
   // up to 1 GiB of items
-  constexpr std::int64_t max_num_items = (std::int64_t{1} << 30) / sizeof(value_t);
+  constexpr std::int64_t max_num_items = (std::int64_t{1} << 30) / static_cast<std::int64_t>(sizeof(value_t));
   const int order_of_magnitude         = GENERATE(range(1, 9));
   std::int64_t min_num_items           = 1;
   for (int i = 0; i < order_of_magnitude; ++i)
