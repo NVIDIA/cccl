@@ -16,6 +16,7 @@
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__functional/operator_properties.h>
+#include <cuda/std/__cmath/is_ftz_enabled.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstdint>
 
@@ -32,34 +33,54 @@ inline constexpr bool is_shfl_down_op_supported_v =
       || ::cuda::std::is_same_v<T, double>);
 
 // Use the predicate set by SHFL to guard against invalid peers.
-#define _CUB_SHFL_DOWN_OP_32BIT(TYPE, PTX_TYPE, CONSTRAINT)                                                  \
-  template <typename ReductionOp>                                                                            \
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE TYPE shfl_down_op(                                        \
-    const TYPE input,                                                                                        \
-    const ReductionOp /*reduction_op*/,                                                                      \
-    const int offset,                                                                                        \
-    const int shfl_c,                                                                                        \
-    const ::cuda::std::uint32_t member_mask)                                                                 \
-  {                                                                                                          \
-    static_assert(is_shfl_down_op_supported_v<ReductionOp, TYPE>, "Unsupported shuffle reduction operator"); \
-    TYPE output;                                                                                             \
-    asm volatile(                                                                                            \
-      "{"                                                                                                    \
-      "  .reg ." PTX_TYPE " r0;"                                                                             \
-      "  .reg .pred p;"                                                                                      \
-      "  shfl.sync.down.b32 r0|p, %1, %2, %3, %5;"                                                           \
-      "  @p add." PTX_TYPE " r0, r0, %4;"                                                                    \
-      "  mov." PTX_TYPE " %0, r0;"                                                                           \
-      "}"                                                                                                    \
-      : "=" CONSTRAINT(output)                                                                               \
-      : CONSTRAINT(input), "r"(offset), "r"(shfl_c), CONSTRAINT(input), "r"(member_mask));                   \
-    return output;                                                                                           \
+#define _CUB_SHFL_DOWN_ADD_32(PTX_TYPE, ADD_TYPE, CONSTRAINT) \
+  asm volatile(                                               \
+    "{"                                                       \
+    "  .reg ." PTX_TYPE " r0;"                                \
+    "  .reg .pred p;"                                         \
+    "  shfl.sync.down.b32 r0|p, %1, %2, %3, %5;"              \
+    "  @p add." ADD_TYPE " r0, r0, %4;"                       \
+    "  mov." PTX_TYPE " %0, r0;"                              \
+    "}"                                                       \
+    : "=" CONSTRAINT(output)                                  \
+    : CONSTRAINT(input), "r"(offset), "r"(shfl_c), CONSTRAINT(input), "r"(member_mask))
+
+template <typename ReductionOp>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned shfl_down_op(
+  const unsigned input,
+  const ReductionOp /*reduction_op*/,
+  const int offset,
+  const int shfl_c,
+  const ::cuda::std::uint32_t member_mask)
+{
+  static_assert(is_shfl_down_op_supported_v<ReductionOp, unsigned>, "Unsupported shuffle reduction operator");
+  unsigned output;
+  _CUB_SHFL_DOWN_ADD_32("u32", "u32", "r");
+  return output;
+}
+
+template <typename ReductionOp>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE float shfl_down_op(
+  const float input,
+  const ReductionOp /*reduction_op*/,
+  const int offset,
+  const int shfl_c,
+  const ::cuda::std::uint32_t member_mask)
+{
+  static_assert(is_shfl_down_op_supported_v<ReductionOp, float>, "Unsupported shuffle reduction operator");
+  float output;
+
+  if (::cuda::std::__is_ftz_enabled())
+  {
+    _CUB_SHFL_DOWN_ADD_32("f32", "ftz.f32", "f");
+    return output;
   }
 
-_CUB_SHFL_DOWN_OP_32BIT(unsigned, "u32", "r")
-_CUB_SHFL_DOWN_OP_32BIT(float, "f32", "f")
+  _CUB_SHFL_DOWN_ADD_32("f32", "f32", "f");
+  return output;
+}
 
-#undef _CUB_SHFL_DOWN_OP_32BIT
+#undef _CUB_SHFL_DOWN_ADD_32
 
 #define _CUB_SHFL_DOWN_OP_64BIT(TYPE, PTX_TYPE, CONSTRAINT)                                                  \
   template <typename ReductionOp>                                                                            \
