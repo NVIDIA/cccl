@@ -133,8 +133,7 @@ __submdspan_offset(index_sequence<_SliceIndices...>, const _LayoutMapping& __map
     {::cuda::std::__first_extent_from_slice<_IndexType, _SliceIndices>(__slices...)...};
 #endif // !_CCCL_COMPILER(GCC, <, 11)
 
-  using _SubExtents = __get_subextents_t<_Extents, _Slices...>;
-  for (size_t __index = 0; __index != _SubExtents::rank(); ++__index)
+  for (size_t __index = 0; __index != _Extents::rank(); ++__index)
   {
     // If first_<index_type, k>(slices...) equals extents().extent(k) for any rank index k of extents()
     if (__offsets[__index] == __mapping.extents().extent(__index))
