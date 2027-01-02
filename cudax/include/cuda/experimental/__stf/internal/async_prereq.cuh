@@ -217,6 +217,12 @@ public:
   event_list& operator=(const event_list&) = default;
   event_list& operator=(event_list&&)      = default;
 
+  // Not defaulted: nvcc infers the execution space of an implicit destructor, and in a translation unit that
+  // creates no context (places/locality_domain_alloc.cu) it inferred host+device here and then rejected the call
+  // to the host-only destructor of the event vector
+  // NOLINTNEXTLINE(modernize-use-equals-default)
+  _CCCL_HOST_API ~event_list() {}
+
   /// Create a list from a single event
   event_list(event e)
       : payload{mv(e)}
