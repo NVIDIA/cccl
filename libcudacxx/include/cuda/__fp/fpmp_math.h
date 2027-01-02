@@ -127,7 +127,7 @@
     - modf(x,*i): Split into integer and fractional parts - exact on the limb pair
     - logb(x)   : Extract exponent - exact on the limb pair
     - ilogb(x)  : Extract exponent as int - exact on the limb pair
-    - nextafter(x,y): Next representable value - placeholder
+    - nextafter(x,y): Next representable value - exact on the limb pair
 
     Min/Max/Difference:
     - fmax(x,y) : Maximum - dedicated fp32mp2 optimization (lexicographic compare on (hi, lo), NaN-aware)
@@ -616,6 +616,20 @@
       agree or lo is zero (-0 is kept), else the sign of the larger
       limb, +0 when they cancel.
 
+    nextafter(x, y) for fp32mp2 and fp64mp2:
+      Exact on the limb pair, no FP64 for fp32mp2.  The value next to
+      x toward y among the values of the normalized pairs (hi, lo),
+      hi = RN(hi + lo).  The low limb moves to the limb next to it, so
+      nextafter(1, 2) is (1, denorm_min) and not 1 + epsilon(): a pair
+      holds far more values than the numbers of 2p digits that
+      numeric_limits describes.  At the midpoint of two limbs, where
+      the low limb is half the gap, the step goes over to the pair of
+      the other limb.  The steps and the comparison of x with y are
+      made on the bits of the limbs (fpmp_math_impl_manip.h).  Both
+      operands are renormalized first, at every level: the pairs
+      (1, -u) and (1 - u, 0) hold one value and step alike.  A pair
+      that fpmp_isnan reports is a NaN operand.
+
     fp64mp2 implementations:
     - exp, exp2, exp10, expm1, log, log2, log10, log1p, cbrt, rcbrt, sin, cos, tan, sincos,
       asin, acos, atan, atan2 and sinh are the double-double kernels described above, the
@@ -674,7 +688,6 @@
 /* Cleanup: undefine the fallback-body and dispatch factory macros so they don't
  * leak into headers/translation units that include this file. */
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A
-#  undef _CCCL_FPMP_MATH_FALLBACK_2A
 #  undef _CCCL_FPMP_MATH_ONLY_FP32_FP64
 #  undef _CCCL_FPMP_MATH_DISPATCH_1A
 #  undef _CCCL_FPMP_MATH_DISPATCH_2A
@@ -920,6 +933,48 @@ __fpmp2_cbrt_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
   else
   {
     ::cuda::__fpmp2_norm_arg(__x, __x_hi, __x_lo);
+  }
+}
+
+/*
+ * An operand of nextafter, which steps on the bits of the limbs and compares x with y limb by
+ * limb, so it needs the one pair with hi = RN(hi + lo) for each value. The operands of
+ * fpmp2_accuracy::low need not be normalized, and at the other levels |lo| <= ulp(hi)/2 admits
+ * two pairs for some values: (1, -u) for (1 - u, 0), and both pairs of a midpoint. So a pair is
+ * renormalized at every level. A pair with hi + lo == hi is that pair already and is passed on
+ * bit for bit, so that a subnormal low limb survives --use_fast_math on the device. Any other
+ * pair is renormalized in limb arithmetic, which loses a subnormal limb of fp32mp2 under that
+ * flag: there the result of nextafter is the adjacent value for normalized operands only. A sum
+ * that is not finite becomes the high limb over a zero low limb: an infinity, or the NaN of a
+ * NaN limb and of two infinities of opposite sign, as fpmp_isnan has it. A zero low limb is
+ * left alone, so that a zero keeps its sign.
+ */
+template <typename _FpType, fpmp2_accuracy _TypeAcc>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
+__fpmp2_normalized_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* __x_lo) noexcept
+{
+  *__x_hi = __x.hi();
+  *__x_lo = __x.lo();
+  if (__x.lo() != _FpType(0))
+  {
+    const _FpType __sum = __x.hi() + __x.lo();
+    if (!::cuda::std::isfinite(__sum))
+    {
+      *__x_hi = __sum;
+      *__x_lo = _FpType(0);
+    }
+    else if (__sum != __x.hi())
+    {
+      // The limb larger in magnitude goes first, the limbs compared on their bits with the sign
+      // shifted out, so the fast two-sum keeps its intermediates finite wherever the sum is. A
+      // two-sum of the limbs in either order recovers its first operand as the sum minus the
+      // second, which rounds to an infinity for (1.5 ulp(max), -max) and leaves a NaN low limb.
+      using __bits_t = __fpmp_limb_bits_t<_FpType>;
+      const bool __lo_larger =
+        (::cuda::std::bit_cast<__bits_t>(__x.lo()) << 1) > (::cuda::std::bit_cast<__bits_t>(__x.hi()) << 1);
+      *__x_hi =
+        ::cuda::__fpmp_fast_two_sum(__lo_larger ? __x.lo() : __x.hi(), __lo_larger ? __x.hi() : __x.lo(), __x_lo);
+    }
   }
 }
 
@@ -1773,8 +1828,10 @@ template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc>
 nextafter(const fpmp2<_FpType, _TypeAcc>& __x, const fpmp2<_FpType, _TypeAcc>& __y) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_nextafter(__x.hi(), __x.lo(), __y.hi(), __y.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __y_hi, __y_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_normalized_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_normalized_arg(__y, &__y_hi, &__y_lo);
+  ::cuda::__fpmp2_nextafter(__x_hi, __x_lo, __y_hi, __y_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 

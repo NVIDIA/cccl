@@ -450,11 +450,6 @@ struct dispatch_scan_by_key
       return error;
     }
 
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -498,11 +493,6 @@ struct dispatch_scan_by_key
                     scan_op,
                     init_value,
                     num_items)))
-      {
-        return error;
-      }
-
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
       {
         return error;
       }
@@ -781,11 +771,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     return error;
   }
 
-  if (const auto error = CubDebug(::cudaPeekAtLastError()))
-  {
-    return error;
-  }
-
   // Sync the stream if specified to flush runtime errors
   if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
   {
@@ -829,11 +814,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
                   scan_op,
                   init_value,
                   num_items)))
-    {
-      return error;
-    }
-
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }

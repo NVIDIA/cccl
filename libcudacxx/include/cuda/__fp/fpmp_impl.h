@@ -97,6 +97,7 @@
 #include <cuda/std/__cmath/roots.h> // IWYU pragma: keep
 #include <cuda/std/__cmath/rounding_functions.h> // IWYU pragma: keep
 #include <cuda/std/__floating_point/decompose.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_signed.h>
@@ -468,6 +469,14 @@ inline constexpr bool __fpmp2_is_fp64_v = ::cuda::std::is_same_v<_Tp, double>;
 // Element types accepted by fpmp2: exactly the two formats above.
 template <typename _Tp>
 inline constexpr bool __fpmp2_is_supported_fp_v = __fpmp2_is_fp32_v<_Tp> || __fpmp2_is_fp64_v<_Tp>;
+
+// The unsigned integer that holds the bits of a limb, and the signed one of that width.
+// They are defined here because fpmp_math.h uses them in library mode too. The kernel headers
+// that also use them are not included in library mode.
+template <typename _FpType>
+using __fpmp_limb_bits_t = ::cuda::std::conditional_t<__fpmp2_is_fp32_v<_FpType>, uint32_t, uint64_t>;
+template <typename _FpType>
+using __fpmp_limb_key_t = ::cuda::std::conditional_t<__fpmp2_is_fp32_v<_FpType>, int32_t, int64_t>;
 
 /*
 // Floating-point sources that reach the single-limb constructor of an fpmp2 with element

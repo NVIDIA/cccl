@@ -40,6 +40,19 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_COOP
 
+template <::cuda::std::size_t _Count>
+[[nodiscard]] _CCCL_DEVICE_API constexpr ::cuda::std::uint32_t __bounded_rank(::cuda::std::uint32_t __rank)
+{
+  // Assuming the bound would let the compiler remove the rank checks in __check_group_mapping_result.
+#  ifndef CCCL_ENABLE_DEVICE_ASSERTIONS
+  if constexpr (_Count != ::cuda::std::dynamic_extent && _Count > 0)
+  {
+    _CCCL_ASSUME(__rank < _Count);
+  }
+#  endif // !CCCL_ENABLE_DEVICE_ASSERTIONS
+  return __rank;
+}
+
 template <::cuda::std::size_t _StaticGroupCount, ::cuda::std::size_t _StaticUnitCount>
 struct __uniform_static_unit_count;
 
@@ -116,7 +129,7 @@ struct __mapping_result<__uniform_static_unit_count<_StaticGroupCount, _StaticUn
     }
     else
     {
-      return __group_rank_;
+      return ::cuda::__coop::__bounded_rank<_StaticGroupCount>(__group_rank_);
     }
   }
 
@@ -173,7 +186,7 @@ struct __mapping_result<__uniform_static_unit_count<_StaticGroupCount, _StaticUn
     }
     else
     {
-      return __unit_rank_;
+      return ::cuda::__coop::__bounded_rank<_StaticUnitCount>(__unit_rank_);
     }
   }
 
@@ -264,7 +277,7 @@ struct __mapping_result<__static_unit_counts<_StaticUnitCounts...>,
     }
     else
     {
-      return __group_rank_;
+      return ::cuda::__coop::__bounded_rank<_StaticGroupCount>(__group_rank_);
     }
   }
 
@@ -318,7 +331,9 @@ struct __mapping_result<__static_unit_counts<_StaticUnitCounts...>,
     {
       _CCCL_ASSERT(is_valid(), "getting unit rank of thread that is not part of the group is UB");
     }
-    return __unit_rank_;
+
+    constexpr auto __static_unit_count = static_unit_count();
+    return ::cuda::__coop::__bounded_rank<__static_unit_count>(__unit_rank_);
   }
 
   [[nodiscard]] _CCCL_DEVICE_API ::cuda::device::lane_mask lane_mask() const
