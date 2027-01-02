@@ -5,7 +5,7 @@
 
 #include <thrust/memory.h>
 
-#include <cuda/std/cstdint>
+#include <cuda/memory>
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
@@ -112,7 +112,7 @@ struct alignas(64) alignment_checking
 
   __host__ __device__ alignment_checking(const alignment_checking& other)
   {
-    REQUIRE(reinterpret_cast<cuda::std::uintptr_t>(&other) % alignof(alignment_checking) == 0);
+    REQUIRE(cuda::is_aligned(&other, alignof(alignment_checking)));
     for (int i = 0; i < 16; i++)
     {
       values[i] = other.values[i];
