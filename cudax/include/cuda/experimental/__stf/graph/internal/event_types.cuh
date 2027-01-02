@@ -104,6 +104,7 @@ protected:
 
       nodes.reserve(events.size());
 
+      const event* current_event = nullptr;
       // List all graph nodes in the vector of events
       for (const auto& e : events)
       {
@@ -114,6 +115,7 @@ protected:
 
         if (ge->stage == bctx_stage)
         {
+          current_event = &e;
           nodes.push_back(ge->node);
 
           // We can only have nodes from the same graph
@@ -125,9 +127,12 @@ protected:
       // events. This could happen if all events where in a previous stage.
       if (nodes.size() == 1)
       {
-        n = nodes[0];
+        // A new wrapper would give the same node a second event ID. A later
+        // merge with the original event would then emit the dependency twice.
+        events = event_vector{*current_event};
+        return true;
       }
-      else if (nodes.size() > 1)
+      if (nodes.size() > 1)
       {
         // We cannot have duplicate entries in dependencies
         remove_duplicates(nodes);
