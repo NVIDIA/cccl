@@ -409,12 +409,15 @@ inline void task::release(backend_ctx_untyped& ctx, event_list& done_prereqs) no
       auto& e                = task_deps[ind];
       logical_data_untyped d = e.get_data();
 
-      auto&& data_instance = d.get_data_instance(e.get_instance_id());
-
-      if (mode == access_mode::read)
+      if (mode != access_mode::read)
       {
-        // If we have a read-only task, we only need to make sure that write accesses waits for this task
-        data_instance.add_write_prereq(ctx, done_prereqs);
+        auto& data_instance = d.get_data_instance(e.get_instance_id());
+        data_instance.set_read_prereq(done_prereqs);
+        data_instance.clear_write_prereq();
+      }
+      else if (reserved::tracks_instance_readers(d))
+      {
+        d.get_data_instance(e.get_instance_id()).add_write_prereq(ctx, done_prereqs);
 
         // A dep at a replicated place read one instance PER member place:
         // protect the others the same way (writes elsewhere must wait)
@@ -433,11 +436,6 @@ inline void task::release(backend_ctx_untyped& ctx, event_list& done_prereqs) no
             }
           }
         }
-      }
-      else
-      {
-        data_instance.set_read_prereq(done_prereqs);
-        data_instance.clear_write_prereq();
       }
 
       // Update last reader/writer tasks

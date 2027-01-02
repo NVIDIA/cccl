@@ -2062,10 +2062,11 @@ inline event_list enforce_stf_deps_before(
       // Replace previous writer
       ctx_.previous_writer = cw;
     }
-    else
-    {
-      // Write after read
 
+    // Unfreezing a read without get() can add a completion without
+    // transitioning out of write mode. A writer must wait for both.
+    if (!ctx_.current_readers.empty())
+    {
       // The writer depends on all current readers
       auto& current_readers = ctx_.current_readers;
       result.merge(current_readers.get_done_prereqs());
@@ -2080,8 +2081,8 @@ inline event_list enforce_stf_deps_before(
       }
 
       current_readers.clear();
-      ctx_.current_mode = access_mode::write;
     }
+    ctx_.current_mode = access_mode::write;
     // Note the task will later be set as the current writer
   }
   else
@@ -2159,6 +2160,13 @@ inline void enforce_stf_deps_after(
     // Add to the list of readers
     ctx_.current_readers.add(bctx, task);
   }
+}
+
+// Tokens have logical readers, but no storage to protect. Tracking them
+// a second time on the instance can build a chain of unused graph joins.
+inline bool tracks_instance_readers(const logical_data_untyped& d)
+{
+  return !d.has_interface() || !d.is_void_interface();
 }
 
 /* Enforce task dependencies, allocations, and copies ... */
@@ -2261,24 +2269,24 @@ inline void reserved::logical_data_untyped_impl::unfreeze(task& fake_task, event
 {
   assert(frozen_flag);
 
-  // Unlike regular tasks, unfreeze may affects multiple data instances, so
-  // we do not reuse the same code path to update prereqs on data instances
-  for (auto i : each(used_instances.size()))
+  logical_data_untyped d(shared_from_this());
+
+  // A frozen reader may have used multiple instances.
+  if (frozen_mode != access_mode::read)
   {
-    if (frozen_mode == access_mode::read)
+    for (auto& inst : used_instances)
     {
-      used_instances[i].add_write_prereq(ctx, prereqs);
-    }
-    else
-    {
-      // rw or write
-      used_instances[i].set_read_prereq(prereqs);
-      used_instances[i].clear_write_prereq();
+      inst.set_read_prereq(prereqs);
+      inst.clear_write_prereq();
     }
   }
-
-  // Get the logical_data_untyped from the current impl
-  logical_data_untyped d(shared_from_this());
+  else if (tracks_instance_readers(d))
+  {
+    for (auto& inst : used_instances)
+    {
+      inst.add_write_prereq(ctx, prereqs);
+    }
+  }
 
   // Keep track of the previous readers/writers and generate dot
   reserved::enforce_stf_deps_after(ctx, d, fake_task, frozen_mode);
