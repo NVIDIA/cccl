@@ -40,6 +40,11 @@ TEST_FUNC void test()
                 "cuda::std::numeric_limits<const volatile T>::is_specialized");
 }
 
+// Not in main(), because nvcc warns about long double in device code.
+#if !_CCCL_HAS_LONG_DOUBLE()
+static_assert(!cuda::std::numeric_limits<long double>::is_specialized);
+#endif // !_CCCL_HAS_LONG_DOUBLE()
+
 int main(int, char**)
 {
   test<bool>();

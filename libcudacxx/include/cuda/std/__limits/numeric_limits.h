@@ -537,9 +537,8 @@ public:
 template <>
 class __numeric_limits_impl<long double, __numeric_limits_type::__floating_point>
 {
-#if _CCCL_HAS_LONG_DOUBLE()
-
 public:
+#if _CCCL_HAS_LONG_DOUBLE()
   using type = long double;
 
   static constexpr bool is_specialized = true;
@@ -611,7 +610,10 @@ public:
   static constexpr bool traps                    = false;
   static constexpr bool tinyness_before          = false;
   static constexpr float_round_style round_style = round_to_nearest;
-#endif // _CCCL_HAS_LONG_DOUBLE()
+#else // ^^^ _CCCL_HAS_LONG_DOUBLE() ^^^ / vvv !_CCCL_HAS_LONG_DOUBLE() vvv
+  // Only is_specialized: the primary template's min() and max() return 0, so their use must keep failing to compile.
+  static constexpr bool is_specialized = false;
+#endif // ^^^ !_CCCL_HAS_LONG_DOUBLE() ^^^
 };
 
 template <class _Tp>
