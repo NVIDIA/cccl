@@ -360,23 +360,16 @@ CUresult cccl_device_binary_search(
   cccl_op_t op,
   CUstream stream)
 {
-  bool pushed    = false;
   CUresult error = CUDA_SUCCESS;
 
   try
   {
-    pushed = try_push_context();
-    error  = Invoke(d_data, num_items, d_values, num_values, d_out, op, build, stream);
+    scoped_context context;
+    error = Invoke(d_data, num_items, d_values, num_values, d_out, op, build, stream);
   }
   catch (...)
   {
     error = CUDA_ERROR_UNKNOWN;
-  }
-
-  if (pushed)
-  {
-    CUcontext dummy;
-    cuCtxPopCurrent(&dummy);
   }
 
   return error;

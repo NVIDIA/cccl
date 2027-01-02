@@ -11,8 +11,19 @@
 #pragma once
 
 #include <cuda.h>
-#include <nvrtc.h>
 
-#include <nvrtc/nvjitlink_helper.h>
+// Borrow the caller's context, or temporarily use the primary context of device 0.
+class scoped_context
+{
+public:
+  scoped_context();
+  scoped_context(const scoped_context&)            = delete;
+  scoped_context& operator=(const scoped_context&) = delete;
+  ~scoped_context();
 
-bool try_push_context();
+  CUresult close() noexcept;
+
+private:
+  static constexpr CUdevice default_device = 0;
+  bool pushed                              = false;
+};

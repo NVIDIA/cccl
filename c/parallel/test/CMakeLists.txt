@@ -62,3 +62,20 @@ file(
 foreach (test_src IN LISTS test_srcs)
   cccl_c_parallel_add_test(test_target "${test_src}")
 endforeach()
+
+# The c2h runner initializes CUDA, which would hide a leaked primary context reference.
+cccl_add_executable(
+  cccl.c.parallel.test.context
+  ADD_CTEST
+  NO_METATARGETS
+  DIALECT 20
+  SOURCES context/primary_context.cpp
+)
+target_link_libraries(
+  cccl.c.parallel.test.context
+  PRIVATE
+    cccl.compiler_interface
+    cccl.c.parallel
+    CUDA::cuda_driver
+    Catch2::Catch2WithMain
+)

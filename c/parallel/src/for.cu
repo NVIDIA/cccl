@@ -270,24 +270,17 @@ CUresult cccl_device_for_build_ex(
 CUresult cccl_device_for(
   cccl_device_for_build_result_t build, cccl_iterator_t d_data, uint64_t num_items, cccl_op_t op, CUstream stream)
 {
-  bool pushed    = false;
   CUresult error = CUDA_SUCCESS;
 
   try
   {
-    pushed           = try_push_context();
+    scoped_context context;
     auto exec_status = Invoke(d_data, num_items, op, build.cc, (CUfunction) build.static_kernel, stream);
     error            = static_cast<CUresult>(exec_status);
   }
   catch (...)
   {
     error = CUDA_ERROR_UNKNOWN;
-  }
-
-  if (pushed)
-  {
-    CUcontext dummy;
-    cuCtxPopCurrent(&dummy);
   }
 
   return error;

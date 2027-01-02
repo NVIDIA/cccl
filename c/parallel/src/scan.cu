@@ -619,11 +619,10 @@ CUresult cccl_device_scan(
   InitValueT init,
   CUstream stream)
 {
-  bool pushed    = false;
   CUresult error = CUDA_SUCCESS;
   try
   {
-    pushed = try_push_context();
+    scoped_context context;
 
     CUdevice cu_device;
     check(cuCtxGetDevice(&cu_device));
@@ -648,11 +647,6 @@ CUresult cccl_device_scan(
     printf("\nEXCEPTION in cccl_device_scan(): %s\n", exc.what());
     fflush(stdout);
     error = CUDA_ERROR_UNKNOWN;
-  }
-  if (pushed)
-  {
-    CUcontext cu_context;
-    cuCtxPopCurrent(&cu_context);
   }
   return error;
 }
