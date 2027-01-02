@@ -325,6 +325,35 @@ struct min_prefix_op_t
   }
 };
 
+// BlockScan accumulates in T, so it must never pass the wider result back as the first argument
+struct widening_plus_t
+{
+  __host__ __device__ long long operator()(int lhs, int rhs) const
+  {
+    return static_cast<long long>(lhs) + rhs;
+  }
+
+  __host__ __device__ long long operator()(long long, int) const = delete;
+};
+
+template <scan_mode Mode>
+struct widening_plus_init_value_op_t
+{
+  int initial_value;
+  template <int ItemsPerThread, class BlockScanT>
+  __device__ void operator()(BlockScanT& scan, int (&thread_data)[ItemsPerThread]) const
+  {
+    if constexpr (Mode == scan_mode::exclusive)
+    {
+      scan.ExclusiveScan(thread_data, thread_data, initial_value, widening_plus_t{});
+    }
+    else
+    {
+      scan.InclusiveScan(thread_data, thread_data, initial_value, widening_plus_t{});
+    }
+  }
+};
+
 template <class T, class ScanOpT>
 T host_scan(scan_mode mode, c2h::host_vector<T>& result, ScanOpT scan_op, T initial_value = T{})
 {
@@ -714,6 +743,39 @@ CUB_TEST("Block scan supports prefix op and custom scan op", "[scan][block]", CU
       return std::min(a, b);
     },
     prefix);
+
+  REQUIRE(h_out == d_out);
+}
+
+CUB_TEST("Block scan accumulates in T when the scan op returns a wider type",
+         "[scan][block]",
+         CUB_SMALL,
+         algorithm,
+         modes,
+         block_dim_yz)
+{
+  constexpr int items_per_thread              = 3;
+  constexpr int block_dim_x                   = 64;
+  constexpr int block_dim_y                   = c2h::get<2, TestType>::value;
+  constexpr int block_dim_z                   = block_dim_y;
+  constexpr int threads_in_block              = block_dim_x * block_dim_y * block_dim_z;
+  constexpr int tile_size                     = items_per_thread * threads_in_block;
+  constexpr cub::BlockScanAlgorithm algorithm = c2h::get<0, TestType>::value;
+  constexpr scan_mode mode                    = c2h::get<1, TestType>::value;
+
+  using type = int;
+
+  c2h::device_vector<type> d_out(tile_size);
+  c2h::device_vector<type> d_in(tile_size);
+  c2h::gen(C2H_SEED(10), d_in, type{-1000}, type{1000});
+
+  const type initial_value = 42;
+
+  block_scan<algorithm, items_per_thread, block_dim_x, block_dim_y, block_dim_z>(
+    d_in, d_out, widening_plus_init_value_op_t<mode>{initial_value});
+
+  c2h::host_vector<type> h_out = d_in;
+  host_scan(mode, h_out, widening_plus_t{}, initial_value);
 
   REQUIRE(h_out == d_out);
 }
