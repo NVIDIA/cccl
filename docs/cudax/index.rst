@@ -12,6 +12,7 @@ CUDA Experimental
    graph
    places
    random
+   ranges
    stf
    coop/index
    API reference <api/index>
@@ -25,6 +26,7 @@ Specifically, ``cudax`` provides:
    - :ref:`uninitialized storage <libcudacxx-containers-uninitialized-async-buffer>`
    - :ref:`graph functionality <cudax-graph>`
    - :ref:`multiply-with-carry random number engines <cudax-random-mwc>`
+   - :ref:`a view of references to several objects <cudax-ranges-refs>`
    - dimensions description functionality
    - :ref:`places <cudax-places>` for managing execution and data affinity across devices
    - :ref:`an implementation of the STF (Sequential Task Flow) programming model <stf>`
