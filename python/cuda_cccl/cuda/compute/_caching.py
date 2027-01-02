@@ -484,12 +484,15 @@ def _proxy_device_arrays(args: tuple, kwargs: dict) -> tuple[tuple, dict]:
     is never constructed from (and so can never retain) a caller's allocation,
     and the single-phase and ahead-of-time (``ProxyArray``) build paths are
     identical. Non-contiguous arrays are left as is so the build keeps raising
-    the same error it does today. Objects that merely contain arrays (iterators,
-    ``DoubleBuffer``) are not device arrays and pass through unchanged.
+    the same error it does today. A ``DoubleBuffer`` is rebuilt from proxies of
+    its arrays. Iterators are not device arrays and pass through unchanged.
     """
     from ._proxy import ProxyArray
+    from .algorithms._sort._sort_common import DoubleBuffer
 
     def proxy(value):
+        if isinstance(value, DoubleBuffer):
+            return DoubleBuffer(proxy(value.current()), proxy(value.alternate()))
         if (
             is_device_array(value)
             and not isinstance(value, ProxyArray)
