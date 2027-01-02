@@ -141,6 +141,7 @@ struct serial_reduce_by_key_body
   Iterator4 keys_result;
   Iterator5 values_result;
   Iterator6 carry_result;
+  Iterator6 head_result;
 
   size_type n;
   size_type interval_size;
@@ -156,6 +157,7 @@ struct serial_reduce_by_key_body
     Iterator4 keys_result,
     Iterator5 values_result,
     Iterator6 carry_result,
+    Iterator6 head_result,
     size_type n,
     size_type interval_size,
     size_type num_intervals,
@@ -167,6 +169,7 @@ struct serial_reduce_by_key_body
       , keys_result(keys_result)
       , values_result(values_result)
       , carry_result(carry_result)
+      , head_result(head_result)
       , n(n)
       , interval_size(interval_size)
       , num_intervals(num_intervals)
@@ -191,10 +194,47 @@ struct serial_reduce_by_key_body
     Iterator5 my_values_result = values_result + *my_result_offset;
     Iterator6 my_carry_result  = carry_result + interval_idx;
 
-    // consume the rest of the interval with reduce_by_key
     using key_type   = thrust::detail::it_value_t<Iterator1>;
     using value_type = typename partial_sum_type<Iterator2, BinaryFunction>::type;
 
+    // create tail_flags so we can check for a carry
+    const thrust::detail::tail_flags<Iterator1, BinaryPredicate> flags =
+      thrust::detail::make_tail_flags(keys_first, keys_first + n, binary_pred);
+
+    // if the previous interval has a carry and this interval has output, the carry is added to our first output
+    // later. Store that output's value to head_result so values_result is never read back, which would not work for
+    // output-only iterators.
+    const bool has_output = my_result_offset[1] != my_result_offset[0];
+    if (has_output && interval_idx > 0
+        && interval_has_carry(interval_idx - 1, interval_size, num_intervals, flags.begin()))
+    {
+      size_type head_last = offset_to_first;
+      while (!flags.begin()[head_last])
+      {
+        ++head_last;
+      }
+
+      value_type head = values_first[offset_to_first];
+      for (size_type i = offset_to_first + 1; i <= head_last; ++i)
+      {
+        head = binary_op(head, values_first[i]);
+      }
+      head_result[interval_idx] = head;
+      *my_keys_result           = *my_keys_first;
+
+      ++my_keys_result;
+      ++my_values_result;
+      my_keys_first   = keys_first + head_last + 1;
+      my_values_first = values_first + head_last + 1;
+
+      // the first segment ends this interval, so there is no carry
+      if (my_keys_first == my_keys_last)
+      {
+        return;
+      }
+    }
+
+    // consume the rest of the interval with reduce_by_key
     // XXX is there a way to pose this so that we don't require default construction of carry?
     ::cuda::std::pair<key_type, value_type> carry;
 
@@ -203,11 +243,6 @@ struct serial_reduce_by_key_body
 
     // store to carry only when we actually have a carry
     // store to my_keys_result & my_values_result otherwise
-
-    // create tail_flags so we can check for a carry
-    const thrust::detail::tail_flags<Iterator1, BinaryPredicate> flags =
-      thrust::detail::make_tail_flags(keys_first, keys_first + n, binary_pred);
-
     if (interval_has_carry(interval_idx, interval_size, num_intervals, flags.begin()))
     {
       // we can ignore the carry's key
@@ -239,6 +274,7 @@ make_serial_reduce_by_key_body(
   Iterator4 keys_result,
   Iterator5 values_result,
   Iterator6 carry_result,
+  Iterator6 head_result,
   thrust::detail::it_difference_t<Iterator1> n,
   size_t interval_size,
   size_t num_intervals,
@@ -260,6 +296,7 @@ make_serial_reduce_by_key_body(
     keys_result,
     values_result,
     carry_result,
+    head_result,
     n,
     interval_size,
     num_intervals,
@@ -340,6 +377,9 @@ _CCCL_HOST_API ::cuda::std::pair<Iterator3, Iterator4> reduce_by_key(
   using carry_type = typename reduce_by_key_detail::partial_sum_type<Iterator2, BinaryFunction>::type;
   thrust::detail::temporary_array<carry_type, DerivedPolicy> carries(0, exec, num_intervals - 1);
 
+  // the value of each interval's first output that a carry is added to
+  thrust::detail::temporary_array<carry_type, DerivedPolicy> heads(0, exec, num_intervals);
+
   // force grainsize == 1 with simple_partioner()
   ::tbb::parallel_for(
     ::tbb::blocked_range<difference_type>(0, num_intervals, 1),
@@ -350,6 +390,7 @@ _CCCL_HOST_API ::cuda::std::pair<Iterator3, Iterator4> reduce_by_key(
       keys_result,
       values_result,
       carries.begin(),
+      heads.begin(),
       n,
       interval_size,
       num_intervals,
@@ -362,16 +403,29 @@ _CCCL_HOST_API ::cuda::std::pair<Iterator3, Iterator4> reduce_by_key(
   // sequentially accumulate the carries
   // note that the last interval does not have a carry
   // XXX find a way to express this loop via a sequential algorithm, perhaps reduce_by_key
-  for (typename thrust::detail::temporary_array<carry_type, DerivedPolicy>::size_type i = 0; i < carries.size(); ++i)
+  for (difference_type i = 0; i < num_intervals - 1;)
   {
-    // if our interval has a carry, then we need to sum the carry to the next interval's output offset
-    // if it does not have a carry, then we need to ignore carry_value[i]
-    if (reduce_by_key_detail::interval_has_carry(i, interval_size, num_intervals, tail_flags.begin()))
+    // if our interval does not have a carry, then we need to ignore carries[i]
+    if (!reduce_by_key_detail::interval_has_carry(i, interval_size, num_intervals, tail_flags.begin()))
     {
-      const difference_type output_idx = interval_output_offsets[i + 1];
-
-      values_result[output_idx] = binary_op(values_result[output_idx], carries[i]);
+      ++i;
+      continue;
     }
+
+    // the carries of interval i and of the following intervals without output all belong to the head of the next
+    // interval k with output
+    difference_type k = i + 1;
+    while (interval_output_offsets[k + 1] == interval_output_offsets[k])
+    {
+      ++k;
+    }
+
+    carry_type value = heads[k];
+    for (; i < k; ++i)
+    {
+      value = binary_op(value, carries[i]);
+    }
+    values_result[interval_output_offsets[k]] = value;
   }
 
   return ::cuda::std::make_pair(keys_result + size_of_result, values_result + size_of_result);
