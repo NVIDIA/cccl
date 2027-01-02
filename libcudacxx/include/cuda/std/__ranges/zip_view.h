@@ -279,17 +279,27 @@ public:
   static constexpr bool __is_iterator = same_as<__iterator<_Iters...>, __iterator<iterator_t<_Views>...>>;
 
   template <class... _Iters>
-  static constexpr bool __is_const_iterator = same_as<__iterator<_Iters...>, __iterator<iterator_t<const _Views>...>>;
+  [[nodiscard]] _CCCL_API static constexpr bool __is_const_iterator() noexcept
+  {
+    if constexpr (__packed_views<_Views...>::__all_const_range)
+    {
+      return same_as<__iterator<_Iters...>, __iterator<iterator_t<const _Views>...>>;
+    }
+    else
+    {
+      return false;
+    }
+  }
 
   template <class... _Iters>
   static constexpr bool __is_compatible_iterator =
     // sizeof...() check is technically not required, but it is much faster for compilers to
     // compute instead of needing to instantiate the other types
-    (sizeof...(_Iters) == sizeof...(_Views)) && (__is_const_iterator<_Iters...> || __is_iterator<_Iters...>);
+    (sizeof...(_Iters) == sizeof...(_Views)) && (__is_const_iterator<_Iters...>() || __is_iterator<_Iters...>);
 
   // tie-breaker in case const and non-const iterators are the same
   template <class... _Iters>
-  static constexpr bool __use_const_iterator = __is_const_iterator<_Iters...> && !__is_iterator<_Iters...>;
+  static constexpr bool __use_const_iterator = __is_const_iterator<_Iters...>() && !__is_iterator<_Iters...>;
 
   template <bool _OtherConst>
   static constexpr bool __all_sentinel =
