@@ -37,6 +37,7 @@
 #include <cuda/std/__ranges/enable_view.h>
 #include <cuda/std/__ranges/filter_view.h>
 #include <cuda/std/__ranges/iota_view.h>
+#include <cuda/std/__ranges/lazy_split_view.h>
 #include <cuda/std/__ranges/owning_view.h>
 #include <cuda/std/__ranges/rbegin.h>
 #include <cuda/std/__ranges/ref_view.h>
@@ -45,6 +46,7 @@
 #include <cuda/std/__ranges/reverse_view.h>
 #include <cuda/std/__ranges/single_view.h>
 #include <cuda/std/__ranges/size.h>
+#include <cuda/std/__ranges/split_view.h>
 #include <cuda/std/__ranges/subrange.h>
 #include <cuda/std/__ranges/take_view.h>
 #include <cuda/std/__ranges/take_while_view.h>
