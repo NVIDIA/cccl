@@ -121,11 +121,11 @@ TEST_HOST_DEVICE_FUNC void test_cosh(T val)
   else if constexpr (cuda::std::is_same_v<T, __float128>)
   {
     // the x^4 term is below the precision of binary128
-    const T x = T(1.0) / T(1ull << 30);
+    constexpr T x = T(1.0) / T(1ull << 30);
     assert(is_about(cuda::std::cosh(x), T(1.0) + x * x / T(2.0)));
 
     // cosh(11357) is finite although exp(11357) overflows. Scaled by 1/4 because is_about adds its arguments
-    const T large = 2.3951956167824282074820918523553876244e+4931q;
+    constexpr T large = 2.3951956167824282074820918523553876244e+4931q;
     assert(is_about(cuda::std::cosh(T(11357.0)) / T(4.0), large));
     assert(is_about(cuda::std::cosh(T(-11357.0)) / T(4.0), large));
     assert(cuda::std::isinf(cuda::std::cosh(T(11358.0))));
@@ -183,18 +183,18 @@ TEST_HOST_DEVICE_FUNC void test_sinh(T val)
   else if constexpr (cuda::std::is_same_v<T, __float128>)
   {
     // the cubic term is lost in double
-    const T x = T(1.0) / T(1ull << 30);
+    constexpr T x = T(1.0) / T(1ull << 30);
     assert(is_about(cuda::std::sinh(x), x + x * x * x / T(6.0)));
 
     // subnormals and the sign of zero are preserved
-    const T denorm = cuda::std::numeric_limits<T>::denorm_min();
+    constexpr T denorm = cuda::std::numeric_limits<T>::denorm_min();
     assert(eq(cuda::std::sinh(denorm), denorm));
     assert(eq(cuda::std::sinh(-denorm), -denorm));
     assert(!cuda::std::signbit(cuda::std::sinh(val)));
     assert(cuda::std::signbit(cuda::std::sinh(-val)));
 
     // sinh(11357) is finite although exp(11357) overflows. Scaled by 1/4 because is_about adds its arguments
-    const T large = 2.3951956167824282074820918523553876244e+4931q;
+    constexpr T large = 2.3951956167824282074820918523553876244e+4931q;
     assert(is_about(cuda::std::sinh(T(11357.0)) / T(4.0), large));
     assert(is_about(cuda::std::sinh(T(-11357.0)) / T(4.0), -large));
     assert(eq(cuda::std::sinh(T(11358.0)), cuda::std::numeric_limits<T>::infinity()));
@@ -229,7 +229,7 @@ TEST_HOST_DEVICE_FUNC void test_tanh(T val)
 #if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
     else if constexpr (cuda::std::is_same_v<T, __float128>)
     {
-      const T expected = 0.76159415595576488811945828260479359041q;
+      constexpr T expected = 0.76159415595576488811945828260479359041q;
       assert(is_about(cuda::std::tanh(T(1.0)), expected));
       assert(is_about(cuda::std::tanh(T(-1.0)), -expected));
     }
@@ -270,11 +270,11 @@ TEST_HOST_DEVICE_FUNC void test_tanh(T val)
   else if constexpr (cuda::std::is_same_v<T, __float128>)
   {
     // the cubic term is lost in double
-    const T x = T(1.0) / T(1ull << 30);
+    constexpr T x = T(1.0) / T(1ull << 30);
     assert(is_about(cuda::std::tanh(x), x - x * x * x / T(3.0)));
 
     // subnormals and the sign of zero are preserved
-    const T denorm = cuda::std::numeric_limits<T>::denorm_min();
+    constexpr T denorm = cuda::std::numeric_limits<T>::denorm_min();
     assert(eq(cuda::std::tanh(denorm), denorm));
     assert(eq(cuda::std::tanh(-denorm), -denorm));
     assert(!cuda::std::signbit(cuda::std::tanh(val)));

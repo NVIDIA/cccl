@@ -130,6 +130,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+//! @brief Returns the hyperbolic cosine of @c __x in binary128 precision.
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 cosh(__float128 __x) noexcept
 {
 #  ifdef _CCCL_BUILTIN_COSHF128
@@ -226,6 +227,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+//! @brief Returns the hyperbolic sine of @c __x in binary128 precision.
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 sinh(__float128 __x) noexcept
 {
 #  ifdef _CCCL_BUILTIN_SINHF128
@@ -322,6 +324,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+//! @brief Returns the hyperbolic tangent of @c __x in binary128 precision.
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 tanh(__float128 __x) noexcept
 {
 #  ifdef _CCCL_BUILTIN_TANHF128
