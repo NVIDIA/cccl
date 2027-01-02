@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -32,6 +33,31 @@
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
+
+// There is no portable fallback, so the __float128 overloads are declared only where an implementation is available
+#if !_CCCL_HAS_FLOAT128()
+#  define _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC() 0
+#elif _CCCL_DEVICE_COMPILATION()
+#  define _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC() 1
+// On host, the functions come from glibc 2.26 or newer, also when called through the compiler builtins
+#elif !_CCCL_HOSTED() || !defined(__GLIBC_PREREQ)
+#  define _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC() 0
+#elif !__GLIBC_PREREQ(2, 26)
+#  define _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC() 0
+// GCC has the builtins only since version 13, before that we call glibc directly
+#elif _CCCL_COMPILER(GCC)
+#  define _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC() 1
+#elif !_CCCL_CHECK_BUILTIN(builtin_coshf128)
+#  define _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC() 0
+#elif !_CCCL_COMPILER(CLANG, >=, 19)
+#  define _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC() 1
+// With -fno-math-errno Clang 19 and later can lower the builtins to the long double functions, whose ABI differs,
+// unless they target x86-64 GNU/Linux
+#elif !_CCCL_HOST_ARCH(X86_64) || !defined(__is_target_environment)
+#  define _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC() 0
+#else
+#  define _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC() __is_target_environment(gnu)
+#endif // !_CCCL_HAS_FLOAT128()
 
 // cosh
 
@@ -46,6 +72,15 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  undef _CCCL_BUILTIN_COSH
 #  undef _CCCL_BUILTIN_COSHL
 #endif // _CCCL_CUDA_COMPILER(CLANG)
+
+#if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_coshf128)
+#  define _CCCL_BUILTIN_COSHF128(...) __builtin_coshf128(__VA_ARGS__)
+#endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_coshf128)
+
+// nvcc doesn't implement __builtin_coshf128 on device
+#if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
+#  undef _CCCL_BUILTIN_COSHF128
+#endif // _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float cosh(float __x) noexcept
 {
@@ -94,6 +129,18 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
+#if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+//! @brief Returns the hyperbolic cosine of @c __x in binary128 precision.
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 cosh(__float128 __x) noexcept
+{
+#  ifdef _CCCL_BUILTIN_COSHF128
+  return _CCCL_BUILTIN_COSHF128(__x);
+#  else // ^^^ _CCCL_BUILTIN_COSHF128 ^^^ / vvv !_CCCL_BUILTIN_COSHF128 vvv
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET((return ::__nv_fp128_cosh(__x);), (return ::coshf128(__x);))
+#  endif // ^^^ !_CCCL_BUILTIN_COSHF128 ^^^
+}
+#endif // _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
@@ -122,6 +169,15 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #  undef _CCCL_BUILTIN_SINH
 #  undef _CCCL_BUILTIN_SINHL
 #endif // _CCCL_CUDA_COMPILER(CLANG)
+
+#if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_sinhf128)
+#  define _CCCL_BUILTIN_SINHF128(...) __builtin_sinhf128(__VA_ARGS__)
+#endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_sinhf128)
+
+// nvcc doesn't implement __builtin_sinhf128 on device
+#if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
+#  undef _CCCL_BUILTIN_SINHF128
+#endif // _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float sinh(float __x) noexcept
 {
@@ -170,6 +226,18 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
+#if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+//! @brief Returns the hyperbolic sine of @c __x in binary128 precision.
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 sinh(__float128 __x) noexcept
+{
+#  ifdef _CCCL_BUILTIN_SINHF128
+  return _CCCL_BUILTIN_SINHF128(__x);
+#  else // ^^^ _CCCL_BUILTIN_SINHF128 ^^^ / vvv !_CCCL_BUILTIN_SINHF128 vvv
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET((return ::__nv_fp128_sinh(__x);), (return ::sinhf128(__x);))
+#  endif // ^^^ !_CCCL_BUILTIN_SINHF128 ^^^
+}
+#endif // _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
@@ -198,6 +266,15 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #  undef _CCCL_BUILTIN_TANH
 #  undef _CCCL_BUILTIN_TANHL
 #endif // _CCCL_CUDA_COMPILER(CLANG)
+
+#if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_tanhf128)
+#  define _CCCL_BUILTIN_TANHF128(...) __builtin_tanhf128(__VA_ARGS__)
+#endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_tanhf128)
+
+// nvcc doesn't implement __builtin_tanhf128 on device
+#if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
+#  undef _CCCL_BUILTIN_TANHF128
+#endif // _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float tanh(float __x) noexcept
 {
@@ -245,6 +322,18 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #  endif // !_CCCL_BUILTIN_TANHL
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
+
+#if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+//! @brief Returns the hyperbolic tangent of @c __x in binary128 precision.
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 tanh(__float128 __x) noexcept
+{
+#  ifdef _CCCL_BUILTIN_TANHF128
+  return _CCCL_BUILTIN_TANHF128(__x);
+#  else // ^^^ _CCCL_BUILTIN_TANHF128 ^^^ / vvv !_CCCL_BUILTIN_TANHF128 vvv
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET((return ::__nv_fp128_tanh(__x);), (return ::tanhf128(__x);))
+#  endif // ^^^ !_CCCL_BUILTIN_TANHF128 ^^^
+}
+#endif // _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
 
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)

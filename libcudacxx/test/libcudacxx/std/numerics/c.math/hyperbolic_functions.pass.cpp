@@ -10,6 +10,9 @@
 // UNSUPPORTED: force-tile
 // error calling a __host__ __device__ function from a __host__ __device__ __tile__ function is not allowed
 
+// ADDITIONAL_COMPILE_OPTIONS_HOST: -fext-numeric-literals
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_GCC_HAS_EXTENDED_NUMERIC_LITERALS
+
 // <cmath>
 
 #include <cuda/numeric>
@@ -38,6 +41,37 @@ TEST_HOST_DEVICE_FUNC bool is_about_tanh(T val, T expected)
   return is_about(val, expected);
 }
 
+// __float128 needs more digits than a double literal can hold
+template <typename T>
+TEST_HOST_DEVICE_FUNC constexpr T cosh_one()
+{
+#if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+  if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    return 1.5430806348152437784779056207570616826q;
+  }
+  else
+#endif // _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+  {
+    return T(1.543080634815243712409937870688736);
+  }
+}
+
+template <typename T>
+TEST_HOST_DEVICE_FUNC constexpr T sinh_one()
+{
+#if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+  if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    return 1.1752011936438014568823818505956008152q;
+  }
+  else
+#endif // _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+  {
+    return T(1.175201193643801378385660427738912);
+  }
+}
+
 template <typename T>
 TEST_HOST_DEVICE_FUNC void test_cosh(T val)
 {
@@ -54,7 +88,7 @@ TEST_HOST_DEVICE_FUNC void test_cosh(T val)
     assert(cuda::std::isnan(cuda::std::cosh(-cuda::std::numeric_limits<T>::signaling_NaN())));
     assert(cuda::std::isnan(cuda::std::cosh(-cuda::std::numeric_limits<T>::quiet_NaN())));
 
-    const T expected = T(1.543080634815243712409937870688736);
+    const T expected = cosh_one<T>();
     assert(is_about(cuda::std::cosh(T(1.0)), expected));
     assert(is_about(cuda::std::cosh(T(-1.0)), expected));
   }
@@ -83,6 +117,21 @@ TEST_HOST_DEVICE_FUNC void test_cosh(T val)
     assert(is_about(cuda::std::coshl(T(-1.0)), expected));
   }
 #endif // _CCCL_HAS_LONG_DOUBLE()
+#if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+  else if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    // the x^4 term is below the precision of binary128
+    constexpr T x = T(1.0) / T(1ull << 30);
+    assert(is_about(cuda::std::cosh(x), T(1.0) + x * x / T(2.0)));
+
+    // cosh(11357) is finite although exp(11357) overflows. Scaled by 1/4 because is_about adds its arguments
+    constexpr T large = 2.3951956167824282074820918523553876244e+4931q;
+    assert(is_about(cuda::std::cosh(T(11357.0)) / T(4.0), large));
+    assert(is_about(cuda::std::cosh(T(-11357.0)) / T(4.0), large));
+    assert(cuda::std::isinf(cuda::std::cosh(T(11358.0))));
+    assert(cuda::std::isinf(cuda::std::cosh(T(-11358.0))));
+  }
+#endif // _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
 }
 
 template <typename T>
@@ -101,7 +150,7 @@ TEST_HOST_DEVICE_FUNC void test_sinh(T val)
     assert(cuda::std::isnan(cuda::std::sinh(-cuda::std::numeric_limits<T>::signaling_NaN())));
     assert(cuda::std::isnan(cuda::std::sinh(-cuda::std::numeric_limits<T>::quiet_NaN())));
 
-    const T expected = T(1.175201193643801378385660427738912);
+    const T expected = sinh_one<T>();
     assert(is_about(cuda::std::sinh(T(1.0)), expected));
     assert(is_about(cuda::std::sinh(T(-1.0)), -expected));
   }
@@ -130,6 +179,28 @@ TEST_HOST_DEVICE_FUNC void test_sinh(T val)
     assert(is_about(cuda::std::sinhl(T(-1.0)), -expected));
   }
 #endif // _CCCL_HAS_LONG_DOUBLE()
+#if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+  else if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    // the cubic term is lost in double
+    constexpr T x = T(1.0) / T(1ull << 30);
+    assert(is_about(cuda::std::sinh(x), x + x * x * x / T(6.0)));
+
+    // subnormals and the sign of zero are preserved
+    constexpr T denorm = cuda::std::numeric_limits<T>::denorm_min();
+    assert(eq(cuda::std::sinh(denorm), denorm));
+    assert(eq(cuda::std::sinh(-denorm), -denorm));
+    assert(!cuda::std::signbit(cuda::std::sinh(val)));
+    assert(cuda::std::signbit(cuda::std::sinh(-val)));
+
+    // sinh(11357) is finite although exp(11357) overflows. Scaled by 1/4 because is_about adds its arguments
+    constexpr T large = 2.3951956167824282074820918523553876244e+4931q;
+    assert(is_about(cuda::std::sinh(T(11357.0)) / T(4.0), large));
+    assert(is_about(cuda::std::sinh(T(-11357.0)) / T(4.0), -large));
+    assert(eq(cuda::std::sinh(T(11358.0)), cuda::std::numeric_limits<T>::infinity()));
+    assert(eq(cuda::std::sinh(T(-11358.0)), -cuda::std::numeric_limits<T>::infinity()));
+  }
+#endif // _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
 }
 
 template <typename T>
@@ -155,6 +226,14 @@ TEST_HOST_DEVICE_FUNC void test_tanh(T val)
       assert(is_about_tanh(cuda::std::tanh(T(1.0)), expected));
       assert(is_about_tanh(cuda::std::tanh(T(-1.0)), -expected));
     }
+#if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+    else if constexpr (cuda::std::is_same_v<T, __float128>)
+    {
+      constexpr T expected = 0.76159415595576488811945828260479359041q;
+      assert(is_about(cuda::std::tanh(T(1.0)), expected));
+      assert(is_about(cuda::std::tanh(T(-1.0)), -expected));
+    }
+#endif // _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
     else
     {
       const T expected = T(0.76159417629241943359375);
@@ -187,6 +266,27 @@ TEST_HOST_DEVICE_FUNC void test_tanh(T val)
     assert(is_about(cuda::std::tanhl(T(-1.0)), expected));
   }
 #endif // _CCCL_HAS_LONG_DOUBLE()
+#if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+  else if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    // the cubic term is lost in double
+    constexpr T x = T(1.0) / T(1ull << 30);
+    assert(is_about(cuda::std::tanh(x), x - x * x * x / T(3.0)));
+
+    // subnormals and the sign of zero are preserved
+    constexpr T denorm = cuda::std::numeric_limits<T>::denorm_min();
+    assert(eq(cuda::std::tanh(denorm), denorm));
+    assert(eq(cuda::std::tanh(-denorm), -denorm));
+    assert(!cuda::std::signbit(cuda::std::tanh(val)));
+    assert(cuda::std::signbit(cuda::std::tanh(-val)));
+
+    // tanh(30) rounds to one in double, but not in binary128
+    assert(cuda::std::tanh(T(30.0)) < T(1.0));
+    assert(cuda::std::tanh(T(-30.0)) > T(-1.0));
+    assert(eq(cuda::std::tanh(T(100.0)), T(1.0)));
+    assert(eq(cuda::std::tanh(T(-100.0)), T(-1.0)));
+  }
+#endif // _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
 }
 
 template <typename T>
@@ -211,6 +311,9 @@ TEST_HOST_DEVICE_FUNC void test(const float val)
 #if _LIBCUDACXX_HAS_NVBF16()
   test<__nv_bfloat16>(val);
 #endif // _LIBCUDACXX_HAS_NVBF16()
+#if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
+  test<__float128>(val);
+#endif // _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
 
   test<unsigned short>(static_cast<unsigned short>(val));
   test<int>(static_cast<int>(val));
