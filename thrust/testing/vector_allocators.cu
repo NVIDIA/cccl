@@ -268,6 +268,42 @@ void test_vector_allocator_no_propagate_on_move_assignment()
   REQUIRE(Alloc::last_deallocated == 1);
 }
 
+// an unequal, non-propagating allocator makes move assignment allocate
+static_assert(cuda::std::is_nothrow_move_assignable_v<host_vector>);
+static_assert(cuda::std::is_nothrow_move_assignable_v<device_vector>);
+static_assert(!cuda::std::is_nothrow_move_assignable_v<host_vector_npm>);
+static_assert(!cuda::std::is_nothrow_move_assignable_v<device_vector_npm>);
+
+struct copy_constructible_only
+{
+  int value;
+
+  explicit copy_constructible_only(int v)
+      : value(v)
+  {}
+  copy_constructible_only(const copy_constructible_only& other) // NOLINT(modernize-use-equals-default)
+      : value(other.value)
+  {}
+  copy_constructible_only& operator=(const copy_constructible_only&) = delete;
+};
+
+TEST_CASE("TestVectorAllocatorNoPropagateOnMoveNonAssignable", "[vector_allocators]")
+{
+  using Alloc  = stateful_allocator<std::allocator<copy_constructible_only>, true, false>;
+  using Vector = thrust::host_vector<copy_constructible_only, Alloc>;
+
+  Vector v1(10, copy_constructible_only(17), Alloc(1));
+  Vector v2(std::move(v1));
+  REQUIRE(v2.size() == 10);
+  REQUIRE(v2.get_allocator() == Alloc(1));
+
+  Vector v3(15, copy_constructible_only(3), Alloc(2));
+  v3 = std::move(v2);
+  REQUIRE(v3.size() == 10);
+  REQUIRE(v3[9].value == 17);
+  REQUIRE(v3.get_allocator() == Alloc(2));
+}
+
 TEST_CASE("TestVectorAllocatorNoPropagateOnMoveAssignmentHost", "[vector_allocators]")
 {
   test_vector_allocator_no_propagate_on_move_assignment<host_vector_npm>();

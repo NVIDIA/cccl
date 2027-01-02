@@ -225,7 +225,7 @@ public:
    *     .. versionadded:: 2.2.0
    *  \endverbatim
    */
-  _CCCL_HOST_API host_vector& operator=(host_vector&& v) noexcept
+  _CCCL_HOST_API host_vector& operator=(host_vector&& v) noexcept(noexcept(Parent::operator=(::cuda::std::move(v))))
   {
     Parent::operator=(::cuda::std::move(v));
     return *this;

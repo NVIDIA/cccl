@@ -177,14 +177,18 @@ _CCCL_HOST_API vector_base<T, Alloc>& vector_base<T, Alloc>::operator=(const vec
 } // end vector_base::operator=()
 
 template <typename T, typename Alloc>
-_CCCL_HOST_API vector_base<T, Alloc>& vector_base<T, Alloc>::operator=(vector_base&& v) noexcept
+_CCCL_HOST_API vector_base<T, Alloc>& vector_base<T, Alloc>::operator=(vector_base&& v) noexcept(
+  ::cuda::std::allocator_traits<Alloc>::propagate_on_container_move_assignment::value
+  || ::cuda::std::allocator_traits<Alloc>::is_always_equal::value)
 {
   if constexpr (!::cuda::std::allocator_traits<Alloc>::propagate_on_container_move_assignment::value
                 && ::cuda::std::is_copy_constructible_v<T>)
   {
     if (m_storage.get_allocator() != v.m_storage.get_allocator())
     {
-      assign(v.begin(), v.end());
+      // copy-construct the elements with the allocator of *this, because T may not be assignable
+      vector_base tmp(v, m_storage.get_allocator());
+      swap(tmp);
       return *this;
     }
   }
