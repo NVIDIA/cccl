@@ -71,6 +71,29 @@ struct NotIndirectlyReadable
 {};
 static_assert(!has_common_reference<NotIndirectlyReadable>);
 
+// An output iterator can be dereferenceable even when its value_type is void.
+struct Output
+{
+  TEST_FUNC int& operator*() const;
+};
+
+namespace cuda::std
+{
+template <>
+struct iterator_traits<Output>
+{
+  using iterator_category = output_iterator_tag;
+  using value_type        = void;
+  using difference_type   = long;
+  using pointer           = void;
+  using reference         = void;
+};
+} // namespace cuda::std
+
+static_assert(cuda::std::same_as<cuda::std::iter_value_t<Output>, void>);
+static_assert(!has_common_reference<Output>);
+static_assert(has_common_reference<int*>);
+
 int main(int, char**)
 {
   return 0;

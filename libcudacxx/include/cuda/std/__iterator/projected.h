@@ -21,6 +21,7 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/incrementable_traits.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -35,8 +36,10 @@ struct __projected_impl
 {
   struct __type
   {
-    using value_type = remove_cvref_t<indirect_result_t<_Proj, _It>>;
-    _CCCL_API inline indirect_result_t<_Proj, _It> operator*() const; // not defined
+    using __projected_type      = __type;
+    using __indirect_value_type = invoke_result_t<_Proj&, __indirect_value_t<_It>>;
+    using value_type            = remove_cvref_t<indirect_result_t<_Proj&, _It>>;
+    _CCCL_API inline indirect_result_t<_Proj&, _It> operator*() const; // not defined
   };
 };
 
@@ -45,9 +48,11 @@ struct __projected_impl<_It, _Proj, enable_if_t<weakly_incrementable<_It>>>
 {
   struct __type
   {
-    using value_type      = remove_cvref_t<indirect_result_t<_Proj, _It>>;
-    using difference_type = iter_difference_t<_It>;
-    _CCCL_API inline indirect_result_t<_Proj, _It> operator*() const; // not defined
+    using __projected_type      = __type;
+    using __indirect_value_type = invoke_result_t<_Proj&, __indirect_value_t<_It>>;
+    using value_type            = remove_cvref_t<indirect_result_t<_Proj&, _It>>;
+    using difference_type       = iter_difference_t<_It>;
+    _CCCL_API inline indirect_result_t<_Proj&, _It> operator*() const; // not defined
   };
 };
 
