@@ -23,6 +23,7 @@
 
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__iterator/reverse_iterator.h>
+#include <cuda/std/__memory/allocator_traits.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_swappable.h>
 #include <cuda/std/__utility/swap.h>
@@ -141,7 +142,9 @@ public:
   /*! Move assign operator moves from another vector_base.
    *  \param v The vector_base to move.
    */
-  vector_base& operator=(vector_base&& v) noexcept;
+  vector_base& operator=(vector_base&& v) noexcept(
+    ::cuda::std::allocator_traits<Alloc>::propagate_on_container_move_assignment::value
+    || ::cuda::std::allocator_traits<Alloc>::is_always_equal::value);
 
   /*! This constructor builds a \p vector_base from an intializer_list.
    *  \param il The intializer_list.

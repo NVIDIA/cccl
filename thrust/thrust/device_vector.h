@@ -170,7 +170,7 @@ public:
   /*! Move assign operator moves from another \p device_vector.
    *  \param v The device_vector to move.
    */
-  _CCCL_HOST_API device_vector& operator=(device_vector&& v) noexcept
+  _CCCL_HOST_API device_vector& operator=(device_vector&& v) noexcept(noexcept(Parent::operator=(::cuda::std::move(v))))
   {
     Parent::operator=(::cuda::std::move(v));
     return *this;
