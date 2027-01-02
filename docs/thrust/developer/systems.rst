@@ -8,6 +8,7 @@ A system is basically a backend and Thrust currently supports the following syst
 
  - cpp
  - cuda
+ - hpx
  - omp
  - tbb
  - generic

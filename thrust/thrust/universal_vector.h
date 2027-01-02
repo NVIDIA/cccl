@@ -24,6 +24,7 @@
 #if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
 #  include <thrust/system/cpp/vector.h>
 #  include <thrust/system/cuda/vector.h>
+#  include <thrust/system/hpx/vector.h>
 #  include <thrust/system/omp/vector.h>
 #  include <thrust/system/tbb/vector.h>
 #endif

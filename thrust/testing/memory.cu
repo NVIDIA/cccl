@@ -273,8 +273,9 @@ TEST_CASE("TestGetTemporaryBufferDispatchExplicit", "[memory]")
 
 TEST_CASE("TestGetTemporaryBufferDispatchImplicit", "[memory]")
 {
-  // skip cpp system, since the scalar backend currently elides user tags
-  if (are_same(thrust::device_system_tag(), thrust::system::cpp::tag()))
+  // skip cpp and hpx systems, since cpp elides user tags and hpx::stable_sort manages its own buffer
+  if (are_same(thrust::device_system_tag(), thrust::system::cpp::tag())
+      || are_same(thrust::device_system_tag(), thrust::system::hpx::tag()))
   {
     return;
   }

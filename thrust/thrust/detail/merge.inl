@@ -33,6 +33,7 @@
 #if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
 #  include <thrust/system/cpp/detail/merge.h>
 #  include <thrust/system/cuda/detail/merge.h>
+#  include <thrust/system/hpx/detail/merge.h>
 #  include <thrust/system/omp/detail/merge.h>
 #  include <thrust/system/tbb/detail/merge.h>
 #endif

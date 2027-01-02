@@ -30,6 +30,7 @@
 #if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
 #  include <thrust/system/cpp/detail/find.h>
 #  include <thrust/system/cuda/detail/find.h>
+#  include <thrust/system/hpx/detail/find.h>
 #  include <thrust/system/omp/detail/find.h>
 #  include <thrust/system/tbb/detail/find.h>
 #endif

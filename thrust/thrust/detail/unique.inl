@@ -38,6 +38,8 @@
 #  include <thrust/system/cpp/detail/unique_by_key.h>
 #  include <thrust/system/cuda/detail/unique.h>
 #  include <thrust/system/cuda/detail/unique_by_key.h>
+#  include <thrust/system/hpx/detail/unique.h>
+#  include <thrust/system/hpx/detail/unique_by_key.h>
 #  include <thrust/system/omp/detail/unique.h>
 #  include <thrust/system/omp/detail/unique_by_key.h>
 #  include <thrust/system/tbb/detail/unique.h>

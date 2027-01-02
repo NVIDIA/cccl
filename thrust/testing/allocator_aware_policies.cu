@@ -20,6 +20,10 @@
 #  include <thrust/system/cuda/execution_policy.h>
 #endif
 
+#if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_HPX || THRUST_HOST_SYSTEM == THRUST_HOST_SYSTEM_HPX
+#  include <thrust/system/hpx/execution_policy.h>
+#endif
+
 template <typename T>
 struct test_allocator_t
 {};
@@ -112,10 +116,17 @@ using tbb_par_info    = policy_info<thrust::system::tbb::detail::par_t, thrust::
 using cuda_par_info = policy_info<thrust::system::cuda::detail::par_t, thrust::cuda_cub::execute_on_stream_base>;
 #endif
 
+#if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_HPX || THRUST_HOST_SYSTEM == THRUST_HOST_SYSTEM_HPX
+using hpx_par_info = policy_info<thrust::system::hpx::detail::par_t, thrust::system::hpx::execution_policy>;
+#endif
+
 using test_types =
   unittest::type_list<sequential_info,
 #if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
                       cuda_par_info,
+#endif
+#if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_HPX || THRUST_HOST_SYSTEM == THRUST_HOST_SYSTEM_HPX
+                      hpx_par_info,
 #endif
                       cpp_par_info,
                       omp_par_info,

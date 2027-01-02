@@ -385,6 +385,20 @@
       }
     },
     {
+      "name": "thrust-hpx",
+      "displayName": "Thrust: HPX (C++20)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CCCL_ENABLE_THRUST": true,
+        "THRUST_ENABLE_MULTICONFIG": true,
+        "THRUST_MULTICONFIG_ENABLE_SYSTEM_CPP": true,
+        "THRUST_MULTICONFIG_ENABLE_SYSTEM_CUDA": false,
+        "THRUST_MULTICONFIG_ENABLE_SYSTEM_HPX": true,
+        "CMAKE_CXX_STANDARD": "20",
+        "CMAKE_CUDA_STANDARD": "20"
+      }
+    },
+    {
       "name": "cudax",
       "displayName": "cudax",
       "inherits": "base",
@@ -712,6 +726,10 @@
       "configurePreset": "thrust-cpp20"
     },
     {
+      "name": "thrust-hpx",
+      "configurePreset": "thrust-hpx"
+    },
+    {
       "name": "cudax",
       "configurePreset": "cudax"
     },
@@ -954,6 +972,11 @@
       "name": "thrust-cpp20",
       "configurePreset": "thrust-cpp20",
       "inherits": "thrust"
+    },
+    {
+      "name": "thrust-hpx",
+      "configurePreset": "thrust-hpx",
+      "inherits": "base"
     },
     {
       "name": "thrust-gpu",
