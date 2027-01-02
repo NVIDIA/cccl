@@ -1,8 +1,9 @@
 # Floating-point component benchmarks
 
 NVBench benchmarks of the `cuda/fp` component. `fpmp/` covers the multi-precision pair types
-(`cuda::fp32mp2`, `cuda::fp64mp2`) and their math library; one file per function family, one
-executable per file:
+(`cuda::fp32mp2`, `cuda::fp64mp2`) and their math library, and `fpemu/` covers emulated FP64
+(`cuda::fp64emu`, `cuda::fp64emu_unpacked`); one file per function family, one executable per
+file:
 
 | target | functions |
 |---|---|
@@ -14,6 +15,8 @@ executable per file:
 | `libcudacxx.bench.fp.fpmp.hyperbolic.base` | sinh, cosh, tanh, asinh, acosh, atanh |
 | `libcudacxx.bench.fp.fpmp.special.base` | erf, erfc, erfcx, erfinv, erfcinv, normcdf, normcdfinv, boys_f0 |
 | `libcudacxx.bench.fp.fpmp.rounding.base` | floor, ceil, round, trunc, rint, nearbyint, fmod, remainder |
+| `libcudacxx.bench.fp.fpemu.arith.base` | add, sub, mul, div, fma, sqrt |
+| `libcudacxx.bench.fp.fpemu.stress.base` | sub/fma/div/sqrt cold-path regimes and multi-op workloads (`horner_poly15`, `nbody_tile`, `quadratic_disc`, `orient2d_twoprod`) |
 
 Every executable holds two benchmarks, `throughput` and `latency`, over the type axes `Func{ct}`,
 `Type{ct}` (`fp32mp2`, `fp64mp2`) and `Accuracy{ct}` (`low`, `mid`, `high`; the `{ct}` suffix marks
@@ -52,6 +55,20 @@ time the reference precision over `Func{ct}` alone:
 
 The CUDA double math library is accurate to a few ulps of a double, which is about a tenth of a
 u²: the accuracy column is for tracking regressions, not for the last digit of the specification.
+
+`fpemu/` follows the same `throughput`, `latency`, `ref_throughput`, and `ref_latency` structure
+over `Type{ct}` (`fp64emu`, `fp64emu_unpacked`) and `Accuracy{ct}` (`low`, `mid`, `high`),
+comparing against IEEE-754 `double` with `MaxULP` instead of `u2`. `latency` averages 64 operand
+sets sequentially (64 × 256 dependent evaluations, seeded from the thread index) so branch- and
+exponent-dependent ops do not reflect one seed and compile to per-thread instructions. `Check`
+enforces 0 ULP for `high`, <= 2 ULP for `mid`, and >= 18 `Bits` for
+`low`; for `low`, `Check` takes the smaller relative error against full `double` and against the
+same op on 24-bit-truncated inputs, so a cancelling `sub`/`low` can show raw `Bits` below 18
+against full `double` while still passing the 24-bit contract. `fpemu/stress.cu` adds regime
+microbenchmarks (wide exponents, `sub_cancel` 4..48-bit cancellation, TwoProd cancellation,
+near-midpoint rounding, subnormal and overflow edges) and four multi-op kernels (`horner_poly15`,
+`nbody_tile`, `quadratic_disc`, `orient2d_twoprod`). Run it through the same driver with
+`--bench fpemu`.
 
 ## Building and running
 

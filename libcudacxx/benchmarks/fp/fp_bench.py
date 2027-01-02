@@ -51,6 +51,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # that proves they are the expected ones, the prefix of their ninja targets (<prefix><family>.base),
 # and the scripts (next to this file) that join and compare their tables.
 BENCHMARKS = {
+    "fpemu": {
+        "src": "libcudacxx/benchmarks/bench/fp/fpemu",
+        "marker": "fpemu_bench.cuh",
+        "prefix": "libcudacxx.bench.fp.fpemu.",
+        "table": "fpemu_table.py",
+        "table_file": "fpemu.csv",
+        "compare": "fpemu_compare.py",
+    },
     "fpmp": {
         "src": "libcudacxx/benchmarks/bench/fp/fpmp",
         "marker": "fpmp_bench.cuh",

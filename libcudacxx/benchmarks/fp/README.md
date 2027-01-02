@@ -11,6 +11,8 @@ the timings are for a developer's GPU.
 | `fp_bench.py` | the driver: configure, build, run, table, compare; one call does it all |
 | `fp_table.py` | joins the nvbench CSVs of the fpmp executables into `fpmp.csv` (one row per cell) and adds the SASS instruction count of each cell from the executable |
 | `fp_compare.py` | compares an `fpmp.csv` with a baseline, cell by cell, and gives a verdict |
+| `fpemu_table.py` | joins the nvbench CSVs of the fpemu executables into `fpemu.csv` with SASS instruction counts |
+| `fpemu_compare.py` | compares an `fpemu.csv` with a baseline, cell by cell, and gives a verdict |
 | `tests/` | `pytest -q libcudacxx/benchmarks/fp/tests` |
 
 ## Quick start
@@ -96,7 +98,7 @@ one-minute family build, 5.8 ms about three minutes, 10 ms seven.
 
 | option | default | |
 |---|---|---|
-| `--bench NAME` | all | which benchmark(s); `fpmp` today |
+| `--bench NAME` | all | which benchmark(s); `fpmp` and `fpemu` today |
 | `--family NAME` | all `.cu` of the benchmark | which executable(s) |
 | `--out DIR` | `build/fp_bench` | results, logs and the ref worktree |
 | `--build-dir DIR` | `build/${CCCL_BUILD_INFIX}/libcudacxx-benchmark` | the CMake tree of this checkout; the ref worktree always builds in its own |
