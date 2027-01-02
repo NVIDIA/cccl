@@ -34,6 +34,7 @@
  */
 
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/exception_macros.h>
 #include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__host_stdlib/memory>
 #include <cuda/std/cassert>
@@ -52,6 +53,8 @@
 #include <cuda/experimental/__stf/utility/unique_id.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <iterator>
 #include <string>
@@ -482,6 +485,18 @@ public:
 
 namespace reserved
 {
+// Acquisition already holds dependency locks and may have changed instance
+// state. There is no rollback, so even a failure to format the place is fatal.
+[[noreturn]] inline void allocation_exhausted(const data_place& place, size_t bytes, int retries) noexcept
+{
+  ::std::fprintf(stderr,
+                 "CUDASTF: allocation of %zu bytes at %s failed after %d reclaim retries. Aborting.\n",
+                 bytes,
+                 place.to_string().c_str(),
+                 retries);
+  ::std::abort();
+}
+
 /* This method lazily allocates data (possibly reclaiming memory) and copies data if needed */
 template <typename Data>
 void dep_allocate(
@@ -506,8 +521,8 @@ void dep_allocate(
     // nvtx_range r("acquire::allocate");
     /* Try to allocate memory : if we fail to do so, we must try to
      * free other instances first, and retry */
-    int alloc_attempts = 0;
-    while (true)
+    constexpr int max_retries = 5;
+    for (int retries = 0;; ++retries)
     {
       ::std::ptrdiff_t s = 0;
 
@@ -533,13 +548,24 @@ void dep_allocate(
 
       assert(s < 0);
 
-      // Limit the number of attempts if it's simply not possible
-      EXPECT(alloc_attempts++ < 5);
+      const size_t needed = -s;
+      if (retries == max_retries)
+      {
+        allocation_exhausted(dplace, needed, retries);
+      }
 
-      // We failed to allocate so we try to reclaim
       size_t reclaimed_s = 0;
-      size_t needed      = -s;
-      reclaim_memory(ctx, dplace, needed, reclaimed_s, prereqs);
+      _CCCL_TRY
+      {
+        reclaim_memory(ctx, dplace, needed, reclaimed_s, prereqs);
+      }
+      _CCCL_CATCH_ALL
+      {
+        // Acquisition already holds dependency locks and pins. An exception
+        // would skip task release, and there is no rollback.
+        ::std::fprintf(stderr, "CUDASTF: exception during memory reclaim for %zu bytes. Aborting.\n", needed);
+        ::std::abort();
+      }
     }
 
     // After allocating a reduction instance, we need to initialize it

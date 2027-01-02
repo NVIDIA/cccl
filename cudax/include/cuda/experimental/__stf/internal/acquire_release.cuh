@@ -321,9 +321,6 @@ inline event_list task::acquire(backend_ctx_untyped& ctx)
       // Save the last task accessing the instance in with a relaxed coherency mode
       d.get_data_instance(e.get_instance_id()).set_last_task_relaxed(*this);
     }
-
-    // Remove temporary reference
-    d.remove_ref();
   }
 
   auto& dot = *ctx.get_dot();
@@ -476,6 +473,8 @@ inline void task::release(backend_ctx_untyped& ctx, event_list& done_prereqs) no
   // Note that we do this for all dependencies, including redundant ones.
   for (auto& dep : task_deps)
   {
+    // Keep the acquisition pin through completion publication and unlock.
+    dep.get_data().remove_ref();
     dep.reset_logical_data();
   }
 
