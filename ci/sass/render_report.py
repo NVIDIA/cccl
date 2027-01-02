@@ -352,8 +352,24 @@ def _render_changed_table(targets: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
-def render(comparisons: list[Comparison]) -> str:
-    """Render the markdown for the PR comment."""
+def _render_approval(head_sha: str) -> list[str]:
+    """Render the command that `sass-diff-approve.yml` accepts for `head_sha`."""
+    return [
+        "To approve these changes, someone with write access who is not the author "
+        f"posts this command while {head_sha[:7]} is the current PR head:",
+        "",
+        "```",
+        f"/sass diff ok {head_sha}",
+        "```",
+        "",
+    ]
+
+
+def render(comparisons: list[Comparison], head_sha: str | None = None) -> str:
+    """Render the markdown for the PR comment.
+
+    With `head_sha`, a comment that reports a change ends with the approval command.
+    """
     runs = {
         (c.meta["base_ref"], c.meta["test_ref"], c.meta["arch"]) for c in comparisons
     }
@@ -421,8 +437,9 @@ def render(comparisons: list[Comparison]) -> str:
 
     if all_changed:
         lines.extend(_render_changed_table(all_changed))
-        budget = _MAX_COMMENT_BYTES - len("\n".join(lines).encode())
-        lines.extend([*_render_diffs(changed, budget), ""])
+        approval = _render_approval(head_sha) if head_sha else []
+        budget = _MAX_COMMENT_BYTES - len("\n".join([*lines, *approval]).encode())
+        lines.extend([*_render_diffs(changed, budget), "", *approval])
 
     return "\n".join(lines)
 
@@ -447,9 +464,18 @@ def main() -> None:
         required=True,
         help="Where to write the markdown comment.",
     )
+    parser.add_argument(
+        "--head-sha",
+        help=(
+            "Full SHA of the PR head. With it, a comment that reports a change "
+            "ends with the approval command."
+        ),
+    )
     args = parser.parse_args()
 
-    text = render([load_comparison(directory) for directory in args.input])
+    text = render(
+        [load_comparison(directory) for directory in args.input], args.head_sha
+    )
     args.output.write_text(text)
 
 
