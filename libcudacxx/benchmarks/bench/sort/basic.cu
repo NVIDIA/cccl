@@ -19,18 +19,23 @@
 template <typename T>
 static void basic(nvbench::state& state, nvbench::type_list<T>)
 {
-  const auto elements         = static_cast<std::size_t>(state.get_int64("Elements"));
-  const bit_entropy entropy   = str_to_entropy(state.get_string("Entropy"));
-  thrust::device_vector<T> in = generate(elements, entropy);
+  const auto elements       = static_cast<std::size_t>(state.get_int64("Elements"));
+  const bit_entropy entropy = str_to_entropy(state.get_string("Entropy"));
+
+  const thrust::device_vector<T> original = generate(elements, entropy);
+  thrust::device_vector<T> in(elements);
 
   state.add_element_count(elements);
   state.add_global_memory_reads<T>(elements);
   state.add_global_memory_writes<T>(elements);
 
   caching_allocator_t alloc{};
-  state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch | nvbench::exec_tag::sync,
-             [&](nvbench::launch& launch) {
+  state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::timer | nvbench::exec_tag::sync,
+             [&](nvbench::launch& launch, auto& timer) {
+               in = original;
+               timer.start();
                cuda::std::sort(cuda_policy(alloc, launch), in.begin(), in.end());
+               timer.stop();
              });
 }
 
@@ -59,18 +64,23 @@ struct fake_less
 template <typename T>
 static void with_predicate(nvbench::state& state, nvbench::type_list<T>)
 {
-  const auto elements         = static_cast<std::size_t>(state.get_int64("Elements"));
-  const bit_entropy entropy   = str_to_entropy(state.get_string("Entropy"));
-  thrust::device_vector<T> in = generate(elements, entropy);
+  const auto elements       = static_cast<std::size_t>(state.get_int64("Elements"));
+  const bit_entropy entropy = str_to_entropy(state.get_string("Entropy"));
+
+  const thrust::device_vector<T> original = generate(elements, entropy);
+  thrust::device_vector<T> in(elements);
 
   state.add_element_count(elements);
   state.add_global_memory_reads<T>(elements);
   state.add_global_memory_writes<T>(elements);
 
   caching_allocator_t alloc{};
-  state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch | nvbench::exec_tag::sync,
-             [&](nvbench::launch& launch) {
+  state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::timer | nvbench::exec_tag::sync,
+             [&](nvbench::launch& launch, auto& timer) {
+               in = original;
+               timer.start();
                cuda::std::sort(cuda_policy(alloc, launch), in.begin(), in.end(), fake_less{});
+               timer.stop();
              });
 }
 
