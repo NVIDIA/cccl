@@ -57,6 +57,11 @@ from .._operators import (
     validate_operator_dtype,
 )
 from .._thread_data import ThreadData
+from ._warp_pair_reduce import (
+    WarpPairReduceRequest,
+    check_barrier_owners,
+    make_warp_pair_request,
+)
 
 _provider_rendering = _rendering
 _provider_state = _state
@@ -524,7 +529,9 @@ def _scratch_layout_probe(request: _CubReduceRequest):
     )
 
 
-def _scratch_arguments(request: _CubReduceRequest, temp_storage):
+def _scratch_arguments(
+    request: _CubReduceRequest | WarpPairReduceRequest, temp_storage
+):
     """Record this call's scratch use and return deferred ABI operands."""
 
     from .._compiler._storage import register_deferred_temp_storage_event
@@ -532,6 +539,8 @@ def _scratch_arguments(request: _CubReduceRequest, temp_storage):
 
     if request.storage_free:
         return (), ()
+    if isinstance(request, WarpPairReduceRequest):
+        check_barrier_owners(request)
     if temp_storage is None:
         temp_storage = TempStorage(auto_sync=True)
     elif not isinstance(temp_storage, TempStorage):
@@ -722,6 +731,7 @@ def provider_reduce(
     valid_items_binding: ArgumentBinding | None = None,
     algorithm: Any = None,
     temp_storage: Any = None,
+    barrier_ids: tuple[int, ...] | None = None,
 ) -> Any:
     """Plan a reduction and emit its typed CuTe extern call.
 
@@ -752,18 +762,23 @@ def provider_reduce(
         not remove emitted IR.
         """
 
-        plan = _make_group_reduce_plan(
-            group=group,
-            launch=launch,
-            dtype=value_type,
-            value_kind=value_kind,
-            items_per_thread=len(values),
-            op=op,
-            valid_items=valid_items_binding,
-            algorithm=algorithm,
-            temp_storage=temp_storage,
-        ).require_supported()
-        request = _CubReduceRequest(plan=plan, op=op, value_type=value_type)
+        if group.kind == "warps_within_block":
+            request = make_warp_pair_request(
+                group, launch, barrier_ids, value_type, op
+            )
+        else:
+            plan = _make_group_reduce_plan(
+                group=group,
+                launch=launch,
+                dtype=value_type,
+                value_kind=value_kind,
+                items_per_thread=len(values),
+                op=op,
+                valid_items=valid_items_binding,
+                algorithm=algorithm,
+                temp_storage=temp_storage,
+            ).require_supported()
+            request = _CubReduceRequest(plan=plan, op=op, value_type=value_type)
 
         runtime_valid_items = valid_items_binding.kind is BindingKind.RUNTIME
         runtime_valid_args = (

@@ -67,3 +67,20 @@ coop.sum(
 )
 wide = coop.ThreadData(items_per_thread=2, dtype=np.float64)
 coop.sum(coop.this_thread(), wide)  # expected-error: [arg-type]
+
+
+def check_pair_inputs(compiled: coop.DeviceOperator) -> None:
+    ids = (3, 7)
+    f64 = np.float64(1)
+    coop.sum(mapped, f64, barrier_ids=ids)  # expected-error: [arg-type]
+    coop.reduce(mapped, f64, barrier_ids=ids)  # expected-error: [arg-type]
+    coop.sum(mapped, True, barrier_ids=ids)  # expected-error: [arg-type]
+    coop.reduce(
+        mapped,
+        scalar,
+        binary_op=np.minimum,  # expected-error: [arg-type]
+        barrier_ids=ids,
+    )
+    coop.reduce(  # expected-error: [call-overload]
+        mapped, scalar, binary_op=compiled, barrier_ids=ids
+    )

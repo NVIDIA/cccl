@@ -159,7 +159,7 @@ def test_dynamic_prefix_compile(dtype, warp):
         ("block_seed", "initial_value requires this_thread"),
         (
             "mapped_warp",
-            "requires a thread, block, physical warp, or logical warp group",
+            "requires explicit barrier_ids",
         ),
         (
             "cluster",
@@ -409,3 +409,95 @@ def test_warp_payload_forms(items_per_thread, width, form):
         cute.compile[(GPUArch("sm_80"),)](launch, _pointer(), items_per_thread)
         is not None
     )
+
+
+@pytest.mark.parametrize(
+    "case, expected",
+    (
+        ("duplicate", "distinct and in"),
+        ("zero", "distinct and in"),
+        ("too_large", "distinct and in"),
+        ("boolean", "static integers"),
+        ("dynamic", "static integers"),
+        ("missing", "one ID per complete warp pair"),
+        ("extra", "one ID per complete warp pair"),
+        ("conflict", "already belongs to another warp pair"),
+        ("wrong_width", "requires block.group_by"),
+        ("wrong_group", "requires block.group_by"),
+        ("unaligned_exhaustive", "first_warp requires"),
+        ("no_complete_pair", "exceeds the resolved parent"),
+        ("algorithm", "does not accept"),
+        ("valid_items", "does not accept"),
+        ("payload", "one scalar"),
+        ("dtype", "Int32 and Float32"),
+        ("operator", "sum and max only"),
+    ),
+)
+def test_warp_pair_rejections(case, expected):
+    @cute.kernel
+    def kernel():
+        block = coop.this_block()
+        pair = block.group_by(2)
+        x = cutlass.Int32(1)
+        if cutlass.const_expr(case == "duplicate"):
+            coop.sum(pair, x, barrier_ids=(1, 1))
+        elif cutlass.const_expr(case == "zero"):
+            coop.sum(pair, x, barrier_ids=(0, 1))
+        elif cutlass.const_expr(case == "too_large"):
+            coop.sum(pair, x, barrier_ids=(1, 16))
+        elif cutlass.const_expr(case == "boolean"):
+            coop.sum(pair, x, barrier_ids=(True, 2))
+        elif cutlass.const_expr(case == "dynamic"):
+            coop.sum(pair, x, barrier_ids=(x, 2))
+        elif cutlass.const_expr(case == "missing"):
+            coop.sum(pair, x, barrier_ids=(1,))
+        elif cutlass.const_expr(case == "extra"):
+            coop.sum(pair, x, barrier_ids=(1, 2, 3))
+        elif cutlass.const_expr(case == "conflict"):
+            coop.sum(pair, x, barrier_ids=(1, 2))
+            coop.sum(pair, x, barrier_ids=(2, 1))
+        elif cutlass.const_expr(case == "wrong_width"):
+            coop.sum(block.group_by(4), x, barrier_ids=(1,))
+        elif cutlass.const_expr(case == "wrong_group"):
+            coop.sum(block, x, barrier_ids=(1,))
+        elif cutlass.const_expr(case == "unaligned_exhaustive"):
+            block.group_by(2, first_warp=1)
+        elif cutlass.const_expr(case == "no_complete_pair"):
+            tail = block.group_by(2, first_warp=3, exhaustive=False)
+            coop.sum(tail, x, barrier_ids=(1,))
+        elif cutlass.const_expr(case == "algorithm"):
+            coop.sum(pair, x, algorithm="raking", barrier_ids=(1, 2))
+        elif cutlass.const_expr(case == "valid_items"):
+            coop.sum(pair, x, valid_items=63, barrier_ids=(1, 2))
+        elif cutlass.const_expr(case == "payload"):
+            values = coop.ThreadData.from_values([x], dtype=cutlass.Int32)
+            coop.sum(pair, values, barrier_ids=(1, 2))
+        elif cutlass.const_expr(case == "dtype"):
+            coop.sum(pair, cutlass.Int64(1), barrier_ids=(1, 2))
+        elif cutlass.const_expr(case == "operator"):
+            coop.reduce(pair, x, binary_op="bit_or", barrier_ids=(1, 2))
+
+    @cute.jit
+    def launch():
+        kernel().launch(grid=1, block=128)
+
+    with pytest.raises(Exception, match=expected):
+        cute.compile[(GPUArch("sm_80"),)](launch)
+
+
+def test_pair_barriers_scoped_to_kernel():
+    """Two kernels in a trace can assign the same IDs in different orders."""
+
+    @cute.kernel
+    def kernel(out: cute.Pointer, ids: cutlass.Constexpr):
+        pair = coop.this_block().group_by(2)
+        result = coop.sum(pair, cutlass.Int32(1), barrier_ids=ids)
+        if pair.rank() == 0:
+            out[pair.rank("block")] = result
+
+    @cute.jit
+    def launch(out: cute.Pointer):
+        kernel(out, (1, 15)).launch(grid=1, block=128)
+        kernel(out, (15, 1)).launch(grid=1, block=128)
+
+    assert cute.compile[(GPUArch("sm_80"),)](launch, _pointer()) is not None

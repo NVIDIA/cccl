@@ -304,3 +304,26 @@ def test_failed_ffi_restores_session(monkeypatch, thread_sum):
             )
     assert len(registered) == 1
     assert restored == [snapshot]
+
+
+def test_warp_pair_scratch_and_barriers():
+    """Reserve one scalar per pair and wait before reading and reusing it."""
+
+    request = _reduce.make_warp_pair_request(
+        this_block().group_by(2, first_warp=1, exhaustive=False),
+        LaunchFacts(exact_block_dim=(192, 1, 1)),
+        (3, 7),
+        cutlass.Int32,
+        "sum",
+    )
+    assert request.owners == {3: 1, 7: 3}
+    source = _rendering.render_bundle_source([request])
+    assert "__syncthreads" not in source
+    assert "BlockReduce" not in source
+    assert "__barrier_sync_count(3, 64)" in source
+    assert "__barrier_sync_count(7, 64)" in source
+    write, read, _ = source.split("  sync();")
+    assert "partials[pair] = result" in write
+    assert "partials[pair]" in read
+    probe = _rendering.bundle_scratch_layout_probes([request])[request]
+    assert probe.size_expression == "sizeof(int[2])"

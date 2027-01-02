@@ -201,3 +201,24 @@ def test_hierarchy_dimension_must_fit_cuda_index_type():
         ValueError, match="grid dimensions must fit an unsigned 32-bit integer"
     ):
         ThreadHierarchy._resolved(block_dim=1, grid_dim=1 << 32)
+
+
+def test_warp_pair_origin(monkeypatch):
+    _facts(monkeypatch, exact_block_dim=(192, 1, 1))
+    block = this_block()
+    pairs = [
+        lowering._resolve_method_group(
+            block.group_by(2, exhaustive=False, first_warp=start), "rank"
+        )
+        for start in (0, 1, 2)
+    ]
+    assert [pair.groups_per_parent for pair in pairs] == [3, 2, 2]
+    assert [pair.remainder_count for pair in pairs] == [0, 2, 2]
+    assert len({pair.semantic_key for pair in pairs}) == 3
+    assert len({pair.symbol_suffix for pair in pairs}) == 3
+
+
+@pytest.mark.parametrize("first", (-1, True, 1.5))
+def test_invalid_warp_pair_origin(first):
+    with pytest.raises((ValueError, TypeError), match="first_warp"):
+        this_block().group_by(2, first_warp=first, exhaustive=False)

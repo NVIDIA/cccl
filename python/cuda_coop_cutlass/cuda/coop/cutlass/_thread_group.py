@@ -80,6 +80,10 @@ that the function does not accept.
      - ``cub::BlockRunLengthDecode``
      -
 
+For a pair of warps, :func:`~cuda.coop.cutlass.reduce` and
+:func:`~cuda.coop.cutlass.sum` combine two ``cub::WarpReduce`` results.
+See the ``barrier_ids`` parameter of :func:`~cuda.coop.cutlass.reduce`.
+
 These rules hold for block and warp primitives:
 
 * Every thread of the group makes the call, including the threads that do
@@ -153,7 +157,7 @@ ask.
    * - ``this_thread()``
      - Nothing
 
-``this_grid()`` and ``this_block().group_by(n)`` have no barrier.
+``this_grid()`` and ``this_block().group_by(n)`` have no standalone ``sync()``.
 """
 
 # Implementation notes.
@@ -300,8 +304,7 @@ class ThreadGroup(PlanningThreadGroup):
         group of lanes waits for its own lanes only. A cluster waits at a
         cluster barrier on targets from ``sm_90``, and at a block barrier
         on older ones. ``this_thread().sync()`` emits nothing. The grid and
-        groups of warps have no barrier, and calling ``sync`` on them is
-        rejected when the kernel is compiled.
+        groups of warps reject standalone ``sync`` calls.
         """
         from ._lowering._thread_group import provider_group_sync
 

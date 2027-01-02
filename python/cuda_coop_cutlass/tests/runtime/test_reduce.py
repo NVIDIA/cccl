@@ -706,12 +706,20 @@ def test_final_cubin(tmp_path, algorithm):
         assert re.search(r"\bSTS(?:\.[A-Z0-9_]+)*\b", sass) is not None
 
 
-@pytest.mark.parametrize("items_per_thread", (1, 4))
-def test_example(items_per_thread):
+def _load_example():
     path = PACKAGE_ROOT / "examples/reduce.py"
     spec = importlib.util.spec_from_file_location(
         "cutlass_reduce_example", path
     )
     example = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(example)
-    example.run_example(items_per_thread=items_per_thread)
+    return example
+
+
+@pytest.mark.parametrize("items_per_thread", (1, 4))
+def test_example(items_per_thread):
+    _load_example().run_example(items_per_thread=items_per_thread)
+
+
+def test_warp_pair_sums():
+    _load_example().run_pair_example()

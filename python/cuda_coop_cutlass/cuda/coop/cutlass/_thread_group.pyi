@@ -290,6 +290,7 @@ class ThreadGroup(
         count: int,
         *,
         exhaustive: bool = True,
+        first_warp: int = 0,
     ) -> ThreadGroup[Literal["warps_within_block"]]:
         """Partition a block into groups of physical warps."""
 

@@ -26,6 +26,7 @@ from cutlass import Float32, Int32
 from ._device_operator import DeviceOperator
 from ._temp_storage import TempStorage
 from ._thread_data import ThreadData
+from ._thread_group import ThreadGroup
 from ._typing import (
     BlockGroup,
     SingleThreadGroup,
@@ -37,6 +38,9 @@ from ._typing import (
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 _IntItemT = TypeVar("_IntItemT", int, np.int32, Int32)
+_PairItemT = TypeVar(
+    "_PairItemT", int, float, np.int32, np.float32, Int32, Float32
+)
 _FloatItemT = TypeVar("_FloatItemT", float, np.float32, Float32)
 _IntSeed: TypeAlias = np.int32 | Int32 | _ExactScalar[int]
 _FloatSeed: TypeAlias = (
@@ -72,6 +76,10 @@ class _NumpyAdd(_NumpyReduceUfunc, Protocol):
     @property
     def __name__(self) -> Literal["add"]: ...
 
+class _NumpyMaximum(_NumpyReduceUfunc, Protocol):
+    @property
+    def __name__(self) -> Literal["maximum"]: ...
+
 # Built-in operator aliases have object-wide types. The compiler validates
 # known callable identities; user callbacks need a DeviceOperator.
 _OperatorReduceAlias: TypeAlias = Callable[[object, object], object]
@@ -84,6 +92,9 @@ _ReduceOperator: TypeAlias = _BuiltinReduceOperator | DeviceOperator
 _ThreadSumOperator: TypeAlias = (
     SumScanOperator | _OperatorReduceAlias | _NumpyAdd
 )
+_PairReduceOperator: TypeAlias = (
+    _ThreadSumOperator | Literal["max", "maximum"] | _NumpyMaximum
+)
 
 @overload
 def reduce(
@@ -168,6 +179,17 @@ def reduce(
     temp_storage: None = None,
 ) -> _ItemT:
     """Return a reduced scalar defined only at group rank zero."""
+
+@overload
+def reduce(
+    group: ThreadGroup[Literal["warps_within_block"]],
+    value: _ExactScalar[_PairItemT],
+    /,
+    *,
+    binary_op: _PairReduceOperator | None = None,
+    barrier_ids: tuple[int, ...],
+) -> _PairItemT:
+    """Return a scalar for the first thread of each pair of warps."""
 
 @overload
 def reduce(
@@ -306,6 +328,16 @@ def sum(
     temp_storage: None = None,
 ) -> _ItemT:
     """Return a reduced scalar defined only at group rank zero."""
+
+@overload
+def sum(
+    group: ThreadGroup[Literal["warps_within_block"]],
+    value: _ExactScalar[_PairItemT],
+    /,
+    *,
+    barrier_ids: tuple[int, ...],
+) -> _PairItemT:
+    """Return a scalar for the first thread of each pair of warps."""
 
 @overload
 def sum(

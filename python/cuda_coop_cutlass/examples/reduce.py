@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Reduce a block, groups of eight lanes, and the first 23 threads."""
+"""Reduce a block, groups of lanes and independent pairs of warps."""
 
 import cutlass
 import numpy as np
@@ -128,5 +128,39 @@ def run_example(items_per_thread=2):
     return destination
 
 
+def run_pair_example():
+    """Sum thread ranks over warps 0 and 1, and over warps 2 and 3."""
+
+    import cuda.coop.cutlass as coop
+
+    # docs: start cutlass-warp-pair-sums
+    @cute.kernel
+    def pair_sums(out: cute.Pointer):
+        block = coop.this_block()
+        pair = block.group_by(2)
+        total = coop.sum(pair, block.rank_as(int), barrier_ids=(1, 2))
+        if pair.rank() == 0:
+            out[pair.rank("block")] = total
+
+    @cute.jit
+    def launch(out: cute.Pointer):
+        pair_sums(out).launch(grid=1, block=128)
+
+    # docs: end cutlass-warp-pair-sums
+
+    totals = np.full(2, -1, dtype=np.int32)
+    cutlass.cuda.initialize_cuda_context()
+    dst = _check(driver.cuMemAlloc(totals.nbytes))
+    try:
+        launch(make_ptr(cutlass.Int32, int(dst), cutlass.AddressSpace.gmem))
+        _check(driver.cuCtxSynchronize())
+        _check(driver.cuMemcpyDtoH(totals.ctypes.data, dst, totals.nbytes))
+    finally:
+        _check(driver.cuMemFree(dst))
+    np.testing.assert_array_equal(totals, [2016, 6112])
+    return totals
+
+
 if __name__ == "__main__":
     run_example()
+    run_pair_example()

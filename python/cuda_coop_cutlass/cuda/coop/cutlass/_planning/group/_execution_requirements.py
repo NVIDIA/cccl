@@ -152,10 +152,12 @@ def _group_topology(
         else:
             # Count whole warps before locating a group. The membership
             # contract excludes remainder warps outside complete groups.
-            index = f"(linear_thread_rank / 32) / {mapping.count}"
+            warp = "(linear_thread_rank / 32)"
+            if mapping.first_warp:
+                warp = f"({warp} - {mapping.first_warp})"
+            index = f"{warp} / {mapping.count}"
             thread_rank = (
-                f"((linear_thread_rank / 32) % {mapping.count}) * 32 + "
-                "(linear_thread_rank % 32)"
+                f"({warp} % {mapping.count}) * 32 + (linear_thread_rank % 32)"
             )
         execution_scope = (
             SynchronizationScope.WARP

@@ -83,9 +83,8 @@ def _resolve_method_group(group, op, level="thread"):
 
     Queries resolve the hierarchy through the queried level. A mapped group
     cannot query above its immediate parent. For synchronization, reject grid
-    groups and mapped groups of warps. The latter need barrier storage with a
-    lifetime that only the planner can own. Queries and membership tests on
-    mapped groups of warps remain supported.
+    groups and mapped groups of warps. A warp pair reserves named barriers
+    for a reduction only. The group itself has no barrier ID.
 
     Parameters
     ----------
@@ -118,8 +117,7 @@ def _resolve_method_group(group, op, level="thread"):
     if op in _SYNC_OPS:
         if group.kind == "warps_within_block":
             raise NotImplementedError(
-                f"{_SCOPE} mapped-Warp synchronization requires planner-owned "
-                "barrier lifetime"
+                f"{_SCOPE} mapped-Warp synchronization is unsupported"
             )
         if group.kind == "grid":
             raise NotImplementedError(
@@ -183,9 +181,13 @@ def _query_expr(group: ThreadGroup, operation: str, level: str) -> str:
                 "require recursive group composition"
             )
         rank = _native_query_expr(group, "rank", mapping.unit, mapping.parent)
+        if mapping.first_warp:
+            rank = f"({rank}) - {mapping.first_warp}"
         if level == mapping.parent:
             if operation == "rank":
                 return f"({rank}) / {mapping.count}"
+            if mapping.first_warp:
+                return str(group.groups_per_parent)
             count = _native_query_expr(
                 group, "count", mapping.unit, mapping.parent
             )
@@ -210,12 +212,15 @@ def _query_expr(group: ThreadGroup, operation: str, level: str) -> str:
 
 
 def _membership_expr(group: ThreadGroup) -> str:
-    """Exclude only units outside the complete mapped prefix."""
+    """Exclude units before and after the complete groups."""
 
     if group.mapping is None or group.mapping.exhaustive:
         return "true"
     mapping = group.mapping
     rank = _native_query_expr(group, "rank", mapping.unit, mapping.parent)
+    if mapping.first_warp:
+        end = mapping.first_warp + group.groups_per_parent * mapping.count
+        return f"({rank}) >= {mapping.first_warp} && ({rank}) < {end}"
     count = _native_query_expr(group, "count", mapping.unit, mapping.parent)
     return f"({rank}) < (({count}) / {mapping.count}) * {mapping.count}"
 
