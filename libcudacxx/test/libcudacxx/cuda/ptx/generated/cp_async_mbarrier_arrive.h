@@ -14,6 +14,9 @@
 // Because `fn_ptr` is possibly visible outside this translation unit, the
 // compiler must compile all the functions which are stored.
 
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+
 __global__ void test_cp_async_mbarrier_arrive(void** fn_ptr)
 {
 #if __cccl_ptx_isa >= 700
@@ -24,3 +27,6 @@ __global__ void test_cp_async_mbarrier_arrive(void** fn_ptr)
                      static_cast<void (*)(cuda::std::uint64_t*)>(cuda::ptx::cp_async_mbarrier_arrive));));
 #endif // __cccl_ptx_isa >= 700
 }
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)

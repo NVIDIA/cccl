@@ -1,10 +1,10 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_FABRIC_TRY_PULLRED_H_
 #define _CUDA_PTX_GENERATED_FABRIC_TRY_PULLRED_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // fabric.try_pullred.async.multimem.dst.mbarrier::complete_tx::bytes.mbarrier::report::fabric.sem.scope.and.b32.sync
@@ -14,7 +14,7 @@
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_and_op_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -45,7 +45,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "and.b32.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -58,7 +62,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_xor_op_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -89,7 +93,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "xor.b32.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -102,7 +110,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_or_op_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -133,7 +141,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "or.b32.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -146,7 +158,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_and_op_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -177,7 +189,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "and.b64.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -190,7 +206,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_xor_op_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -221,7 +237,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "xor.b64.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -234,7 +254,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_or_op_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -265,7 +285,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "or.b64.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -278,7 +302,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_min_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -309,7 +333,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "min.u32.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -322,7 +350,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_max_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -353,7 +381,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "max.u32.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -366,7 +398,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_min_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -397,7 +429,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "min.s32.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -410,7 +446,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_max_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -441,7 +477,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "max.s32.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -454,7 +494,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_min_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -485,7 +525,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "min.u64.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -498,7 +542,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_max_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -529,7 +573,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "max.u64.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -542,7 +590,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_min_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -573,7 +621,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "min.s64.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -586,7 +638,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_max_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -617,7 +669,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "max.s64.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -631,7 +687,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_min_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -649,7 +705,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_sys_t,
   ::cuda::ptx::space_shared_t,
-  __half* __dst,
+  ::__half* __dst,
   ::cuda::std::uint32_t __srcLeId,
   ::cuda::std::uint64_t __srcDataOff,
   ::cuda::std::uint32_t __size,
@@ -662,7 +718,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "min.f16.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #  endif // __cccl_ptx_isa >= 940
@@ -677,7 +737,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_max_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -695,7 +755,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_sys_t,
   ::cuda::ptx::space_shared_t,
-  __half* __dst,
+  ::__half* __dst,
   ::cuda::std::uint32_t __srcLeId,
   ::cuda::std::uint64_t __srcDataOff,
   ::cuda::std::uint32_t __size,
@@ -708,7 +768,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "max.f16.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #  endif // __cccl_ptx_isa >= 940
@@ -723,7 +787,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_min_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -741,7 +805,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_sys_t,
   ::cuda::ptx::space_shared_t,
-  __nv_bfloat16* __dst,
+  ::__nv_bfloat16* __dst,
   ::cuda::std::uint32_t __srcLeId,
   ::cuda::std::uint64_t __srcDataOff,
   ::cuda::std::uint32_t __size,
@@ -754,7 +818,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "min.bf16.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #  endif // __cccl_ptx_isa >= 940
@@ -769,7 +837,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_max_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -787,7 +855,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_sys_t,
   ::cuda::ptx::space_shared_t,
-  __nv_bfloat16* __dst,
+  ::__nv_bfloat16* __dst,
   ::cuda::std::uint32_t __srcLeId,
   ::cuda::std::uint64_t __srcDataOff,
   ::cuda::std::uint32_t __size,
@@ -800,7 +868,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "max.bf16.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #  endif // __cccl_ptx_isa >= 940
@@ -814,7 +886,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_add_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -845,7 +917,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "add.u32.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -858,7 +934,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_add_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -889,7 +965,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "add.u64.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -903,7 +983,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_add_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -921,7 +1001,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_sys_t,
   ::cuda::ptx::space_shared_t,
-  __half* __dst,
+  ::__half* __dst,
   ::cuda::std::uint32_t __srcLeId,
   ::cuda::std::uint64_t __srcDataOff,
   ::cuda::std::uint32_t __size,
@@ -934,7 +1014,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "add.f16.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #  endif // __cccl_ptx_isa >= 940
@@ -949,7 +1033,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_add_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -967,7 +1051,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_sys_t,
   ::cuda::ptx::space_shared_t,
-  __nv_bfloat16* __dst,
+  ::__nv_bfloat16* __dst,
   ::cuda::std::uint32_t __srcLeId,
   ::cuda::std::uint64_t __srcDataOff,
   ::cuda::std::uint32_t __size,
@@ -980,7 +1064,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "add.bf16.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #  endif // __cccl_ptx_isa >= 940
@@ -994,7 +1082,7 @@ _CCCL_DEVICE_API void fabric_try_pullred(
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred(
+__device__ void fabric_try_pullred(
   cuda::ptx::op_add_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -1025,7 +1113,11 @@ _CCCL_DEVICE_API void fabric_try_pullred(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "add.f32.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 940
@@ -1041,7 +1133,7 @@ SM_107a, SM_107f, SM_110a, SM_110f, SM_120a, SM_120f, SM_121a, SM_121f
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred_acc_f32(
+__device__ void fabric_try_pullred_acc_f32(
   cuda::ptx::op_add_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -1059,7 +1151,7 @@ _CCCL_DEVICE_API void fabric_try_pullred_acc_f32(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_sys_t,
   ::cuda::ptx::space_shared_t,
-  __half* __dst_mem,
+  ::__half* __dst_mem,
   ::cuda::std::uint32_t __srcLeId,
   ::cuda::std::uint64_t __srcDataOff,
   ::cuda::std::uint32_t __size,
@@ -1072,7 +1164,11 @@ _CCCL_DEVICE_API void fabric_try_pullred_acc_f32(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "add.acc::f32.f16.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst_mem)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst_mem)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #  endif // __cccl_ptx_isa >= 930
@@ -1089,7 +1185,7 @@ SM_107a, SM_107f, SM_110a, SM_110f, SM_120a, SM_120f, SM_121a, SM_121f
 // .scope     = { .sys }
 // .dst       = { .shared::cta }
 template <typename = void>
-__device__ static inline void fabric_try_pullred_acc_f32(
+__device__ void fabric_try_pullred_acc_f32(
   cuda::ptx::op_add_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,
@@ -1107,7 +1203,7 @@ _CCCL_DEVICE_API void fabric_try_pullred_acc_f32(
   ::cuda::ptx::sem_relaxed_t,
   ::cuda::ptx::scope_sys_t,
   ::cuda::ptx::space_shared_t,
-  __nv_bfloat16* __dst_mem,
+  ::__nv_bfloat16* __dst_mem,
   ::cuda::std::uint32_t __srcLeId,
   ::cuda::std::uint64_t __srcDataOff,
   ::cuda::std::uint32_t __size,
@@ -1120,12 +1216,17 @@ _CCCL_DEVICE_API void fabric_try_pullred_acc_f32(
   asm("fabric.try_pullred.async.multimem.shared::cta.mbarrier::complete_tx::bytes.mbarrier::report::fabric.relaxed.sys."
       "add.acc::f32.bf16.sync [%0], [%1, %2], %3, [%4], 0xFFFFFFFF;"
       :
-      : "r"(__as_ptr_smem(__dst_mem)), "r"(__srcLeId), "l"(__srcDataOff), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+      : "r"(::cuda::ptx::__as_ptr_smem(__dst_mem)),
+        "r"(__srcLeId),
+        "l"(__srcDataOff),
+        "r"(__size),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #  endif // __cccl_ptx_isa >= 930
 #endif // _LIBCUDACXX_HAS_NVBF16()
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_FABRIC_TRY_PULLRED_H_

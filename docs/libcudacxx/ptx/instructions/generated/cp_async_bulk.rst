@@ -9,7 +9,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes
    // .dst       = { .shared::cluster }
    // .src       = { .global }
    template <typename = void>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      void* dstMem,
@@ -25,7 +25,7 @@ cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes
    // .dst       = { .shared::cta }
    // .src       = { .global }
    template <typename = void>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      void* dstMem,
@@ -41,7 +41,7 @@ cp.async.bulk.shared::cluster.shared::cta.mbarrier::complete_tx::bytes
    // .dst       = { .shared::cluster }
    // .src       = { .shared::cta }
    template <typename = void>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_shared_t,
      void* dstMem,
@@ -57,7 +57,7 @@ cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.ignore_oob
    // .dst       = { .shared::cta }
    // .src       = { .global }
    template <typename = void>
-   __device__ static inline void cp_async_bulk_ignore_oob(
+   __device__ void cp_async_bulk_ignore_oob(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      void* dstMem,
@@ -75,7 +75,7 @@ cp.async.bulk.global.shared::cta.bulk_group
    // .dst       = { .global }
    // .src       = { .shared::cta }
    template <typename = void>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      void* dstMem,
@@ -90,7 +90,7 @@ cp.async.bulk.global.shared::cta.bulk_group.cp_mask
    // .dst       = { .global }
    // .src       = { .shared::cta }
    template <typename = void>
-   __device__ static inline void cp_async_bulk_cp_mask(
+   __device__ void cp_async_bulk_cp_mask(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      void* dstMem,
@@ -107,7 +107,7 @@ cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.mbarrier::report::
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_space Space, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_t<Space> space,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -125,7 +125,7 @@ cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.mbarrier::report::
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_space Space, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_t<Space> space,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -143,7 +143,7 @@ cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.mbarrier::report::
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_space Space, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_t<Space> space,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -161,7 +161,7 @@ cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.mbarrier::report::
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_space Space, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_t<Space> space,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -179,7 +179,7 @@ cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.mbarrier::report::
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_space Space, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_t<Space> space,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -197,7 +197,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.mbarrier::repo
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_space Space, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_t<Space> space,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -215,7 +215,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.mbarrier::repo
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_space Space, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_t<Space> space,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -233,7 +233,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.mbarrier::repo
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_space Space, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_t<Space> space,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -251,7 +251,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.mbarrier::repo
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_space Space, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_t<Space> space,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -269,7 +269,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.mbarrier::repo
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_space Space, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_t<Space> space,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,

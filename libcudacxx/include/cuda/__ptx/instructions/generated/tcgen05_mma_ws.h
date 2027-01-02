@@ -1,10 +1,10 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_TCGEN05_MMA_WS_H_
 #define _CUDA_PTX_GENERATED_TCGEN05_MMA_WS_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // tcgen05.mma.ws.cta_group.kind.collector::b0::fill [d_tmem], a_desc, b_desc, idesc, enable_input_d,
@@ -12,7 +12,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b0_fill(
+__device__ void tcgen05_mma_ws_collector_b0_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -35,8 +35,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_fill(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -53,7 +55,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -70,7 +72,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -87,7 +89,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -113,7 +115,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b0_fill(
+__device__ void tcgen05_mma_ws_collector_b0_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -134,8 +136,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_fill(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -151,7 +155,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -167,7 +171,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -183,7 +187,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -208,7 +212,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_fill(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b0_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -231,8 +235,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_fill(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -249,7 +255,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -266,7 +272,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -283,7 +289,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -309,7 +315,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_fill(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b0_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -330,8 +336,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_fill(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -347,7 +355,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -363,7 +371,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -379,7 +387,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -404,7 +412,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b0_use(
+__device__ void tcgen05_mma_ws_collector_b0_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -427,8 +435,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_use(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -445,7 +455,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -462,7 +472,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -479,7 +489,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -505,7 +515,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b0_use(
+__device__ void tcgen05_mma_ws_collector_b0_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -526,8 +536,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_use(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -543,7 +555,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -559,7 +571,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -575,7 +587,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -600,7 +612,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_use(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b0_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -623,8 +635,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_use(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -641,7 +655,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -658,7 +672,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -675,7 +689,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -701,7 +715,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_use(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b0_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -722,8 +736,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_use(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -739,7 +755,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -755,7 +771,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -771,7 +787,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -796,7 +812,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b0_lastuse(
+__device__ void tcgen05_mma_ws_collector_b0_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -819,8 +835,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_lastuse(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -837,7 +855,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -854,7 +872,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -871,7 +889,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -897,7 +915,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b0_lastuse(
+__device__ void tcgen05_mma_ws_collector_b0_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -918,8 +936,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_lastuse(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -935,7 +955,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -951,7 +971,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -967,7 +987,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -992,7 +1012,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -1015,8 +1035,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -1033,7 +1055,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -1050,7 +1072,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -1067,7 +1089,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -1093,7 +1115,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -1114,8 +1136,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -1131,7 +1155,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -1147,7 +1171,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -1163,7 +1187,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -1188,7 +1212,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b0_discard(
+__device__ void tcgen05_mma_ws_collector_b0_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -1211,8 +1235,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_discard(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -1229,7 +1255,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -1246,7 +1272,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -1263,7 +1289,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -1289,7 +1315,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b0_discard(
+__device__ void tcgen05_mma_ws_collector_b0_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -1310,8 +1336,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_discard(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -1327,7 +1355,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -1343,7 +1371,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -1359,7 +1387,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b0_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -1384,7 +1412,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_discard(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b0_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -1407,8 +1435,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_discard(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -1425,7 +1455,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -1442,7 +1472,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -1459,7 +1489,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -1485,7 +1515,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_discard(
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_discard(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b0_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -1506,8 +1536,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_discard(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -1523,7 +1555,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -1539,7 +1571,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -1555,7 +1587,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b0_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -1580,7 +1612,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b1_fill(
+__device__ void tcgen05_mma_ws_collector_b1_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -1603,8 +1635,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_fill(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -1621,7 +1655,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -1638,7 +1672,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -1655,7 +1689,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -1681,7 +1715,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b1_fill(
+__device__ void tcgen05_mma_ws_collector_b1_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -1702,8 +1736,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_fill(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -1719,7 +1755,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -1735,7 +1771,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -1751,7 +1787,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -1776,7 +1812,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_fill(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b1_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -1799,8 +1835,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_fill(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -1817,7 +1855,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -1834,7 +1872,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -1851,7 +1889,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -1877,7 +1915,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_fill(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b1_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -1898,8 +1936,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_fill(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -1915,7 +1955,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -1931,7 +1971,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -1947,7 +1987,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -1972,7 +2012,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b1_use(
+__device__ void tcgen05_mma_ws_collector_b1_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -1995,8 +2035,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_use(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -2013,7 +2055,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -2030,7 +2072,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -2047,7 +2089,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -2073,7 +2115,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b1_use(
+__device__ void tcgen05_mma_ws_collector_b1_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -2094,8 +2136,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_use(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -2111,7 +2155,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -2127,7 +2171,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -2143,7 +2187,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -2168,7 +2212,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_use(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b1_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -2191,8 +2235,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_use(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -2209,7 +2255,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -2226,7 +2272,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -2243,7 +2289,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -2269,7 +2315,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_use(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b1_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -2290,8 +2336,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_use(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -2307,7 +2355,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -2323,7 +2371,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -2339,7 +2387,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -2364,7 +2412,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b1_lastuse(
+__device__ void tcgen05_mma_ws_collector_b1_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -2387,8 +2435,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_lastuse(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -2405,7 +2455,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -2422,7 +2472,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -2439,7 +2489,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -2465,7 +2515,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b1_lastuse(
+__device__ void tcgen05_mma_ws_collector_b1_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -2486,8 +2536,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_lastuse(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -2503,7 +2555,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -2519,7 +2571,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -2535,7 +2587,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -2560,7 +2612,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -2583,8 +2635,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -2601,7 +2655,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -2618,7 +2672,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -2635,7 +2689,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -2661,7 +2715,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -2682,8 +2736,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -2699,7 +2755,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -2715,7 +2771,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -2731,7 +2787,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -2756,7 +2812,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b1_discard(
+__device__ void tcgen05_mma_ws_collector_b1_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -2779,8 +2835,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_discard(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -2797,7 +2855,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -2814,7 +2872,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -2831,7 +2889,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -2857,7 +2915,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b1_discard(
+__device__ void tcgen05_mma_ws_collector_b1_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -2878,8 +2936,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_discard(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -2895,7 +2955,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -2911,7 +2971,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -2927,7 +2987,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b1_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -2952,7 +3012,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_discard(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b1_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -2975,8 +3035,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_discard(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -2993,7 +3055,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -3010,7 +3072,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -3027,7 +3089,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -3053,7 +3115,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_discard(
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_discard(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b1_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -3074,8 +3136,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_discard(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -3091,7 +3155,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -3107,7 +3171,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -3123,7 +3187,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b1_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -3148,7 +3212,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b2_fill(
+__device__ void tcgen05_mma_ws_collector_b2_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -3171,8 +3235,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_fill(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -3189,7 +3255,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -3206,7 +3272,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -3223,7 +3289,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -3249,7 +3315,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b2_fill(
+__device__ void tcgen05_mma_ws_collector_b2_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -3270,8 +3336,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_fill(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -3287,7 +3355,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -3303,7 +3371,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -3319,7 +3387,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -3344,7 +3412,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_fill(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b2_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -3367,8 +3435,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_fill(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -3385,7 +3455,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -3402,7 +3472,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -3419,7 +3489,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -3445,7 +3515,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_fill(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b2_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -3466,8 +3536,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_fill(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -3483,7 +3555,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -3499,7 +3571,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -3515,7 +3587,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -3540,7 +3612,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b2_use(
+__device__ void tcgen05_mma_ws_collector_b2_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -3563,8 +3635,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_use(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -3581,7 +3655,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -3598,7 +3672,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -3615,7 +3689,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -3641,7 +3715,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b2_use(
+__device__ void tcgen05_mma_ws_collector_b2_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -3662,8 +3736,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_use(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -3679,7 +3755,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -3695,7 +3771,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -3711,7 +3787,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -3736,7 +3812,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_use(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b2_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -3759,8 +3835,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_use(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -3777,7 +3855,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -3794,7 +3872,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -3811,7 +3889,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -3837,7 +3915,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_use(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b2_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -3858,8 +3936,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_use(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -3875,7 +3955,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -3891,7 +3971,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -3907,7 +3987,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -3932,7 +4012,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b2_lastuse(
+__device__ void tcgen05_mma_ws_collector_b2_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -3955,8 +4035,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_lastuse(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -3973,7 +4055,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -3990,7 +4072,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -4007,7 +4089,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -4033,7 +4115,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b2_lastuse(
+__device__ void tcgen05_mma_ws_collector_b2_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -4054,8 +4136,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_lastuse(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -4071,7 +4155,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -4087,7 +4171,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -4103,7 +4187,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -4128,7 +4212,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -4151,8 +4235,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -4169,7 +4255,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -4186,7 +4272,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -4203,7 +4289,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -4229,7 +4315,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -4250,8 +4336,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -4267,7 +4355,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -4283,7 +4371,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -4299,7 +4387,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -4324,7 +4412,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b2_discard(
+__device__ void tcgen05_mma_ws_collector_b2_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -4347,8 +4435,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_discard(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -4365,7 +4455,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -4382,7 +4472,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -4399,7 +4489,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -4425,7 +4515,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b2_discard(
+__device__ void tcgen05_mma_ws_collector_b2_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -4446,8 +4536,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_discard(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -4463,7 +4555,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -4479,7 +4571,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -4495,7 +4587,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b2_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -4520,7 +4612,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_discard(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b2_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -4543,8 +4635,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_discard(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -4561,7 +4655,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -4578,7 +4672,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -4595,7 +4689,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -4621,7 +4715,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_discard(
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_discard(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b2_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -4642,8 +4736,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_discard(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -4659,7 +4755,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -4675,7 +4771,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -4691,7 +4787,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b2_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -4716,7 +4812,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b3_fill(
+__device__ void tcgen05_mma_ws_collector_b3_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -4739,8 +4835,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_fill(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -4757,7 +4855,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -4774,7 +4872,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -4791,7 +4889,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -4817,7 +4915,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b3_fill(
+__device__ void tcgen05_mma_ws_collector_b3_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -4838,8 +4936,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_fill(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -4855,7 +4955,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -4871,7 +4971,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -4887,7 +4987,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -4912,7 +5012,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_fill(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b3_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -4935,8 +5035,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_fill(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -4953,7 +5055,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -4970,7 +5072,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -4987,7 +5089,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_fill(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -5013,7 +5115,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_fill(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b3_fill(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -5034,8 +5136,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_fill(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -5051,7 +5155,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -5067,7 +5171,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -5083,7 +5187,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_fill(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -5108,7 +5212,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b3_use(
+__device__ void tcgen05_mma_ws_collector_b3_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -5131,8 +5235,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_use(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -5149,7 +5255,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -5166,7 +5272,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -5183,7 +5289,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -5209,7 +5315,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b3_use(
+__device__ void tcgen05_mma_ws_collector_b3_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -5230,8 +5336,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_use(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -5247,7 +5355,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -5263,7 +5371,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -5279,7 +5387,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -5304,7 +5412,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_use(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b3_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -5327,8 +5435,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_use(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -5345,7 +5455,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -5362,7 +5472,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -5379,7 +5489,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_use(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -5405,7 +5515,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_use(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b3_use(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -5426,8 +5536,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_use(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -5443,7 +5555,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -5459,7 +5571,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -5475,7 +5587,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_use(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -5500,7 +5612,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b3_lastuse(
+__device__ void tcgen05_mma_ws_collector_b3_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -5523,8 +5635,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_lastuse(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -5541,7 +5655,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -5558,7 +5672,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -5575,7 +5689,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -5601,7 +5715,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b3_lastuse(
+__device__ void tcgen05_mma_ws_collector_b3_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -5622,8 +5736,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_lastuse(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -5639,7 +5755,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -5655,7 +5771,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -5671,7 +5787,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -5696,7 +5812,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -5719,8 +5835,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -5737,7 +5855,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -5754,7 +5872,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -5771,7 +5889,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -5797,7 +5915,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -5818,8 +5936,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -5835,7 +5955,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -5851,7 +5971,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -5867,7 +5987,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -5892,7 +6012,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b3_discard(
+__device__ void tcgen05_mma_ws_collector_b3_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -5915,8 +6035,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_discard(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -5933,7 +6055,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -5950,7 +6072,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -5967,7 +6089,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -5993,7 +6115,7 @@ SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_collector_b3_discard(
+__device__ void tcgen05_mma_ws_collector_b3_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -6014,8 +6136,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_discard(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -6031,7 +6155,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -6047,7 +6171,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -6063,7 +6187,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_collector_b3_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -6088,7 +6212,7 @@ zero_column_mask_desc; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_discard(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b3_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -6111,8 +6235,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_discard(
   ::cuda::std::uint64_t __zero_column_mask_desc)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -6129,7 +6255,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -6146,7 +6272,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -6163,7 +6289,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_discard(
         "l"(__zero_column_mask_desc)
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -6189,7 +6315,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_discard(
 // .cta_group = { .cta_group::1 }
 // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
 template <cuda::ptx::dot_kind Kind>
-__device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_discard(
+__device__ void tcgen05_mma_ws_tmem_a_collector_b3_discard(
   cuda::ptx::cta_group_1_t,
   cuda::ptx::kind_t<Kind> kind,
   uint32_t d_tmem,
@@ -6210,8 +6336,10 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_discard(
   bool __enable_input_d)
 {
   // __cta_group == cta_group_1 (due to parameter type constraint)
-  static_assert(__kind == kind_f16 || __kind == kind_tf32 || __kind == kind_f8f6f4 || __kind == kind_i8, "");
-  if constexpr (__kind == kind_f16)
+  static_assert(__kind == ::cuda::ptx::kind_f16 || __kind == ::cuda::ptx::kind_tf32
+                  || __kind == ::cuda::ptx::kind_f8f6f4 || __kind == ::cuda::ptx::kind_i8,
+                "");
+  if constexpr (__kind == ::cuda::ptx::kind_f16)
   {
     asm volatile(
       "{\n\t"
@@ -6227,7 +6355,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_tf32)
+  else if constexpr (__kind == ::cuda::ptx::kind_tf32)
   {
     asm volatile(
       "{\n\t"
@@ -6243,7 +6371,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_f8f6f4)
+  else if constexpr (__kind == ::cuda::ptx::kind_f8f6f4)
   {
     asm volatile(
       "{\n\t"
@@ -6259,7 +6387,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_discard(
         "r"(static_cast<::cuda::std::uint32_t>(__enable_input_d))
       : "memory");
   }
-  else if constexpr (__kind == kind_i8)
+  else if constexpr (__kind == ::cuda::ptx::kind_i8)
   {
     asm volatile(
       "{\n\t"
@@ -6278,6 +6406,7 @@ _CCCL_DEVICE_API void tcgen05_mma_ws_tmem_a_collector_b3_discard(
 }
 #endif // __cccl_ptx_isa >= 860
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_TCGEN05_MMA_WS_H_

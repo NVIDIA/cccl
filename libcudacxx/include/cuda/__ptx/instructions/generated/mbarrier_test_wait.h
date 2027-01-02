@@ -1,15 +1,15 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_MBARRIER_TEST_WAIT_H_
 #define _CUDA_PTX_GENERATED_MBARRIER_TEST_WAIT_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // mbarrier.test_wait.shared.b64 waitComplete, [addr], state; // PTX ISA 70, SM_80
 template <typename = void>
-__device__ static inline bool mbarrier_test_wait(
+__device__ bool mbarrier_test_wait(
   uint64_t* addr,
   const uint64_t& state);
 */
@@ -35,7 +35,7 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(::cuda::std::uint64_t* __addr, const ::
 // .sem       = { .acquire }
 // .scope     = { .cta, .cluster }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline bool mbarrier_test_wait(
+__device__ bool mbarrier_test_wait(
   cuda::ptx::sem_acquire_t,
   cuda::ptx::scope_t<Scope> scope,
   uint64_t* addr,
@@ -50,9 +50,9 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(
   const ::cuda::std::uint64_t& __state)
 {
   // __sem == sem_acquire (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster, "");
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster, "");
   ::cuda::std::uint32_t __waitComplete;
-  if constexpr (__scope == scope_cta)
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm("{\n\t"
         ".reg .pred P_OUT; \n\t"
@@ -63,7 +63,7 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(
         : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
-  else if constexpr (__scope == scope_cluster)
+  else if constexpr (__scope == ::cuda::ptx::scope_cluster)
   {
     asm("{\n\t"
         ".reg .pred P_OUT; \n\t"
@@ -83,7 +83,7 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(
 // .sem       = { .relaxed }
 // .scope     = { .cta, .cluster }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline bool mbarrier_test_wait(
+__device__ bool mbarrier_test_wait(
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_t<Scope> scope,
   uint64_t* addr,
@@ -98,9 +98,9 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(
   const ::cuda::std::uint64_t& __state)
 {
   // __sem == sem_relaxed (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster, "");
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster, "");
   ::cuda::std::uint32_t __waitComplete;
-  if constexpr (__scope == scope_cta)
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm("{\n\t"
         ".reg .pred P_OUT; \n\t"
@@ -111,7 +111,7 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(
         : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
-  else if constexpr (__scope == scope_cluster)
+  else if constexpr (__scope == ::cuda::ptx::scope_cluster)
   {
     asm("{\n\t"
         ".reg .pred P_OUT; \n\t"
@@ -133,7 +133,7 @@ SM_90
 // .sem       = { .acquire, .relaxed }
 // .scope     = { .cta, .cluster }
 template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-__device__ static inline bool mbarrier_test_wait(
+__device__ bool mbarrier_test_wait(
   cuda::ptx::mbarrier_phase_primary_t,
   cuda::ptx::sem_t<Sem> sem,
   cuda::ptx::scope_t<Scope> scope,
@@ -152,11 +152,11 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(
   ::cuda::std::uint64_t __state)
 {
   // __phase_type == mbarrier_phase_primary (due to parameter type constraint)
-  static_assert(__sem == sem_acquire || __sem == sem_relaxed, "");
-  static_assert(__scope == scope_cta || __scope == scope_cluster, "");
+  static_assert(__sem == ::cuda::ptx::sem_acquire || __sem == ::cuda::ptx::sem_relaxed, "");
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster, "");
   ::cuda::std::uint32_t __waitComplete;
   ::cuda::std::uint32_t __isReportSeen_tmp;
-  if constexpr (__sem == sem_acquire && __scope == scope_cta)
+  if constexpr (__sem == ::cuda::ptx::sem_acquire && __scope == ::cuda::ptx::scope_cta)
   {
     asm("{\n\t"
         ".reg .pred P_OUT_waitComplete; \n\t"
@@ -167,10 +167,10 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(
         "selp.b32 %1, 1, 0, P_OUT_isReportSeen; \n"
         "}"
         : "=r"(__waitComplete), "=r"(__isReportSeen_tmp)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
-  else if constexpr (__sem == sem_acquire && __scope == scope_cluster)
+  else if constexpr (__sem == ::cuda::ptx::sem_acquire && __scope == ::cuda::ptx::scope_cluster)
   {
     asm("{\n\t"
         ".reg .pred P_OUT_waitComplete; \n\t"
@@ -181,10 +181,10 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(
         "selp.b32 %1, 1, 0, P_OUT_isReportSeen; \n"
         "}"
         : "=r"(__waitComplete), "=r"(__isReportSeen_tmp)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
-  else if constexpr (__sem == sem_relaxed && __scope == scope_cta)
+  else if constexpr (__sem == ::cuda::ptx::sem_relaxed && __scope == ::cuda::ptx::scope_cta)
   {
     asm("{\n\t"
         ".reg .pred P_OUT_waitComplete; \n\t"
@@ -195,10 +195,10 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(
         "selp.b32 %1, 1, 0, P_OUT_isReportSeen; \n"
         "}"
         : "=r"(__waitComplete), "=r"(__isReportSeen_tmp)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
-  else if constexpr (__sem == sem_relaxed && __scope == scope_cluster)
+  else if constexpr (__sem == ::cuda::ptx::sem_relaxed && __scope == ::cuda::ptx::scope_cluster)
   {
     asm("{\n\t"
         ".reg .pred P_OUT_waitComplete; \n\t"
@@ -209,10 +209,10 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(
         "selp.b32 %1, 1, 0, P_OUT_isReportSeen; \n"
         "}"
         : "=r"(__waitComplete), "=r"(__isReportSeen_tmp)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
-  __isReportSeen = static_cast<bool>(__isReportSeen_tmp);
+  __isReportSeen = __isReportSeen_tmp;
   return static_cast<bool>(__waitComplete);
 }
 #endif // __cccl_ptx_isa >= 940
@@ -224,7 +224,7 @@ ISA 94, SM_90
 // .sem       = { .acquire, .relaxed }
 // .scope     = { .cta, .cluster }
 template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-__device__ static inline bool mbarrier_test_wait(
+__device__ bool mbarrier_test_wait(
   cuda::ptx::mbarrier_phase_primary_t,
   cuda::ptx::sem_t<Sem> sem,
   cuda::ptx::scope_t<Scope> scope,
@@ -245,85 +245,82 @@ _CCCL_DEVICE_API bool mbarrier_test_wait(
   ::cuda::std::uint64_t __state)
 {
   // __phase_type == mbarrier_phase_primary (due to parameter type constraint)
-  static_assert(__sem == sem_acquire || __sem == sem_relaxed, "");
-  static_assert(__scope == scope_cta || __scope == scope_cluster, "");
+  static_assert(__sem == ::cuda::ptx::sem_acquire || __sem == ::cuda::ptx::sem_relaxed, "");
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster, "");
   ::cuda::std::uint32_t __waitComplete;
   ::cuda::std::uint32_t __isReportSeen_tmp;
   ::cuda::std::uint32_t __reportValue_tmp;
-  if constexpr (__sem == sem_acquire && __scope == scope_cta)
+  if constexpr (__sem == ::cuda::ptx::sem_acquire && __scope == ::cuda::ptx::scope_cta)
   {
     asm("{\n\t"
         ".reg .pred P_OUT_waitComplete; \n\t"
         ".reg .pred P_OUT_isReportSeen; \n\t"
         ".reg .b8 B_OUT_reportValue; \n\t"
         "mbarrier.test_wait.phase_type::primary.acquire.cta.shared::cta.b64 P_OUT_waitComplete|P_OUT_isReportSeen, "
-        "B_OUT_reportValue, "
-        "[%3], %4; \n\t"
+        "B_OUT_reportValue, [%3], %4; \n\t"
         "selp.b32 %0, 1, 0, P_OUT_waitComplete; \n\t"
         "selp.b32 %1, 1, 0, P_OUT_isReportSeen; \n\t"
         "cvt.u32.u8 %2, B_OUT_reportValue; \n"
         "}"
         : "=r"(__waitComplete), "=r"(__isReportSeen_tmp), "=r"(__reportValue_tmp)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
-  else if constexpr (__sem == sem_acquire && __scope == scope_cluster)
+  else if constexpr (__sem == ::cuda::ptx::sem_acquire && __scope == ::cuda::ptx::scope_cluster)
   {
     asm("{\n\t"
         ".reg .pred P_OUT_waitComplete; \n\t"
         ".reg .pred P_OUT_isReportSeen; \n\t"
         ".reg .b8 B_OUT_reportValue; \n\t"
         "mbarrier.test_wait.phase_type::primary.acquire.cluster.shared::cta.b64 P_OUT_waitComplete|P_OUT_isReportSeen, "
-        "B_OUT_reportValue, "
-        "[%3], %4; \n\t"
+        "B_OUT_reportValue, [%3], %4; \n\t"
         "selp.b32 %0, 1, 0, P_OUT_waitComplete; \n\t"
         "selp.b32 %1, 1, 0, P_OUT_isReportSeen; \n\t"
         "cvt.u32.u8 %2, B_OUT_reportValue; \n"
         "}"
         : "=r"(__waitComplete), "=r"(__isReportSeen_tmp), "=r"(__reportValue_tmp)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
-  else if constexpr (__sem == sem_relaxed && __scope == scope_cta)
+  else if constexpr (__sem == ::cuda::ptx::sem_relaxed && __scope == ::cuda::ptx::scope_cta)
   {
     asm("{\n\t"
         ".reg .pred P_OUT_waitComplete; \n\t"
         ".reg .pred P_OUT_isReportSeen; \n\t"
         ".reg .b8 B_OUT_reportValue; \n\t"
         "mbarrier.test_wait.phase_type::primary.relaxed.cta.shared::cta.b64 P_OUT_waitComplete|P_OUT_isReportSeen, "
-        "B_OUT_reportValue, "
-        "[%3], %4; \n\t"
+        "B_OUT_reportValue, [%3], %4; \n\t"
         "selp.b32 %0, 1, 0, P_OUT_waitComplete; \n\t"
         "selp.b32 %1, 1, 0, P_OUT_isReportSeen; \n\t"
         "cvt.u32.u8 %2, B_OUT_reportValue; \n"
         "}"
         : "=r"(__waitComplete), "=r"(__isReportSeen_tmp), "=r"(__reportValue_tmp)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
-  else if constexpr (__sem == sem_relaxed && __scope == scope_cluster)
+  else if constexpr (__sem == ::cuda::ptx::sem_relaxed && __scope == ::cuda::ptx::scope_cluster)
   {
     asm("{\n\t"
         ".reg .pred P_OUT_waitComplete; \n\t"
         ".reg .pred P_OUT_isReportSeen; \n\t"
         ".reg .b8 B_OUT_reportValue; \n\t"
         "mbarrier.test_wait.phase_type::primary.relaxed.cluster.shared::cta.b64 P_OUT_waitComplete|P_OUT_isReportSeen, "
-        "B_OUT_reportValue, "
-        "[%3], %4; \n\t"
+        "B_OUT_reportValue, [%3], %4; \n\t"
         "selp.b32 %0, 1, 0, P_OUT_waitComplete; \n\t"
         "selp.b32 %1, 1, 0, P_OUT_isReportSeen; \n\t"
         "cvt.u32.u8 %2, B_OUT_reportValue; \n"
         "}"
         : "=r"(__waitComplete), "=r"(__isReportSeen_tmp), "=r"(__reportValue_tmp)
-        : "r"(__as_ptr_smem(__addr)), "l"(__state)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "l"(__state)
         : "memory");
   }
-  __isReportSeen = static_cast<bool>(__isReportSeen_tmp);
+  __isReportSeen = __isReportSeen_tmp;
   __reportValue  = static_cast<::cuda::std::uint8_t>(__reportValue_tmp);
   return static_cast<bool>(__waitComplete);
 }
 #endif // __cccl_ptx_isa >= 940
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_MBARRIER_TEST_WAIT_H_

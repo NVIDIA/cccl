@@ -1,15 +1,15 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_GET_SREG_H_
 #define _CUDA_PTX_GENERATED_GET_SREG_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // mov.u32 sreg_value, %%tid.x; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_tid_x();
+__device__ uint32_t get_sreg_tid_x();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -24,7 +24,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_tid_x()
 /*
 // mov.u32 sreg_value, %%tid.y; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_tid_y();
+__device__ uint32_t get_sreg_tid_y();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -39,7 +39,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_tid_y()
 /*
 // mov.u32 sreg_value, %%tid.z; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_tid_z();
+__device__ uint32_t get_sreg_tid_z();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -54,7 +54,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_tid_z()
 /*
 // mov.u32 sreg_value, %%ntid.x; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_ntid_x();
+__device__ uint32_t get_sreg_ntid_x();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -69,7 +69,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_ntid_x()
 /*
 // mov.u32 sreg_value, %%ntid.y; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_ntid_y();
+__device__ uint32_t get_sreg_ntid_y();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -84,7 +84,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_ntid_y()
 /*
 // mov.u32 sreg_value, %%ntid.z; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_ntid_z();
+__device__ uint32_t get_sreg_ntid_z();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -99,7 +99,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_ntid_z()
 /*
 // mov.u32 sreg_value, %%laneid; // PTX ISA 13
 template <typename = void>
-__device__ static inline uint32_t get_sreg_laneid();
+__device__ uint32_t get_sreg_laneid();
 */
 #if __cccl_ptx_isa >= 130
 template <typename = void>
@@ -114,7 +114,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_laneid()
 /*
 // mov.u32 sreg_value, %%warpid; // PTX ISA 13
 template <typename = void>
-__device__ static inline uint32_t get_sreg_warpid();
+__device__ uint32_t get_sreg_warpid();
 */
 #if __cccl_ptx_isa >= 130
 template <typename = void>
@@ -129,7 +129,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_warpid()
 /*
 // mov.u32 sreg_value, %%nwarpid; // PTX ISA 20, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_nwarpid();
+__device__ uint32_t get_sreg_nwarpid();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -144,7 +144,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_nwarpid()
 /*
 // mov.u32 sreg_value, %%ctaid.x; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_ctaid_x();
+__device__ uint32_t get_sreg_ctaid_x();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -159,7 +159,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_ctaid_x()
 /*
 // mov.u32 sreg_value, %%ctaid.y; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_ctaid_y();
+__device__ uint32_t get_sreg_ctaid_y();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -174,7 +174,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_ctaid_y()
 /*
 // mov.u32 sreg_value, %%ctaid.z; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_ctaid_z();
+__device__ uint32_t get_sreg_ctaid_z();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -189,7 +189,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_ctaid_z()
 /*
 // mov.u32 sreg_value, %%nctaid.x; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_nctaid_x();
+__device__ uint32_t get_sreg_nctaid_x();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -204,7 +204,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_nctaid_x()
 /*
 // mov.u32 sreg_value, %%nctaid.y; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_nctaid_y();
+__device__ uint32_t get_sreg_nctaid_y();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -219,7 +219,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_nctaid_y()
 /*
 // mov.u32 sreg_value, %%nctaid.z; // PTX ISA 20
 template <typename = void>
-__device__ static inline uint32_t get_sreg_nctaid_z();
+__device__ uint32_t get_sreg_nctaid_z();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -234,7 +234,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_nctaid_z()
 /*
 // mov.u32 sreg_value, %%smid; // PTX ISA 13
 template <typename = void>
-__device__ static inline uint32_t get_sreg_smid();
+__device__ uint32_t get_sreg_smid();
 */
 #if __cccl_ptx_isa >= 130
 template <typename = void>
@@ -249,7 +249,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_smid()
 /*
 // mov.u32 sreg_value, %%nsmid; // PTX ISA 20, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_nsmid();
+__device__ uint32_t get_sreg_nsmid();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -264,7 +264,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_nsmid()
 /*
 // mov.u64 sreg_value, %%gridid; // PTX ISA 30
 template <typename = void>
-__device__ static inline uint64_t get_sreg_gridid();
+__device__ uint64_t get_sreg_gridid();
 */
 #if __cccl_ptx_isa >= 300
 template <typename = void>
@@ -279,7 +279,7 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t get_sreg_gridid()
 /*
 // mov.pred sreg_value, %%is_explicit_cluster; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline bool get_sreg_is_explicit_cluster();
+__device__ bool get_sreg_is_explicit_cluster();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -301,7 +301,7 @@ _CCCL_DEVICE_API bool get_sreg_is_explicit_cluster()
 /*
 // mov.u32 sreg_value, %%clusterid.x; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_clusterid_x();
+__device__ uint32_t get_sreg_clusterid_x();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -316,7 +316,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_clusterid_x()
 /*
 // mov.u32 sreg_value, %%clusterid.y; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_clusterid_y();
+__device__ uint32_t get_sreg_clusterid_y();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -331,7 +331,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_clusterid_y()
 /*
 // mov.u32 sreg_value, %%clusterid.z; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_clusterid_z();
+__device__ uint32_t get_sreg_clusterid_z();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -346,7 +346,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_clusterid_z()
 /*
 // mov.u32 sreg_value, %%nclusterid.x; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_nclusterid_x();
+__device__ uint32_t get_sreg_nclusterid_x();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -361,7 +361,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_nclusterid_x()
 /*
 // mov.u32 sreg_value, %%nclusterid.y; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_nclusterid_y();
+__device__ uint32_t get_sreg_nclusterid_y();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -376,7 +376,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_nclusterid_y()
 /*
 // mov.u32 sreg_value, %%nclusterid.z; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_nclusterid_z();
+__device__ uint32_t get_sreg_nclusterid_z();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -391,7 +391,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_nclusterid_z()
 /*
 // mov.u32 sreg_value, %%cluster_ctaid.x; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_cluster_ctaid_x();
+__device__ uint32_t get_sreg_cluster_ctaid_x();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -406,7 +406,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_cluster_ctaid_x()
 /*
 // mov.u32 sreg_value, %%cluster_ctaid.y; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_cluster_ctaid_y();
+__device__ uint32_t get_sreg_cluster_ctaid_y();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -421,7 +421,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_cluster_ctaid_y()
 /*
 // mov.u32 sreg_value, %%cluster_ctaid.z; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_cluster_ctaid_z();
+__device__ uint32_t get_sreg_cluster_ctaid_z();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -436,7 +436,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_cluster_ctaid_z()
 /*
 // mov.u32 sreg_value, %%cluster_nctaid.x; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_cluster_nctaid_x();
+__device__ uint32_t get_sreg_cluster_nctaid_x();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -451,7 +451,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_cluster_nctaid_x()
 /*
 // mov.u32 sreg_value, %%cluster_nctaid.y; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_cluster_nctaid_y();
+__device__ uint32_t get_sreg_cluster_nctaid_y();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -466,7 +466,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_cluster_nctaid_y()
 /*
 // mov.u32 sreg_value, %%cluster_nctaid.z; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_cluster_nctaid_z();
+__device__ uint32_t get_sreg_cluster_nctaid_z();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -481,7 +481,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_cluster_nctaid_z()
 /*
 // mov.u32 sreg_value, %%cluster_ctarank; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_cluster_ctarank();
+__device__ uint32_t get_sreg_cluster_ctarank();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -496,7 +496,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_cluster_ctarank()
 /*
 // mov.u32 sreg_value, %%cluster_nctarank; // PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_cluster_nctarank();
+__device__ uint32_t get_sreg_cluster_nctarank();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -511,7 +511,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_cluster_nctarank()
 /*
 // mov.u32 sreg_value, %%lanemask_eq; // PTX ISA 20, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_lanemask_eq();
+__device__ uint32_t get_sreg_lanemask_eq();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -526,7 +526,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_lanemask_eq()
 /*
 // mov.u32 sreg_value, %%lanemask_le; // PTX ISA 20, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_lanemask_le();
+__device__ uint32_t get_sreg_lanemask_le();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -541,7 +541,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_lanemask_le()
 /*
 // mov.u32 sreg_value, %%lanemask_lt; // PTX ISA 20, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_lanemask_lt();
+__device__ uint32_t get_sreg_lanemask_lt();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -556,7 +556,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_lanemask_lt()
 /*
 // mov.u32 sreg_value, %%lanemask_ge; // PTX ISA 20, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_lanemask_ge();
+__device__ uint32_t get_sreg_lanemask_ge();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -571,7 +571,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_lanemask_ge()
 /*
 // mov.u32 sreg_value, %%lanemask_gt; // PTX ISA 20, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_lanemask_gt();
+__device__ uint32_t get_sreg_lanemask_gt();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -586,7 +586,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_lanemask_gt()
 /*
 // mov.u32 sreg_value, %%clock; // PTX ISA 10
 template <typename = void>
-__device__ static inline uint32_t get_sreg_clock();
+__device__ uint32_t get_sreg_clock();
 */
 #if __cccl_ptx_isa >= 100
 template <typename = void>
@@ -601,7 +601,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_clock()
 /*
 // mov.u32 sreg_value, %%clock_hi; // PTX ISA 50, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_clock_hi();
+__device__ uint32_t get_sreg_clock_hi();
 */
 #if __cccl_ptx_isa >= 500
 template <typename = void>
@@ -616,7 +616,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_clock_hi()
 /*
 // mov.u64 sreg_value, %%clock64; // PTX ISA 20, SM_35
 template <typename = void>
-__device__ static inline uint64_t get_sreg_clock64();
+__device__ uint64_t get_sreg_clock64();
 */
 #if __cccl_ptx_isa >= 200
 template <typename = void>
@@ -631,7 +631,7 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t get_sreg_clock64()
 /*
 // mov.u64 sreg_value, %%globaltimer; // PTX ISA 31, SM_35
 template <typename = void>
-__device__ static inline uint64_t get_sreg_globaltimer();
+__device__ uint64_t get_sreg_globaltimer();
 */
 #if __cccl_ptx_isa >= 310
 template <typename = void>
@@ -646,7 +646,7 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t get_sreg_globaltimer()
 /*
 // mov.u32 sreg_value, %%globaltimer_lo; // PTX ISA 31, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_globaltimer_lo();
+__device__ uint32_t get_sreg_globaltimer_lo();
 */
 #if __cccl_ptx_isa >= 310
 template <typename = void>
@@ -661,7 +661,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_globaltimer_lo()
 /*
 // mov.u32 sreg_value, %%globaltimer_hi; // PTX ISA 31, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_globaltimer_hi();
+__device__ uint32_t get_sreg_globaltimer_hi();
 */
 #if __cccl_ptx_isa >= 310
 template <typename = void>
@@ -676,7 +676,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_globaltimer_hi()
 /*
 // mov.u32 sreg_value, %%total_smem_size; // PTX ISA 41, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_total_smem_size();
+__device__ uint32_t get_sreg_total_smem_size();
 */
 #if __cccl_ptx_isa >= 410
 template <typename = void>
@@ -691,7 +691,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_total_smem_size()
 /*
 // mov.u32 sreg_value, %%aggr_smem_size; // PTX ISA 81, SM_90
 template <typename = void>
-__device__ static inline uint32_t get_sreg_aggr_smem_size();
+__device__ uint32_t get_sreg_aggr_smem_size();
 */
 #if __cccl_ptx_isa >= 810
 template <typename = void>
@@ -706,7 +706,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_aggr_smem_size()
 /*
 // mov.u32 sreg_value, %%dynamic_smem_size; // PTX ISA 41, SM_35
 template <typename = void>
-__device__ static inline uint32_t get_sreg_dynamic_smem_size();
+__device__ uint32_t get_sreg_dynamic_smem_size();
 */
 #if __cccl_ptx_isa >= 410
 template <typename = void>
@@ -721,7 +721,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_dynamic_smem_size()
 /*
 // mov.u64 sreg_value, %%current_graph_exec; // PTX ISA 80, SM_50
 template <typename = void>
-__device__ static inline uint64_t get_sreg_current_graph_exec();
+__device__ uint64_t get_sreg_current_graph_exec();
 */
 #if __cccl_ptx_isa >= 800
 template <typename = void>
@@ -733,6 +733,22 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t get_sreg_current_graph_exec()
 }
 #endif // __cccl_ptx_isa >= 800
 
+/*
+// mov.u32 sreg_value, %%locality_domain_id; // PTX ISA 95, SM_100
+template <typename = void>
+__device__ uint32_t get_sreg_locality_domain_id();
+*/
+#if __cccl_ptx_isa >= 950
+template <typename = void>
+_CCCL_DEVICE_API ::cuda::std::uint32_t get_sreg_locality_domain_id()
+{
+  ::cuda::std::uint32_t __sreg_value;
+  asm("mov.u32 %0, %%locality_domain_id;" : "=r"(__sreg_value) : :);
+  return __sreg_value;
+}
+#endif // __cccl_ptx_isa >= 950
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_GET_SREG_H_

@@ -1,10 +1,10 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_CP_REDUCE_ASYNC_BULK_H_
 #define _CUDA_PTX_GENERATED_CP_REDUCE_ASYNC_BULK_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // cp.reduce.async.bulk.dst.src.mbarrier::complete_tx::bytes.op.type [dstMem], [srcMem], size, [rdsmem_bar]; // 1. PTX
@@ -14,7 +14,7 @@ ISA 80, SM_90
 // .type      = { .b32 }
 // .op        = { .and }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_and_op_t,
@@ -57,7 +57,7 @@ ISA 80, SM_90
 // .type      = { .b32 }
 // .op        = { .or }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_or_op_t,
@@ -99,7 +99,7 @@ ISA 80, SM_90
 // .type      = { .b32 }
 // .op        = { .xor }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_xor_op_t,
@@ -142,7 +142,7 @@ ISA 80, SM_90
 // .type      = { .u32 }
 // .op        = { .min }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_min_t,
@@ -185,7 +185,7 @@ ISA 80, SM_90
 // .type      = { .u32 }
 // .op        = { .max }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_max_t,
@@ -228,7 +228,7 @@ ISA 80, SM_90
 // .type      = { .u32 }
 // .op        = { .add }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_add_t,
@@ -271,7 +271,7 @@ ISA 80, SM_90
 // .type      = { .u32 }
 // .op        = { .inc }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_inc_t,
@@ -314,7 +314,7 @@ ISA 80, SM_90
 // .type      = { .u32 }
 // .op        = { .dec }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_dec_t,
@@ -357,7 +357,7 @@ ISA 80, SM_90
 // .type      = { .s32 }
 // .op        = { .min }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_min_t,
@@ -400,7 +400,7 @@ ISA 80, SM_90
 // .type      = { .s32 }
 // .op        = { .max }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_max_t,
@@ -443,7 +443,7 @@ ISA 80, SM_90
 // .type      = { .s32 }
 // .op        = { .add }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_add_t,
@@ -486,7 +486,7 @@ ISA 80, SM_90
 // .type      = { .u64 }
 // .op        = { .add }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_add_t,
@@ -529,7 +529,7 @@ ISA 80, SM_90
 // .type      = { .s64 }
 // .op        = { .add }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_add_t,
@@ -571,7 +571,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .b32, .b64 }
 // .op        = { .and }
 template <typename Type>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_and_op_t,
@@ -617,7 +617,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .b32, .b64 }
 // .op        = { .or }
 template <typename Type>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_or_op_t,
@@ -663,7 +663,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .b32, .b64 }
 // .op        = { .xor }
 template <typename Type>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_xor_op_t,
@@ -709,7 +709,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .u32 }
 // .op        = { .min }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_min_t,
@@ -745,7 +745,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .u32 }
 // .op        = { .max }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_max_t,
@@ -781,7 +781,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .u32 }
 // .op        = { .add }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_add_t,
@@ -817,7 +817,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .u32 }
 // .op        = { .inc }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_inc_t,
@@ -853,7 +853,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .u32 }
 // .op        = { .dec }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_dec_t,
@@ -889,7 +889,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .s32 }
 // .op        = { .min }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_min_t,
@@ -925,7 +925,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .s32 }
 // .op        = { .max }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_max_t,
@@ -961,7 +961,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .s32 }
 // .op        = { .add }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_add_t,
@@ -997,7 +997,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .u64 }
 // .op        = { .min }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_min_t,
@@ -1033,7 +1033,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .u64 }
 // .op        = { .max }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_max_t,
@@ -1069,7 +1069,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .u64 }
 // .op        = { .add }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_add_t,
@@ -1105,7 +1105,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .s64 }
 // .op        = { .min }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_min_t,
@@ -1141,7 +1141,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .s64 }
 // .op        = { .max }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_max_t,
@@ -1177,7 +1177,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .f32 }
 // .op        = { .add }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_add_t,
@@ -1213,7 +1213,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .f64 }
 // .op        = { .add }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_add_t,
@@ -1249,7 +1249,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .s64 }
 // .op        = { .add }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_add_t,
@@ -1278,6 +1278,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 }
 #endif // __cccl_ptx_isa >= 800
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_CP_REDUCE_ASYNC_BULK_H_

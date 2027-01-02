@@ -9,7 +9,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.multicast::clu
    // .dst       = { .shared::cluster }
    // .src       = { .global }
    template <typename = void>
-   __device__ static inline void cp_async_bulk(
+   __device__ void cp_async_bulk(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      void* dstMem,
@@ -26,7 +26,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.multicast::clu
    // .dst       = { .shared::cluster }
    // .src       = { .global }
    template <typename = void>
-   __device__ static inline void cp_async_bulk_multicast_32b(
+   __device__ void cp_async_bulk_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      void* dstMem,
@@ -44,7 +44,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.multicast::clu
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_multicast_32b(
+   __device__ void cp_async_bulk_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -63,7 +63,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.multicast::clu
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_multicast_32b(
+   __device__ void cp_async_bulk_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -82,7 +82,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.multicast::clu
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_multicast_32b(
+   __device__ void cp_async_bulk_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -101,7 +101,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.multicast::clu
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_multicast_32b(
+   __device__ void cp_async_bulk_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -120,7 +120,7 @@ cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.multicast::clu
    // .src       = { .global }
    // .report_mechanism = { .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_multicast_32b(
+   __device__ void cp_async_bulk_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,

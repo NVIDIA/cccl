@@ -1,16 +1,16 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_ST_H_
 #define _CUDA_PTX_GENERATED_ST_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // st.space.b8 [addr], src; // PTX ISA 10, SM_50
 // .space     = { .global }
 template <typename B8, enable_if_t<sizeof(B8) == 1, bool> = true>
-__device__ static inline void st(
+__device__ void st(
   cuda::ptx::space_global_t,
   B8* addr,
   B8 src);
@@ -32,7 +32,7 @@ _CCCL_DEVICE_API void st(::cuda::ptx::space_global_t, _B8* __addr, _B8 __src)
 // st.space.b16 [addr], src; // PTX ISA 10, SM_50
 // .space     = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline void st(
+__device__ void st(
   cuda::ptx::space_global_t,
   B16* addr,
   B16 src);
@@ -54,7 +54,7 @@ _CCCL_DEVICE_API void st(::cuda::ptx::space_global_t, _B16* __addr, _B16 __src)
 // st.space.b32 [addr], src; // PTX ISA 10, SM_50
 // .space     = { .global }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void st(
+__device__ void st(
   cuda::ptx::space_global_t,
   B32* addr,
   B32 src);
@@ -76,7 +76,7 @@ _CCCL_DEVICE_API void st(::cuda::ptx::space_global_t, _B32* __addr, _B32 __src)
 // st.space.b64 [addr], src; // PTX ISA 10, SM_50
 // .space     = { .global }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void st(
+__device__ void st(
   cuda::ptx::space_global_t,
   B64* addr,
   B64 src);
@@ -98,7 +98,7 @@ _CCCL_DEVICE_API void st(::cuda::ptx::space_global_t, _B64* __addr, _B64 __src)
 // st.space.b128 [addr], src; // PTX ISA 83, SM_70
 // .space     = { .global }
 template <typename B128, enable_if_t<sizeof(B128) == 16, bool> = true>
-__device__ static inline void st(
+__device__ void st(
   cuda::ptx::space_global_t,
   B128* addr,
   B128 src);
@@ -116,8 +116,8 @@ _CCCL_DEVICE_API void st(::cuda::ptx::space_global_t, _B128* __addr, _B128 __src
       "}"
       :
       : "l"(::cuda::ptx::__as_ptr_gmem(__addr)),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).y)
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).y)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -126,7 +126,7 @@ _CCCL_DEVICE_API void st(::cuda::ptx::space_global_t, _B128* __addr, _B128 __src
 // st.space.v4.b64 [addr], src; // PTX ISA 88, SM_100
 // .space     = { .global }
 template <typename B256, enable_if_t<sizeof(B256) == 32, bool> = true>
-__device__ static inline void st(
+__device__ void st(
   cuda::ptx::space_global_t,
   B256* addr,
   B256 src);
@@ -152,7 +152,7 @@ _CCCL_DEVICE_API void st(::cuda::ptx::space_global_t, _B256* __addr, _B256 __src
 // st.space.L2::cache_hint.b8 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B8, enable_if_t<sizeof(B8) == 1, bool> = true>
-__device__ static inline void st_L2_cache_hint(
+__device__ void st_L2_cache_hint(
   cuda::ptx::space_global_t,
   B8* addr,
   B8 src,
@@ -176,7 +176,7 @@ st_L2_cache_hint(::cuda::ptx::space_global_t, _B8* __addr, _B8 __src, ::cuda::st
 // st.space.L2::cache_hint.b16 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline void st_L2_cache_hint(
+__device__ void st_L2_cache_hint(
   cuda::ptx::space_global_t,
   B16* addr,
   B16 src,
@@ -202,7 +202,7 @@ st_L2_cache_hint(::cuda::ptx::space_global_t, _B16* __addr, _B16 __src, ::cuda::
 // st.space.L2::cache_hint.b32 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void st_L2_cache_hint(
+__device__ void st_L2_cache_hint(
   cuda::ptx::space_global_t,
   B32* addr,
   B32 src,
@@ -228,7 +228,7 @@ st_L2_cache_hint(::cuda::ptx::space_global_t, _B32* __addr, _B32 __src, ::cuda::
 // st.space.L2::cache_hint.b64 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void st_L2_cache_hint(
+__device__ void st_L2_cache_hint(
   cuda::ptx::space_global_t,
   B64* addr,
   B64 src,
@@ -254,7 +254,7 @@ st_L2_cache_hint(::cuda::ptx::space_global_t, _B64* __addr, _B64 __src, ::cuda::
 // st.space.L2::cache_hint.b128 [addr], src, cache_policy; // PTX ISA 83, SM_80
 // .space     = { .global }
 template <typename B128, enable_if_t<sizeof(B128) == 16, bool> = true>
-__device__ static inline void st_L2_cache_hint(
+__device__ void st_L2_cache_hint(
   cuda::ptx::space_global_t,
   B128* addr,
   B128 src,
@@ -274,8 +274,8 @@ st_L2_cache_hint(::cuda::ptx::space_global_t, _B128* __addr, _B128 __src, ::cuda
       "}"
       :
       : "l"(::cuda::ptx::__as_ptr_gmem(__addr)),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).y),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).y),
         "l"(__cache_policy)
       : "memory");
 }
@@ -285,7 +285,7 @@ st_L2_cache_hint(::cuda::ptx::space_global_t, _B128* __addr, _B128 __src, ::cuda
 // st.space.L2::cache_hint.v4.b64 [addr], src, cache_policy; // PTX ISA 88, SM_100
 // .space     = { .global }
 template <typename B256, enable_if_t<sizeof(B256) == 32, bool> = true>
-__device__ static inline void st_L2_cache_hint(
+__device__ void st_L2_cache_hint(
   cuda::ptx::space_global_t,
   B256* addr,
   B256 src,
@@ -314,7 +314,7 @@ st_L2_cache_hint(::cuda::ptx::space_global_t, _B256* __addr, _B256 __src, ::cuda
 // st.space.L1::evict_first.b8 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B8, enable_if_t<sizeof(B8) == 1, bool> = true>
-__device__ static inline void st_L1_evict_first(
+__device__ void st_L1_evict_first(
   cuda::ptx::space_global_t,
   B8* addr,
   B8 src);
@@ -336,7 +336,7 @@ _CCCL_DEVICE_API void st_L1_evict_first(::cuda::ptx::space_global_t, _B8* __addr
 // st.space.L1::evict_first.b16 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline void st_L1_evict_first(
+__device__ void st_L1_evict_first(
   cuda::ptx::space_global_t,
   B16* addr,
   B16 src);
@@ -358,7 +358,7 @@ _CCCL_DEVICE_API void st_L1_evict_first(::cuda::ptx::space_global_t, _B16* __add
 // st.space.L1::evict_first.b32 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void st_L1_evict_first(
+__device__ void st_L1_evict_first(
   cuda::ptx::space_global_t,
   B32* addr,
   B32 src);
@@ -380,7 +380,7 @@ _CCCL_DEVICE_API void st_L1_evict_first(::cuda::ptx::space_global_t, _B32* __add
 // st.space.L1::evict_first.b64 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void st_L1_evict_first(
+__device__ void st_L1_evict_first(
   cuda::ptx::space_global_t,
   B64* addr,
   B64 src);
@@ -402,7 +402,7 @@ _CCCL_DEVICE_API void st_L1_evict_first(::cuda::ptx::space_global_t, _B64* __add
 // st.space.L1::evict_first.b128 [addr], src; // PTX ISA 83, SM_70
 // .space     = { .global }
 template <typename B128, enable_if_t<sizeof(B128) == 16, bool> = true>
-__device__ static inline void st_L1_evict_first(
+__device__ void st_L1_evict_first(
   cuda::ptx::space_global_t,
   B128* addr,
   B128 src);
@@ -420,8 +420,8 @@ _CCCL_DEVICE_API void st_L1_evict_first(::cuda::ptx::space_global_t, _B128* __ad
       "}"
       :
       : "l"(::cuda::ptx::__as_ptr_gmem(__addr)),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).y)
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).y)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -430,7 +430,7 @@ _CCCL_DEVICE_API void st_L1_evict_first(::cuda::ptx::space_global_t, _B128* __ad
 // st.space.L1::evict_first.v4.b64 [addr], src; // PTX ISA 88, SM_100
 // .space     = { .global }
 template <typename B256, enable_if_t<sizeof(B256) == 32, bool> = true>
-__device__ static inline void st_L1_evict_first(
+__device__ void st_L1_evict_first(
   cuda::ptx::space_global_t,
   B256* addr,
   B256 src);
@@ -456,7 +456,7 @@ _CCCL_DEVICE_API void st_L1_evict_first(::cuda::ptx::space_global_t, _B256* __ad
 // st.space.L1::evict_first.L2::cache_hint.b8 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B8, enable_if_t<sizeof(B8) == 1, bool> = true>
-__device__ static inline void st_L1_evict_first_L2_cache_hint(
+__device__ void st_L1_evict_first_L2_cache_hint(
   cuda::ptx::space_global_t,
   B8* addr,
   B8 src,
@@ -480,7 +480,7 @@ _CCCL_DEVICE_API void st_L1_evict_first_L2_cache_hint(
 // st.space.L1::evict_first.L2::cache_hint.b16 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline void st_L1_evict_first_L2_cache_hint(
+__device__ void st_L1_evict_first_L2_cache_hint(
   cuda::ptx::space_global_t,
   B16* addr,
   B16 src,
@@ -506,7 +506,7 @@ _CCCL_DEVICE_API void st_L1_evict_first_L2_cache_hint(
 // st.space.L1::evict_first.L2::cache_hint.b32 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void st_L1_evict_first_L2_cache_hint(
+__device__ void st_L1_evict_first_L2_cache_hint(
   cuda::ptx::space_global_t,
   B32* addr,
   B32 src,
@@ -532,7 +532,7 @@ _CCCL_DEVICE_API void st_L1_evict_first_L2_cache_hint(
 // st.space.L1::evict_first.L2::cache_hint.b64 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void st_L1_evict_first_L2_cache_hint(
+__device__ void st_L1_evict_first_L2_cache_hint(
   cuda::ptx::space_global_t,
   B64* addr,
   B64 src,
@@ -558,7 +558,7 @@ _CCCL_DEVICE_API void st_L1_evict_first_L2_cache_hint(
 // st.space.L1::evict_first.L2::cache_hint.b128 [addr], src, cache_policy; // PTX ISA 83, SM_80
 // .space     = { .global }
 template <typename B128, enable_if_t<sizeof(B128) == 16, bool> = true>
-__device__ static inline void st_L1_evict_first_L2_cache_hint(
+__device__ void st_L1_evict_first_L2_cache_hint(
   cuda::ptx::space_global_t,
   B128* addr,
   B128 src,
@@ -578,8 +578,8 @@ _CCCL_DEVICE_API void st_L1_evict_first_L2_cache_hint(
       "}"
       :
       : "l"(::cuda::ptx::__as_ptr_gmem(__addr)),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).y),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).y),
         "l"(__cache_policy)
       : "memory");
 }
@@ -589,7 +589,7 @@ _CCCL_DEVICE_API void st_L1_evict_first_L2_cache_hint(
 // st.space.L1::evict_first.L2::cache_hint.v4.b64 [addr], src, cache_policy; // PTX ISA 88, SM_100
 // .space     = { .global }
 template <typename B256, enable_if_t<sizeof(B256) == 32, bool> = true>
-__device__ static inline void st_L1_evict_first_L2_cache_hint(
+__device__ void st_L1_evict_first_L2_cache_hint(
   cuda::ptx::space_global_t,
   B256* addr,
   B256 src,
@@ -618,7 +618,7 @@ _CCCL_DEVICE_API void st_L1_evict_first_L2_cache_hint(
 // st.space.L1::evict_last.b8 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B8, enable_if_t<sizeof(B8) == 1, bool> = true>
-__device__ static inline void st_L1_evict_last(
+__device__ void st_L1_evict_last(
   cuda::ptx::space_global_t,
   B8* addr,
   B8 src);
@@ -640,7 +640,7 @@ _CCCL_DEVICE_API void st_L1_evict_last(::cuda::ptx::space_global_t, _B8* __addr,
 // st.space.L1::evict_last.b16 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline void st_L1_evict_last(
+__device__ void st_L1_evict_last(
   cuda::ptx::space_global_t,
   B16* addr,
   B16 src);
@@ -662,7 +662,7 @@ _CCCL_DEVICE_API void st_L1_evict_last(::cuda::ptx::space_global_t, _B16* __addr
 // st.space.L1::evict_last.b32 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void st_L1_evict_last(
+__device__ void st_L1_evict_last(
   cuda::ptx::space_global_t,
   B32* addr,
   B32 src);
@@ -684,7 +684,7 @@ _CCCL_DEVICE_API void st_L1_evict_last(::cuda::ptx::space_global_t, _B32* __addr
 // st.space.L1::evict_last.b64 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void st_L1_evict_last(
+__device__ void st_L1_evict_last(
   cuda::ptx::space_global_t,
   B64* addr,
   B64 src);
@@ -706,7 +706,7 @@ _CCCL_DEVICE_API void st_L1_evict_last(::cuda::ptx::space_global_t, _B64* __addr
 // st.space.L1::evict_last.b128 [addr], src; // PTX ISA 83, SM_70
 // .space     = { .global }
 template <typename B128, enable_if_t<sizeof(B128) == 16, bool> = true>
-__device__ static inline void st_L1_evict_last(
+__device__ void st_L1_evict_last(
   cuda::ptx::space_global_t,
   B128* addr,
   B128 src);
@@ -724,8 +724,8 @@ _CCCL_DEVICE_API void st_L1_evict_last(::cuda::ptx::space_global_t, _B128* __add
       "}"
       :
       : "l"(::cuda::ptx::__as_ptr_gmem(__addr)),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).y)
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).y)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -734,7 +734,7 @@ _CCCL_DEVICE_API void st_L1_evict_last(::cuda::ptx::space_global_t, _B128* __add
 // st.space.L1::evict_last.v4.b64 [addr], src; // PTX ISA 88, SM_100
 // .space     = { .global }
 template <typename B256, enable_if_t<sizeof(B256) == 32, bool> = true>
-__device__ static inline void st_L1_evict_last(
+__device__ void st_L1_evict_last(
   cuda::ptx::space_global_t,
   B256* addr,
   B256 src);
@@ -760,7 +760,7 @@ _CCCL_DEVICE_API void st_L1_evict_last(::cuda::ptx::space_global_t, _B256* __add
 // st.space.L1::evict_last.L2::cache_hint.b8 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B8, enable_if_t<sizeof(B8) == 1, bool> = true>
-__device__ static inline void st_L1_evict_last_L2_cache_hint(
+__device__ void st_L1_evict_last_L2_cache_hint(
   cuda::ptx::space_global_t,
   B8* addr,
   B8 src,
@@ -784,7 +784,7 @@ _CCCL_DEVICE_API void st_L1_evict_last_L2_cache_hint(
 // st.space.L1::evict_last.L2::cache_hint.b16 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline void st_L1_evict_last_L2_cache_hint(
+__device__ void st_L1_evict_last_L2_cache_hint(
   cuda::ptx::space_global_t,
   B16* addr,
   B16 src,
@@ -810,7 +810,7 @@ _CCCL_DEVICE_API void st_L1_evict_last_L2_cache_hint(
 // st.space.L1::evict_last.L2::cache_hint.b32 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void st_L1_evict_last_L2_cache_hint(
+__device__ void st_L1_evict_last_L2_cache_hint(
   cuda::ptx::space_global_t,
   B32* addr,
   B32 src,
@@ -836,7 +836,7 @@ _CCCL_DEVICE_API void st_L1_evict_last_L2_cache_hint(
 // st.space.L1::evict_last.L2::cache_hint.b64 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void st_L1_evict_last_L2_cache_hint(
+__device__ void st_L1_evict_last_L2_cache_hint(
   cuda::ptx::space_global_t,
   B64* addr,
   B64 src,
@@ -862,7 +862,7 @@ _CCCL_DEVICE_API void st_L1_evict_last_L2_cache_hint(
 // st.space.L1::evict_last.L2::cache_hint.b128 [addr], src, cache_policy; // PTX ISA 83, SM_80
 // .space     = { .global }
 template <typename B128, enable_if_t<sizeof(B128) == 16, bool> = true>
-__device__ static inline void st_L1_evict_last_L2_cache_hint(
+__device__ void st_L1_evict_last_L2_cache_hint(
   cuda::ptx::space_global_t,
   B128* addr,
   B128 src,
@@ -882,8 +882,8 @@ _CCCL_DEVICE_API void st_L1_evict_last_L2_cache_hint(
       "}"
       :
       : "l"(::cuda::ptx::__as_ptr_gmem(__addr)),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).y),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).y),
         "l"(__cache_policy)
       : "memory");
 }
@@ -893,7 +893,7 @@ _CCCL_DEVICE_API void st_L1_evict_last_L2_cache_hint(
 // st.space.L1::evict_last.L2::cache_hint.v4.b64 [addr], src, cache_policy; // PTX ISA 88, SM_100
 // .space     = { .global }
 template <typename B256, enable_if_t<sizeof(B256) == 32, bool> = true>
-__device__ static inline void st_L1_evict_last_L2_cache_hint(
+__device__ void st_L1_evict_last_L2_cache_hint(
   cuda::ptx::space_global_t,
   B256* addr,
   B256 src,
@@ -922,7 +922,7 @@ _CCCL_DEVICE_API void st_L1_evict_last_L2_cache_hint(
 // st.space.L1::no_allocate.b8 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B8, enable_if_t<sizeof(B8) == 1, bool> = true>
-__device__ static inline void st_L1_no_allocate(
+__device__ void st_L1_no_allocate(
   cuda::ptx::space_global_t,
   B8* addr,
   B8 src);
@@ -944,7 +944,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate(::cuda::ptx::space_global_t, _B8* __addr
 // st.space.L1::no_allocate.b16 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline void st_L1_no_allocate(
+__device__ void st_L1_no_allocate(
   cuda::ptx::space_global_t,
   B16* addr,
   B16 src);
@@ -966,7 +966,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate(::cuda::ptx::space_global_t, _B16* __add
 // st.space.L1::no_allocate.b32 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void st_L1_no_allocate(
+__device__ void st_L1_no_allocate(
   cuda::ptx::space_global_t,
   B32* addr,
   B32 src);
@@ -988,7 +988,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate(::cuda::ptx::space_global_t, _B32* __add
 // st.space.L1::no_allocate.b64 [addr], src; // PTX ISA 74, SM_70
 // .space     = { .global }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void st_L1_no_allocate(
+__device__ void st_L1_no_allocate(
   cuda::ptx::space_global_t,
   B64* addr,
   B64 src);
@@ -1010,7 +1010,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate(::cuda::ptx::space_global_t, _B64* __add
 // st.space.L1::no_allocate.b128 [addr], src; // PTX ISA 83, SM_70
 // .space     = { .global }
 template <typename B128, enable_if_t<sizeof(B128) == 16, bool> = true>
-__device__ static inline void st_L1_no_allocate(
+__device__ void st_L1_no_allocate(
   cuda::ptx::space_global_t,
   B128* addr,
   B128 src);
@@ -1028,8 +1028,8 @@ _CCCL_DEVICE_API void st_L1_no_allocate(::cuda::ptx::space_global_t, _B128* __ad
       "}"
       :
       : "l"(::cuda::ptx::__as_ptr_gmem(__addr)),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).y)
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).y)
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 830
@@ -1038,7 +1038,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate(::cuda::ptx::space_global_t, _B128* __ad
 // st.space.L1::no_allocate.v4.b64 [addr], src; // PTX ISA 88, SM_100
 // .space     = { .global }
 template <typename B256, enable_if_t<sizeof(B256) == 32, bool> = true>
-__device__ static inline void st_L1_no_allocate(
+__device__ void st_L1_no_allocate(
   cuda::ptx::space_global_t,
   B256* addr,
   B256 src);
@@ -1064,7 +1064,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate(::cuda::ptx::space_global_t, _B256* __ad
 // st.space.L1::no_allocate.L2::cache_hint.b8 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B8, enable_if_t<sizeof(B8) == 1, bool> = true>
-__device__ static inline void st_L1_no_allocate_L2_cache_hint(
+__device__ void st_L1_no_allocate_L2_cache_hint(
   cuda::ptx::space_global_t,
   B8* addr,
   B8 src,
@@ -1088,7 +1088,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate_L2_cache_hint(
 // st.space.L1::no_allocate.L2::cache_hint.b16 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline void st_L1_no_allocate_L2_cache_hint(
+__device__ void st_L1_no_allocate_L2_cache_hint(
   cuda::ptx::space_global_t,
   B16* addr,
   B16 src,
@@ -1114,7 +1114,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate_L2_cache_hint(
 // st.space.L1::no_allocate.L2::cache_hint.b32 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void st_L1_no_allocate_L2_cache_hint(
+__device__ void st_L1_no_allocate_L2_cache_hint(
   cuda::ptx::space_global_t,
   B32* addr,
   B32 src,
@@ -1140,7 +1140,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate_L2_cache_hint(
 // st.space.L1::no_allocate.L2::cache_hint.b64 [addr], src, cache_policy; // PTX ISA 74, SM_80
 // .space     = { .global }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void st_L1_no_allocate_L2_cache_hint(
+__device__ void st_L1_no_allocate_L2_cache_hint(
   cuda::ptx::space_global_t,
   B64* addr,
   B64 src,
@@ -1166,7 +1166,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate_L2_cache_hint(
 // st.space.L1::no_allocate.L2::cache_hint.b128 [addr], src, cache_policy; // PTX ISA 83, SM_80
 // .space     = { .global }
 template <typename B128, enable_if_t<sizeof(B128) == 16, bool> = true>
-__device__ static inline void st_L1_no_allocate_L2_cache_hint(
+__device__ void st_L1_no_allocate_L2_cache_hint(
   cuda::ptx::space_global_t,
   B128* addr,
   B128 src,
@@ -1186,8 +1186,8 @@ _CCCL_DEVICE_API void st_L1_no_allocate_L2_cache_hint(
       "}"
       :
       : "l"(::cuda::ptx::__as_ptr_gmem(__addr)),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__src)).y),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__src)).y),
         "l"(__cache_policy)
       : "memory");
 }
@@ -1197,7 +1197,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate_L2_cache_hint(
 // st.space.L1::no_allocate.L2::cache_hint.v4.b64 [addr], src, cache_policy; // PTX ISA 88, SM_100
 // .space     = { .global }
 template <typename B256, enable_if_t<sizeof(B256) == 32, bool> = true>
-__device__ static inline void st_L1_no_allocate_L2_cache_hint(
+__device__ void st_L1_no_allocate_L2_cache_hint(
   cuda::ptx::space_global_t,
   B256* addr,
   B256 src,
@@ -1222,6 +1222,7 @@ _CCCL_DEVICE_API void st_L1_no_allocate_L2_cache_hint(
 }
 #endif // __cccl_ptx_isa >= 880
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_ST_H_

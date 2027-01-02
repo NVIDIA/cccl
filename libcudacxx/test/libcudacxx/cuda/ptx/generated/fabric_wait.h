@@ -14,12 +14,26 @@
 // Because `fn_ptr` is possibly visible outside this translation unit, the
 // compiler must compile all the functions which are stored.
 
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+
 __global__ void test_fabric_wait(void** fn_ptr)
 {
-#if __cccl_ptx_isa >= 930
+#if __cccl_ptx_isa >= 930 && __cccl_ptx_isa < 950
   NV_IF_TARGET(NV_PROVIDES_SM_100,
                (
                    // fabric.wait.sync_restrict::reads;
                    * fn_ptr++ = reinterpret_cast<void*>(static_cast<void (*)()>(cuda::ptx::fabric_wait));));
-#endif // __cccl_ptx_isa >= 930
+#endif // __cccl_ptx_isa >= 930 && __cccl_ptx_isa < 950
+
+#if __cccl_ptx_isa >= 950
+  NV_IF_TARGET(
+    NV_PROVIDES_SM_100,
+    (
+        // fabric.wait.sync_restrict::read N;
+        * fn_ptr++ = reinterpret_cast<void*>(static_cast<void (*)(cuda::ptx::n32_t<0>)>(cuda::ptx::fabric_wait));));
+#endif // __cccl_ptx_isa >= 950
 }
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)

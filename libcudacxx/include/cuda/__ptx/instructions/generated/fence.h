@@ -3,8 +3,8 @@
 #ifndef _CUDA_PTX_GENERATED_FENCE_H_
 #define _CUDA_PTX_GENERATED_FENCE_H_
 
-// clang-tidy does not distinguish these branches by their inline-assembly strings.
 // NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // fence.sem.scope; // 1. PTX ISA 60, SM_70
@@ -20,16 +20,17 @@ template <::cuda::ptx::dot_scope _Scope>
 _CCCL_DEVICE_API void fence(::cuda::ptx::sem_sc_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_sc (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_gpu || __scope == scope_sys, "");
-  if constexpr (__scope == scope_cta)
+  static_assert(
+    __scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_gpu || __scope == ::cuda::ptx::scope_sys, "");
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm volatile("fence.sc.cta; // 1." : : : "memory");
   }
-  else if constexpr (__scope == scope_gpu)
+  else if constexpr (__scope == ::cuda::ptx::scope_gpu)
   {
     asm volatile("fence.sc.gpu; // 1." : : : "memory");
   }
-  else if constexpr (__scope == scope_sys)
+  else if constexpr (__scope == ::cuda::ptx::scope_sys)
   {
     asm volatile("fence.sc.sys; // 1." : : : "memory");
   }
@@ -69,16 +70,17 @@ template <::cuda::ptx::dot_scope _Scope>
 _CCCL_DEVICE_API void fence(::cuda::ptx::sem_acq_rel_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_acq_rel (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_gpu || __scope == scope_sys, "");
-  if constexpr (__scope == scope_cta)
+  static_assert(
+    __scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_gpu || __scope == ::cuda::ptx::scope_sys, "");
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm volatile("fence.acq_rel.cta; // 1." : : : "memory");
   }
-  else if constexpr (__scope == scope_gpu)
+  else if constexpr (__scope == ::cuda::ptx::scope_gpu)
   {
     asm volatile("fence.acq_rel.gpu; // 1." : : : "memory");
   }
-  else if constexpr (__scope == scope_sys)
+  else if constexpr (__scope == ::cuda::ptx::scope_sys)
   {
     asm volatile("fence.acq_rel.sys; // 1." : : : "memory");
   }
@@ -118,20 +120,22 @@ template <::cuda::ptx::dot_scope _Scope>
 _CCCL_DEVICE_API void fence(::cuda::ptx::sem_acquire_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_acquire (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys, "");
-  if constexpr (__scope == scope_cta)
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster
+                  || __scope == ::cuda::ptx::scope_gpu || __scope == ::cuda::ptx::scope_sys,
+                "");
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm volatile("fence.acquire.cta;" : : : "memory");
   }
-  else if constexpr (__scope == scope_cluster)
+  else if constexpr (__scope == ::cuda::ptx::scope_cluster)
   {
     asm volatile("fence.acquire.cluster;" : : : "memory");
   }
-  else if constexpr (__scope == scope_gpu)
+  else if constexpr (__scope == ::cuda::ptx::scope_gpu)
   {
     asm volatile("fence.acquire.gpu;" : : : "memory");
   }
-  else if constexpr (__scope == scope_sys)
+  else if constexpr (__scope == ::cuda::ptx::scope_sys)
   {
     asm volatile("fence.acquire.sys;" : : : "memory");
   }
@@ -152,26 +156,42 @@ template <::cuda::ptx::dot_scope _Scope>
 _CCCL_DEVICE_API void fence(::cuda::ptx::sem_release_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_release (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys, "");
-  if constexpr (__scope == scope_cta)
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster
+                  || __scope == ::cuda::ptx::scope_gpu || __scope == ::cuda::ptx::scope_sys,
+                "");
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm volatile("fence.release.cta;" : : : "memory");
   }
-  else if constexpr (__scope == scope_cluster)
+  else if constexpr (__scope == ::cuda::ptx::scope_cluster)
   {
     asm volatile("fence.release.cluster;" : : : "memory");
   }
-  else if constexpr (__scope == scope_gpu)
+  else if constexpr (__scope == ::cuda::ptx::scope_gpu)
   {
     asm volatile("fence.release.gpu;" : : : "memory");
   }
-  else if constexpr (__scope == scope_sys)
+  else if constexpr (__scope == ::cuda::ptx::scope_sys)
   {
     asm volatile("fence.release.sys;" : : : "memory");
   }
 }
 #endif // __cccl_ptx_isa >= 860
 
+/*
+// fence.alias.sync_restrict::read.release.sys; // PTX ISA 95, SM_90
+template <typename = void>
+__device__ void fence_alias_sync_restrict_read_release_sys();
+*/
+#if __cccl_ptx_isa >= 950
+template <typename = void>
+_CCCL_DEVICE_API void fence_alias_sync_restrict_read_release_sys()
+{
+  asm volatile("fence.alias.sync_restrict::read.release.sys;" : : : "memory");
+}
+#endif // __cccl_ptx_isa >= 950
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_FENCE_H_

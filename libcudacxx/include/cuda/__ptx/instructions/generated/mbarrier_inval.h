@@ -1,15 +1,15 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_MBARRIER_INVAL_H_
 #define _CUDA_PTX_GENERATED_MBARRIER_INVAL_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // mbarrier.inval.shared.b64 [addr]; // PTX ISA 70, SM_80
 template <typename = void>
-__device__ static inline void mbarrier_inval(
+__device__ void mbarrier_inval(
   uint64_t* addr);
 */
 #if __cccl_ptx_isa >= 700
@@ -20,6 +20,7 @@ _CCCL_DEVICE_API void mbarrier_inval(::cuda::std::uint64_t* __addr)
 }
 #endif // __cccl_ptx_isa >= 700
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_MBARRIER_INVAL_H_

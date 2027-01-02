@@ -10,7 +10,7 @@ mbarrier.arrive_drop.release.cta.shared::cta.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cta }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline uint64_t mbarrier_arrive_drop(
+   __device__ uint64_t mbarrier_arrive_drop(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_shared_t,
@@ -26,7 +26,7 @@ mbarrier.arrive_drop.release.cluster.shared::cta.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cta }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline uint64_t mbarrier_arrive_drop(
+   __device__ uint64_t mbarrier_arrive_drop(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_shared_t,
@@ -42,7 +42,7 @@ mbarrier.arrive_drop.release.cluster.shared::cluster.b64
    // .scope     = { .cluster }
    // .space     = { .shared::cluster }
    template <typename = void>
-   __device__ static inline void mbarrier_arrive_drop(
+   __device__ void mbarrier_arrive_drop(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_cluster_t,
      cuda::ptx::space_cluster_t,
@@ -58,7 +58,7 @@ mbarrier.arrive_drop.relaxed.cta.shared::cta.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cta }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline uint64_t mbarrier_arrive_drop(
+   __device__ uint64_t mbarrier_arrive_drop(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_shared_t,
@@ -74,7 +74,7 @@ mbarrier.arrive_drop.relaxed.cluster.shared::cta.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cta }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline uint64_t mbarrier_arrive_drop(
+   __device__ uint64_t mbarrier_arrive_drop(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_shared_t,
@@ -90,7 +90,7 @@ mbarrier.arrive_drop.relaxed.cluster.shared::cluster.b64
    // .scope     = { .cluster }
    // .space     = { .shared::cluster }
    template <typename = void>
-   __device__ static inline void mbarrier_arrive_drop(
+   __device__ void mbarrier_arrive_drop(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_cluster_t,
      cuda::ptx::space_cluster_t,
@@ -106,7 +106,7 @@ mbarrier.arrive_drop.release.cluster.shared::cluster.multicast::cluster::32b.b64
    // .scope     = { .cluster }
    // .space     = { .shared::cluster }
    template <cuda::ptx::dot_sem Sem>
-   __device__ static inline void mbarrier_arrive_drop_multicast(
+   __device__ void mbarrier_arrive_drop_multicast(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_cluster_t,
      cuda::ptx::space_cluster_t,
@@ -123,7 +123,7 @@ mbarrier.arrive_drop.relaxed.cluster.shared::cluster.multicast::cluster::32b.b64
    // .scope     = { .cluster }
    // .space     = { .shared::cluster }
    template <cuda::ptx::dot_sem Sem>
-   __device__ static inline void mbarrier_arrive_drop_multicast(
+   __device__ void mbarrier_arrive_drop_multicast(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_cluster_t,
      cuda::ptx::space_cluster_t,
@@ -140,7 +140,7 @@ mbarrier.arrive_drop.expect_tx.release.cluster.shared::cluster.multicast::cluste
    // .scope     = { .cluster }
    // .space     = { .shared::cluster }
    template <cuda::ptx::dot_sem Sem>
-   __device__ static inline void mbarrier_arrive_drop_expect_tx_multicast(
+   __device__ void mbarrier_arrive_drop_expect_tx_multicast(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_cluster_t,
      cuda::ptx::space_cluster_t,
@@ -157,7 +157,7 @@ mbarrier.arrive_drop.expect_tx.relaxed.cluster.shared::cluster.multicast::cluste
    // .scope     = { .cluster }
    // .space     = { .shared::cluster }
    template <cuda::ptx::dot_sem Sem>
-   __device__ static inline void mbarrier_arrive_drop_expect_tx_multicast(
+   __device__ void mbarrier_arrive_drop_expect_tx_multicast(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_cluster_t,
      cuda::ptx::space_cluster_t,
@@ -171,7 +171,7 @@ mbarrier.arrive_drop.noComplete.release.cta.shared::cta.b64
 
    // mbarrier.arrive_drop.noComplete.release.cta.shared::cta.b64 state, [addr], count; // PTX ISA 80, SM_80
    template <typename = void>
-   __device__ static inline uint64_t mbarrier_arrive_drop_no_complete(
+   __device__ uint64_t mbarrier_arrive_drop_no_complete(
      uint64_t* addr,
      uint32_t count);
 
@@ -184,7 +184,7 @@ mbarrier.arrive_drop.expect_tx.release.cta.shared::cta.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cta }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline uint64_t mbarrier_arrive_drop_expect_tx(
+   __device__ uint64_t mbarrier_arrive_drop_expect_tx(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_shared_t,
@@ -200,7 +200,7 @@ mbarrier.arrive_drop.expect_tx.release.cluster.shared::cta.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cta }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline uint64_t mbarrier_arrive_drop_expect_tx(
+   __device__ uint64_t mbarrier_arrive_drop_expect_tx(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_shared_t,
@@ -216,7 +216,7 @@ mbarrier.arrive_drop.expect_tx.release.cluster.shared::cluster.b64
    // .scope     = { .cluster }
    // .space     = { .shared::cluster }
    template <typename = void>
-   __device__ static inline void mbarrier_arrive_drop_expect_tx(
+   __device__ void mbarrier_arrive_drop_expect_tx(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_cluster_t,
      cuda::ptx::space_cluster_t,
@@ -232,7 +232,7 @@ mbarrier.arrive_drop.expect_tx.relaxed.cta.shared::cta.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cta }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline uint64_t mbarrier_arrive_drop_expect_tx(
+   __device__ uint64_t mbarrier_arrive_drop_expect_tx(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_shared_t,
@@ -248,7 +248,7 @@ mbarrier.arrive_drop.expect_tx.relaxed.cluster.shared::cta.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cta }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline uint64_t mbarrier_arrive_drop_expect_tx(
+   __device__ uint64_t mbarrier_arrive_drop_expect_tx(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_shared_t,
@@ -264,7 +264,7 @@ mbarrier.arrive_drop.expect_tx.relaxed.cluster.shared::cluster.b64
    // .scope     = { .cluster }
    // .space     = { .shared::cluster }
    template <typename = void>
-   __device__ static inline void mbarrier_arrive_drop_expect_tx(
+   __device__ void mbarrier_arrive_drop_expect_tx(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_cluster_t,
      cuda::ptx::space_cluster_t,

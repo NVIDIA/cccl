@@ -1,17 +1,17 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_ST_ASYNC_H_
 #define _CUDA_PTX_GENERATED_ST_ASYNC_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // st.async.weak.shared::cluster.mbarrier::complete_tx::bytes.type [addr], value, [remote_bar];    // 1.  PTX ISA 81,
 SM_90
 // .type      = { .b32, .b64 }
 template <typename Type>
-__device__ static inline void st_async(
+__device__ void st_async(
   Type* addr,
   const Type& value,
   uint64_t* remote_bar);
@@ -47,7 +47,7 @@ _CCCL_DEVICE_API void st_async(_Type* __addr, const _Type& __value, ::cuda::std:
 SM_90
 // .type      = { .b32, .b64 }
 template <typename Type>
-__device__ static inline void st_async(
+__device__ void st_async(
   Type* addr,
   const Type (&value)[2],
   uint64_t* remote_bar);
@@ -83,7 +83,7 @@ _CCCL_DEVICE_API void st_async(_Type* __addr, const _Type (&__value)[2], ::cuda:
 /*
 // st.async.weak.shared::cluster.mbarrier::complete_tx::bytes.v4.b32 [addr], value, [remote_bar];    // 3.  PTX ISA 81,
 SM_90 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void st_async(
+__device__ void st_async(
   B32* addr,
   const B32 (&value)[4],
   uint64_t* remote_bar);
@@ -105,6 +105,7 @@ _CCCL_DEVICE_API void st_async(_B32* __addr, const _B32 (&__value)[4], ::cuda::s
 }
 #endif // __cccl_ptx_isa >= 810
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_ST_ASYNC_H_

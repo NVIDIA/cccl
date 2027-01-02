@@ -1,17 +1,17 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_CP_ASYNC_BULK_PREFETCH_TENSOR_H_
 #define _CUDA_PTX_GENERATED_CP_ASYNC_BULK_PREFETCH_TENSOR_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // cp.async.bulk.prefetch.tensor.1d.L2.src.tile.L2::cache_hint [tensorMap, tensorCoords], cache_policy; // PTX ISA 80,
 SM_90
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor(
+__device__ void cp_async_bulk_prefetch_tensor(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[1],
@@ -38,7 +38,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor(
 SM_90
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor(
+__device__ void cp_async_bulk_prefetch_tensor(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[2],
@@ -65,7 +65,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor(
 SM_90
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor(
+__device__ void cp_async_bulk_prefetch_tensor(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[3],
@@ -92,7 +92,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor(
 SM_90
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor(
+__device__ void cp_async_bulk_prefetch_tensor(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[4],
@@ -124,7 +124,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor(
 SM_90
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor(
+__device__ void cp_async_bulk_prefetch_tensor(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[5],
@@ -157,7 +157,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor(
 ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_tile_gather4(
+__device__ void cp_async_bulk_prefetch_tensor_tile_gather4(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[5],
@@ -190,7 +190,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_tile_gather4(
 SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[1]);
@@ -213,7 +213,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_L2_evict_last(
 tensorCoords], cache_policy; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_override(
+__device__ void cp_async_bulk_prefetch_tensor_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -242,7 +242,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_override(
 tensorCoords]; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -269,7 +269,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
 gAddrToOverride, tensorSizeToOverride, tensorCoords], cache_policy; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline void cp_async_bulk_prefetch_tensor_override(
+__device__ void cp_async_bulk_prefetch_tensor_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -306,7 +306,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_override(
 gAddrToOverride, tensorSizeToOverride, tensorCoords]; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -340,7 +340,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
 SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[2]);
@@ -363,7 +363,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_L2_evict_last(
 tensorCoords], cache_policy; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_override(
+__device__ void cp_async_bulk_prefetch_tensor_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -392,7 +392,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_override(
 tensorCoords]; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -421,7 +421,7 @@ tensorCoords], cache_policy; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> =
 true>
-__device__ static inline void cp_async_bulk_prefetch_tensor_override(
+__device__ void cp_async_bulk_prefetch_tensor_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -473,7 +473,7 @@ tensorCoords]; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> =
 true>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -520,7 +520,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
 SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[3]);
@@ -543,7 +543,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_L2_evict_last(
 tensorCoords], cache_policy; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_override(
+__device__ void cp_async_bulk_prefetch_tensor_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -578,7 +578,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_override(
 tensorCoords]; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -607,7 +607,7 @@ tensorCoords], cache_policy; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> =
 true>
-__device__ static inline void cp_async_bulk_prefetch_tensor_override(
+__device__ void cp_async_bulk_prefetch_tensor_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -662,7 +662,7 @@ tensorCoords]; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> =
 true>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -712,7 +712,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
 SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[4]);
@@ -735,7 +735,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_L2_evict_last(
 tensorCoords], cache_policy; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_override(
+__device__ void cp_async_bulk_prefetch_tensor_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -771,7 +771,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_override(
 tensorCoords]; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -806,7 +806,7 @@ tensorCoords], cache_policy; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> =
 true>
-__device__ static inline void cp_async_bulk_prefetch_tensor_override(
+__device__ void cp_async_bulk_prefetch_tensor_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -864,7 +864,7 @@ tensorCoords]; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> =
 true>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -917,7 +917,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
 SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[5]);
@@ -945,7 +945,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_L2_evict_last(
 tensorCoords], cache_policy; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_override(
+__device__ void cp_async_bulk_prefetch_tensor_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -982,7 +982,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_override(
 tensorCoords]; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -1018,7 +1018,7 @@ tensorCoords], cache_policy; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> =
 true>
-__device__ static inline void cp_async_bulk_prefetch_tensor_override(
+__device__ void cp_async_bulk_prefetch_tensor_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -1079,7 +1079,7 @@ tensorCoords]; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> =
 true>
-__device__ static inline void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
+__device__ void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -1135,7 +1135,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_L2_evict_last_override(
 SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_tile_gather4_L2_evict_last(
+__device__ void cp_async_bulk_prefetch_tensor_tile_gather4_L2_evict_last(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const int32_t (&tensorCoords)[5]);
@@ -1163,7 +1163,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_tile_gather4_L2_evict_last(
 gAddrToOverride, tensorCoords], cache_policy; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_tile_gather4_override(
+__device__ void cp_async_bulk_prefetch_tensor_tile_gather4_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -1200,7 +1200,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_tile_gather4_override(
 gAddrToOverride, tensorCoords]; // PTX ISA 94, SM_107a, SM_107f
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_prefetch_tensor_tile_gather4_L2_evict_last_override(
+__device__ void cp_async_bulk_prefetch_tensor_tile_gather4_L2_evict_last_override(
   cuda::ptx::space_global_t,
   const void* tensorMap,
   const void* gAddrToOverride,
@@ -1229,6 +1229,7 @@ _CCCL_DEVICE_API void cp_async_bulk_prefetch_tensor_tile_gather4_L2_evict_last_o
 }
 #endif // __cccl_ptx_isa >= 940
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_CP_ASYNC_BULK_PREFETCH_TENSOR_H_

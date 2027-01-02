@@ -1,15 +1,15 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_PRMT_H_
 #define _CUDA_PTX_GENERATED_PRMT_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // prmt.b32 dest, a_reg, b_reg, c_reg; // PTX ISA 20, SM_50
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline uint32_t prmt(
+__device__ uint32_t prmt(
   B32 a_reg,
   B32 b_reg,
   uint32_t c_reg);
@@ -34,7 +34,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t prmt(_B32 __a_reg, _B32 __b_reg, ::cuda::
 /*
 // prmt.b32.f4e dest, a_reg, b_reg, c_reg; // PTX ISA 20, SM_50
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline uint32_t prmt_f4e(
+__device__ uint32_t prmt_f4e(
   B32 a_reg,
   B32 b_reg,
   uint32_t c_reg);
@@ -59,7 +59,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t prmt_f4e(_B32 __a_reg, _B32 __b_reg, ::cu
 /*
 // prmt.b32.b4e dest, a_reg, b_reg, c_reg; // PTX ISA 20, SM_50
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline uint32_t prmt_b4e(
+__device__ uint32_t prmt_b4e(
   B32 a_reg,
   B32 b_reg,
   uint32_t c_reg);
@@ -84,7 +84,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t prmt_b4e(_B32 __a_reg, _B32 __b_reg, ::cu
 /*
 // prmt.b32.rc8 dest, a_reg, b_reg, c_reg; // PTX ISA 20, SM_50
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline uint32_t prmt_rc8(
+__device__ uint32_t prmt_rc8(
   B32 a_reg,
   B32 b_reg,
   uint32_t c_reg);
@@ -109,7 +109,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t prmt_rc8(_B32 __a_reg, _B32 __b_reg, ::cu
 /*
 // prmt.b32.ecl dest, a_reg, b_reg, c_reg; // PTX ISA 20, SM_50
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline uint32_t prmt_ecl(
+__device__ uint32_t prmt_ecl(
   B32 a_reg,
   B32 b_reg,
   uint32_t c_reg);
@@ -134,7 +134,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t prmt_ecl(_B32 __a_reg, _B32 __b_reg, ::cu
 /*
 // prmt.b32.ecr dest, a_reg, b_reg, c_reg; // PTX ISA 20, SM_50
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline uint32_t prmt_ecr(
+__device__ uint32_t prmt_ecr(
   B32 a_reg,
   B32 b_reg,
   uint32_t c_reg);
@@ -159,7 +159,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t prmt_ecr(_B32 __a_reg, _B32 __b_reg, ::cu
 /*
 // prmt.b32.rc16 dest, a_reg, b_reg, c_reg; // PTX ISA 20, SM_50
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline uint32_t prmt_rc16(
+__device__ uint32_t prmt_rc16(
   B32 a_reg,
   B32 b_reg,
   uint32_t c_reg);
@@ -181,6 +181,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t prmt_rc16(_B32 __a_reg, _B32 __b_reg, ::c
 }
 #endif // __cccl_ptx_isa >= 200
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_PRMT_H_

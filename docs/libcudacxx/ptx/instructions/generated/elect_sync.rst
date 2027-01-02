@@ -7,5 +7,5 @@ elect.sync
 
    // elect.sync _|is_elected, membermask; // PTX ISA 80, SM_90
    template <typename = void>
-   __device__ static inline bool elect_sync(
+   __device__ bool elect_sync(
      const uint32_t& membermask);

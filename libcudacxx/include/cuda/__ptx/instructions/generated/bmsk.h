@@ -1,15 +1,15 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_BMSK_H_
 #define _CUDA_PTX_GENERATED_BMSK_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // bmsk.clamp.b32 dest, a_reg, b_reg; // PTX ISA 76, SM_70
 template <typename = void>
-__device__ static inline uint32_t bmsk_clamp(
+__device__ uint32_t bmsk_clamp(
   uint32_t a_reg,
   uint32_t b_reg);
 */
@@ -26,7 +26,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t bmsk_clamp(::cuda::std::uint32_t __a_reg,
 /*
 // bmsk.wrap.b32 dest, a_reg, b_reg; // PTX ISA 76, SM_70
 template <typename = void>
-__device__ static inline uint32_t bmsk_wrap(
+__device__ uint32_t bmsk_wrap(
   uint32_t a_reg,
   uint32_t b_reg);
 */
@@ -40,6 +40,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t bmsk_wrap(::cuda::std::uint32_t __a_reg, 
 }
 #endif // __cccl_ptx_isa >= 760
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_BMSK_H_

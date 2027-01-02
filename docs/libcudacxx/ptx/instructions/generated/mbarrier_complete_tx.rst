@@ -10,7 +10,7 @@ mbarrier.complete_tx.relaxed.cta.shared::cta.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cta }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void mbarrier_complete_tx(
+   __device__ void mbarrier_complete_tx(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_shared_t,
@@ -26,7 +26,7 @@ mbarrier.complete_tx.relaxed.cluster.shared::cta.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cta }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void mbarrier_complete_tx(
+   __device__ void mbarrier_complete_tx(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_shared_t,
@@ -42,7 +42,7 @@ mbarrier.complete_tx.relaxed.cta.shared::cluster.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cluster }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void mbarrier_complete_tx(
+   __device__ void mbarrier_complete_tx(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_cluster_t,
@@ -58,7 +58,7 @@ mbarrier.complete_tx.relaxed.cluster.shared::cluster.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cluster }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void mbarrier_complete_tx(
+   __device__ void mbarrier_complete_tx(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_cluster_t,
@@ -74,7 +74,7 @@ mbarrier.complete_tx.relaxed.cta.shared::cluster.multicast::cluster::32b.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cluster }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void mbarrier_complete_tx_multicast_32b(
+   __device__ void mbarrier_complete_tx_multicast_32b(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_cluster_t,
@@ -91,7 +91,7 @@ mbarrier.complete_tx.relaxed.cluster.shared::cluster.multicast::cluster::32b.b64
    // .scope     = { .cta, .cluster }
    // .space     = { .shared::cluster }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void mbarrier_complete_tx_multicast_32b(
+   __device__ void mbarrier_complete_tx_multicast_32b(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::space_cluster_t,

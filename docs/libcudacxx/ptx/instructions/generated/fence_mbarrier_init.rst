@@ -9,6 +9,6 @@ fence.mbarrier_init.release.cluster
    // .sem       = { .release }
    // .scope     = { .cluster }
    template <typename = void>
-   __device__ static inline void fence_mbarrier_init(
+   __device__ void fence_mbarrier_init(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_cluster_t);

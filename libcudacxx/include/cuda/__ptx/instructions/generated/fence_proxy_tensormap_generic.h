@@ -1,10 +1,10 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_FENCE_PROXY_TENSORMAP_GENERIC_H_
 #define _CUDA_PTX_GENERATED_FENCE_PROXY_TENSORMAP_GENERIC_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // fence.proxy.tensormap::generic.release.scope; // 7. PTX ISA 83, SM_90
@@ -20,20 +20,22 @@ template <::cuda::ptx::dot_scope _Scope>
 _CCCL_DEVICE_API void fence_proxy_tensormap_generic(::cuda::ptx::sem_release_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_release (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys, "");
-  if constexpr (__scope == scope_cta)
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster
+                  || __scope == ::cuda::ptx::scope_gpu || __scope == ::cuda::ptx::scope_sys,
+                "");
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm volatile("fence.proxy.tensormap::generic.release.cta; // 7." : : : "memory");
   }
-  else if constexpr (__scope == scope_cluster)
+  else if constexpr (__scope == ::cuda::ptx::scope_cluster)
   {
     asm volatile("fence.proxy.tensormap::generic.release.cluster; // 7." : : : "memory");
   }
-  else if constexpr (__scope == scope_gpu)
+  else if constexpr (__scope == ::cuda::ptx::scope_gpu)
   {
     asm volatile("fence.proxy.tensormap::generic.release.gpu; // 7." : : : "memory");
   }
-  else if constexpr (__scope == scope_sys)
+  else if constexpr (__scope == ::cuda::ptx::scope_sys)
   {
     asm volatile("fence.proxy.tensormap::generic.release.sys; // 7." : : : "memory");
   }
@@ -60,29 +62,31 @@ _CCCL_DEVICE_API void fence_proxy_tensormap_generic(
   ::cuda::ptx::n32_t<_N32> __size = ::cuda::ptx::n32_t<_N32>{})
 {
   // __sem == sem_acquire (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys, "");
-  if constexpr (__scope == scope_cta)
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster
+                  || __scope == ::cuda::ptx::scope_gpu || __scope == ::cuda::ptx::scope_sys,
+                "");
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm volatile("fence.proxy.tensormap::generic.acquire.cta [%0], %1; // 8."
                  :
                  : "l"(__addr), "n"(__size.value)
                  : "memory");
   }
-  else if constexpr (__scope == scope_cluster)
+  else if constexpr (__scope == ::cuda::ptx::scope_cluster)
   {
     asm volatile("fence.proxy.tensormap::generic.acquire.cluster [%0], %1; // 8."
                  :
                  : "l"(__addr), "n"(__size.value)
                  : "memory");
   }
-  else if constexpr (__scope == scope_gpu)
+  else if constexpr (__scope == ::cuda::ptx::scope_gpu)
   {
     asm volatile("fence.proxy.tensormap::generic.acquire.gpu [%0], %1; // 8."
                  :
                  : "l"(__addr), "n"(__size.value)
                  : "memory");
   }
-  else if constexpr (__scope == scope_sys)
+  else if constexpr (__scope == ::cuda::ptx::scope_sys)
   {
     asm volatile("fence.proxy.tensormap::generic.acquire.sys [%0], %1; // 8."
                  :
@@ -92,6 +96,7 @@ _CCCL_DEVICE_API void fence_proxy_tensormap_generic(
 }
 #endif // __cccl_ptx_isa >= 830
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_FENCE_PROXY_TENSORMAP_GENERIC_H_

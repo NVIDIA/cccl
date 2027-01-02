@@ -1,10 +1,10 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_TCGEN05_LD_H_
 #define _CUDA_PTX_GENERATED_TCGEN05_LD_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // tcgen05.ld.sync.aligned.16x64b.x1.b32 out_var, [taddr]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a,
@@ -4065,16 +4065,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::uint32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x2.u32.min {%0, %1}, %2, [%3];"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__redval)
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x2.u32.max {%0, %1}, %2, [%3];"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__redval)
@@ -4100,16 +4100,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x2.s32.min {%0, %1}, %2, [%3];"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__redval)
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x2.s32.max {%0, %1}, %2, [%3];"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__redval)
@@ -4135,16 +4135,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x2.f32.min.abs {%0, %1}, %2, [%3];"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__redval)
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x2.f32.max.abs {%0, %1}, %2, [%3];"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__redval)
@@ -4170,16 +4170,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[2], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x2.f32.min {%0, %1}, %2, [%3];"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__redval)
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x2.f32.max {%0, %1}, %2, [%3];"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__redval)
@@ -4205,16 +4205,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::uint32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x4.u32.min {%0, %1, %2, %3}, %4, [%5];"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__out_var[2]), "=r"(__out_var[3]), "=r"(__redval)
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x4.u32.max {%0, %1, %2, %3}, %4, [%5];"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__out_var[2]), "=r"(__out_var[3]), "=r"(__redval)
@@ -4240,16 +4240,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x4.s32.min {%0, %1, %2, %3}, %4, [%5];"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__out_var[2]), "=r"(__out_var[3]), "=r"(__redval)
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x4.s32.max {%0, %1, %2, %3}, %4, [%5];"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__out_var[2]), "=r"(__out_var[3]), "=r"(__redval)
@@ -4275,16 +4275,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x4.f32.min.abs {%0, %1, %2, %3}, %4, [%5];"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__out_var[2]), "=f"(__out_var[3]), "=f"(__redval)
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x4.f32.max.abs {%0, %1, %2, %3}, %4, [%5];"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__out_var[2]), "=f"(__out_var[3]), "=f"(__redval)
@@ -4310,16 +4310,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[4], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x4.f32.min {%0, %1, %2, %3}, %4, [%5];"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__out_var[2]), "=f"(__out_var[3]), "=f"(__redval)
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x4.f32.max {%0, %1, %2, %3}, %4, [%5];"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__out_var[2]), "=f"(__out_var[3]), "=f"(__redval)
@@ -4345,9 +4345,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::uint32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x8.u32.min {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9];"
         : "=r"(__out_var[0]),
@@ -4362,7 +4362,7 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x8.u32.max {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9];"
         : "=r"(__out_var[0]),
@@ -4396,9 +4396,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x8.s32.min {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9];"
         : "=r"(__out_var[0]),
@@ -4413,7 +4413,7 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x8.s32.max {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9];"
         : "=r"(__out_var[0]),
@@ -4447,9 +4447,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x8.f32.min.abs {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9];"
         : "=f"(__out_var[0]),
@@ -4464,7 +4464,7 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[8], ::
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x8.f32.max.abs {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9];"
         : "=f"(__out_var[0]),
@@ -4498,9 +4498,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[8], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x8.f32.min {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9];"
         : "=f"(__out_var[0]),
@@ -4515,7 +4515,7 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[8], ::cuda
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x8.f32.max {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9];"
         : "=f"(__out_var[0]),
@@ -4549,9 +4549,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x16.u32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17];"
@@ -4575,7 +4575,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x16.u32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17];"
@@ -4618,9 +4618,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x16.s32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17];"
@@ -4644,7 +4644,7 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x16.s32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17];"
@@ -4687,9 +4687,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x16.f32.min.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
         "%13, %14, %15}, %16, [%17];"
@@ -4713,7 +4713,7 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[16], :
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x16.f32.max.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
         "%13, %14, %15}, %16, [%17];"
@@ -4756,9 +4756,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[16], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x16.f32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17];"
@@ -4782,7 +4782,7 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[16], ::cud
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.32x32b.x16.f32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17];"
@@ -4825,9 +4825,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x32.u32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -4868,7 +4868,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x32.u32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -4928,9 +4928,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x32.s32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -4971,7 +4971,7 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x32.s32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5031,9 +5031,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x32.f32.min.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5074,7 +5074,7 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[32], :
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x32.f32.max.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5134,9 +5134,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[32], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x32.f32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5177,7 +5177,7 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[32], ::cud
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x32.f32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5237,9 +5237,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x64.u32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5314,7 +5314,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x64.u32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5408,9 +5408,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::int32_t
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x64.s32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5485,7 +5485,7 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x64.s32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5579,9 +5579,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x64.f32.min.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5656,7 +5656,7 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[64], :
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x64.f32.max.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5750,9 +5750,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[64], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x64.f32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5827,7 +5827,7 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[64], ::cud
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x64.f32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -5921,9 +5921,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x128.u32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -6065,7 +6065,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_32x32b(
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x128.u32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -6226,9 +6226,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::int32_t (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x128.s32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -6370,7 +6370,7 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_32x32b(
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x128.s32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -6531,9 +6531,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x128.f32.min.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
@@ -6675,7 +6675,7 @@ tcgen05_ld_red_32x32b_abs(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[128], 
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x128.f32.max.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
@@ -6836,9 +6836,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float
 tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[128], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x128.f32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -6980,7 +6980,7 @@ tcgen05_ld_red_32x32b(::cuda::ptx::op_t<_Op> __op, float (&__out_var)[128], ::cu
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.32x32b.x128.f32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -7145,16 +7145,16 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x2.u32.min {%0, %1}, %2, [%3], %4;"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__redval)
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x2.u32.max {%0, %1}, %2, [%3], %4;"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__redval)
@@ -7184,16 +7184,16 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x2.s32.min {%0, %1}, %2, [%3], %4;"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__redval)
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x2.s32.max {%0, %1}, %2, [%3], %4;"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__redval)
@@ -7223,16 +7223,16 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x2.f32.min.abs {%0, %1}, %2, [%3], %4;"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__redval)
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x2.f32.max.abs {%0, %1}, %2, [%3], %4;"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__redval)
@@ -7262,16 +7262,16 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x2.f32.min {%0, %1}, %2, [%3], %4;"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__redval)
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x2.f32.max {%0, %1}, %2, [%3], %4;"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__redval)
@@ -7301,16 +7301,16 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x4.u32.min {%0, %1, %2, %3}, %4, [%5], %6;"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__out_var[2]), "=r"(__out_var[3]), "=r"(__redval)
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x4.u32.max {%0, %1, %2, %3}, %4, [%5], %6;"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__out_var[2]), "=r"(__out_var[3]), "=r"(__redval)
@@ -7340,16 +7340,16 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x4.s32.min {%0, %1, %2, %3}, %4, [%5], %6;"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__out_var[2]), "=r"(__out_var[3]), "=r"(__redval)
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x4.s32.max {%0, %1, %2, %3}, %4, [%5], %6;"
         : "=r"(__out_var[0]), "=r"(__out_var[1]), "=r"(__out_var[2]), "=r"(__out_var[3]), "=r"(__redval)
@@ -7379,16 +7379,16 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x4.f32.min.abs {%0, %1, %2, %3}, %4, [%5], %6;"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__out_var[2]), "=f"(__out_var[3]), "=f"(__redval)
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x4.f32.max.abs {%0, %1, %2, %3}, %4, [%5], %6;"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__out_var[2]), "=f"(__out_var[3]), "=f"(__redval)
@@ -7418,16 +7418,16 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x4.f32.min {%0, %1, %2, %3}, %4, [%5], %6;"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__out_var[2]), "=f"(__out_var[3]), "=f"(__redval)
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x4.f32.max {%0, %1, %2, %3}, %4, [%5], %6;"
         : "=f"(__out_var[0]), "=f"(__out_var[1]), "=f"(__out_var[2]), "=f"(__out_var[3]), "=f"(__redval)
@@ -7457,9 +7457,9 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x8.u32.min {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9], %10;"
         : "=r"(__out_var[0]),
@@ -7474,7 +7474,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x8.u32.max {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9], %10;"
         : "=r"(__out_var[0]),
@@ -7512,9 +7512,9 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x8.s32.min {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9], %10;"
         : "=r"(__out_var[0]),
@@ -7529,7 +7529,7 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x8.s32.max {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9], %10;"
         : "=r"(__out_var[0]),
@@ -7567,9 +7567,9 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x8.f32.min.abs {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9], %10;"
         : "=f"(__out_var[0]),
@@ -7584,7 +7584,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x8.f32.max.abs {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9], %10;"
         : "=f"(__out_var[0]),
@@ -7622,9 +7622,9 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x8.f32.min {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9], %10;"
         : "=f"(__out_var[0]),
@@ -7639,7 +7639,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x8.f32.max {%0, %1, %2, %3, %4, %5, %6, %7}, %8, [%9], %10;"
         : "=f"(__out_var[0]),
@@ -7677,9 +7677,9 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x16.u32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17], %18;"
@@ -7703,7 +7703,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x16.u32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17], %18;"
@@ -7750,9 +7750,9 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x16.s32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17], %18;"
@@ -7776,7 +7776,7 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x16.s32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17], %18;"
@@ -7823,9 +7823,9 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x16.f32.min.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
         "%13, %14, %15}, %16, [%17], %18;"
@@ -7849,7 +7849,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x16.f32.max.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
         "%13, %14, %15}, %16, [%17], %18;"
@@ -7896,9 +7896,9 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x16.f32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17], %18;"
@@ -7922,7 +7922,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
         : "r"(__taddr), "n"(__immHalfSplitoff.value)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.sync.aligned.16x32bx2.x16.f32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
         "%14, %15}, %16, [%17], %18;"
@@ -7969,9 +7969,9 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x32.u32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -8012,7 +8012,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x32.u32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -8076,9 +8076,9 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x32.s32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -8119,7 +8119,7 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x32.s32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -8183,9 +8183,9 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x32.f32.min.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
@@ -8226,7 +8226,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x32.f32.max.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
@@ -8290,9 +8290,9 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x32.f32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -8333,7 +8333,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x32.f32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -8397,9 +8397,9 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x64.u32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -8474,7 +8474,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x64.u32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -8572,9 +8572,9 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x64.s32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -8649,7 +8649,7 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x64.s32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -8747,9 +8747,9 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x64.f32.min.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
@@ -8824,7 +8824,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x64.f32.max.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
@@ -8922,9 +8922,9 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x64.f32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -8999,7 +8999,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x64.f32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -9097,9 +9097,9 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::uint32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x128.u32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -9241,7 +9241,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t tcgen05_ld_red_16x32bx2(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x128.u32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -9406,9 +9406,9 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   ::cuda::std::int32_t __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x128.s32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -9550,7 +9550,7 @@ _CCCL_DEVICE_API ::cuda::std::int32_t tcgen05_ld_red_16x32bx2(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x128.s32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -9715,9 +9715,9 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x128.f32.min.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
@@ -9859,7 +9859,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2_abs(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x128.f32.max.abs {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, "
@@ -10024,9 +10024,9 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
   ::cuda::std::uint32_t __taddr,
   ::cuda::ptx::n32_t<_N32> __immHalfSplitoff = ::cuda::ptx::n32_t<_N32>{})
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x128.f32.min {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -10168,7 +10168,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_16x32bx2(
       : "r"(__taddr), "n"(__immHalfSplitoff.value)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.sync.aligned.16x32bx2.x128.f32.max {%0, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10, %11, %12, %13, "
@@ -10330,16 +10330,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[2], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x4.min.sp::2:4.abs.f32.b2 {%1}, {%2, %3}, %0, [%4];"
         : "=f"(__redval), "=r"(__mdata[0]), "=f"(__cdata[0]), "=f"(__cdata[1])
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x4.max.sp::2:4.abs.f32.b2 {%1}, {%2, %3}, %0, [%4];"
         : "=f"(__redval), "=r"(__mdata[0]), "=f"(__cdata[0]), "=f"(__cdata[1])
@@ -10366,16 +10366,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[2], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x4.min.sp::2:4.f32.b2 {%1}, {%2, %3}, %0, [%4];"
         : "=f"(__redval), "=r"(__mdata[0]), "=f"(__cdata[0]), "=f"(__cdata[1])
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x4.max.sp::2:4.f32.b2 {%1}, {%2, %3}, %0, [%4];"
         : "=f"(__redval), "=r"(__mdata[0]), "=f"(__cdata[0]), "=f"(__cdata[1])
@@ -10402,16 +10402,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[4], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x8.min.sp::2:4.abs.f32.b2 {%1}, {%2, %3, %4, %5}, %0, [%6];"
         : "=f"(__redval), "=r"(__mdata[0]), "=f"(__cdata[0]), "=f"(__cdata[1]), "=f"(__cdata[2]), "=f"(__cdata[3])
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x8.max.sp::2:4.abs.f32.b2 {%1}, {%2, %3, %4, %5}, %0, [%6];"
         : "=f"(__redval), "=r"(__mdata[0]), "=f"(__cdata[0]), "=f"(__cdata[1]), "=f"(__cdata[2]), "=f"(__cdata[3])
@@ -10438,16 +10438,16 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[4], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x8.min.sp::2:4.f32.b2 {%1}, {%2, %3, %4, %5}, %0, [%6];"
         : "=f"(__redval), "=r"(__mdata[0]), "=f"(__cdata[0]), "=f"(__cdata[1]), "=f"(__cdata[2]), "=f"(__cdata[3])
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x8.max.sp::2:4.f32.b2 {%1}, {%2, %3, %4, %5}, %0, [%6];"
         : "=f"(__redval), "=r"(__mdata[0]), "=f"(__cdata[0]), "=f"(__cdata[1]), "=f"(__cdata[2]), "=f"(__cdata[3])
@@ -10474,9 +10474,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[8], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x16.min.sp::2:4.abs.f32.b2 {%1}, {%2, %3, %4, %5, %6, %7, %8, "
         "%9}, %0, [%10];"
@@ -10493,7 +10493,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x16.max.sp::2:4.abs.f32.b2 {%1}, {%2, %3, %4, %5, %6, %7, %8, "
         "%9}, %0, [%10];"
@@ -10530,9 +10530,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[8], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x16.min.sp::2:4.f32.b2 {%1}, {%2, %3, %4, %5, %6, %7, %8, %9}, "
         "%0, [%10];"
@@ -10549,7 +10549,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x16.max.sp::2:4.f32.b2 {%1}, {%2, %3, %4, %5, %6, %7, %8, %9}, "
         "%0, [%10];"
@@ -10586,9 +10586,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[16], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x32.min.sp::2:4.abs.f32.b2 {%1}, {%2, %3, %4, %5, %6, %7, %8, "
         "%9, %10, %11, %12, %13, %14, %15, %16, %17}, %0, [%18];"
@@ -10613,7 +10613,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x32.max.sp::2:4.abs.f32.b2 {%1}, {%2, %3, %4, %5, %6, %7, %8, "
         "%9, %10, %11, %12, %13, %14, %15, %16, %17}, %0, [%18];"
@@ -10658,9 +10658,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[1], float (&__cdata)[16], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x32.min.sp::2:4.f32.b2 {%1}, {%2, %3, %4, %5, %6, %7, %8, %9, "
         "%10, %11, %12, %13, %14, %15, %16, %17}, %0, [%18];"
@@ -10685,7 +10685,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
         : "r"(__taddr)
         : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm("tcgen05.ld.red.spcompress.sync.aligned.32x32b.x32.max.sp::2:4.f32.b2 {%1}, {%2, %3, %4, %5, %6, %7, %8, %9, "
         "%10, %11, %12, %13, %14, %15, %16, %17}, %0, [%18];"
@@ -10730,9 +10730,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[2], float (&__cdata)[32], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.spcompress.sync.aligned.32x32b.x64.min.sp::2:4.abs.f32.b2 {%1, %2}, {%3, %4, %5, %6, %7, %8, %9, "
@@ -10776,7 +10776,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.spcompress.sync.aligned.32x32b.x64.max.sp::2:4.abs.f32.b2 {%1, %2}, {%3, %4, %5, %6, %7, %8, %9, "
@@ -10840,9 +10840,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[2], float (&__cdata)[32], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.spcompress.sync.aligned.32x32b.x64.min.sp::2:4.f32.b2 {%1, %2}, {%3, %4, %5, %6, %7, %8, %9, "
@@ -10886,7 +10886,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.spcompress.sync.aligned.32x32b.x64.max.sp::2:4.f32.b2 {%1, %2}, {%3, %4, %5, %6, %7, %8, %9, "
@@ -10950,9 +10950,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[4], float (&__cdata)[64], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.spcompress.sync.aligned.32x32b.x128.min.sp::2:4.abs.f32.b2 {%1, %2, %3, %4}, {%5, %6, %7, %8, "
@@ -11031,7 +11031,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b_abs(
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.spcompress.sync.aligned.32x32b.x128.max.sp::2:4.abs.f32.b2 {%1, %2, %3, %4}, {%5, %6, %7, %8, "
@@ -11130,9 +11130,9 @@ template <::cuda::ptx::dot_op _Op>
 _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
   ::cuda::ptx::op_t<_Op> __op, ::cuda::std::uint32_t (&__mdata)[4], float (&__cdata)[64], ::cuda::std::uint32_t __taddr)
 {
-  static_assert(__op == op_min || __op == op_max, "");
+  static_assert(__op == ::cuda::ptx::op_min || __op == ::cuda::ptx::op_max, "");
   float __redval;
-  if constexpr (__op == op_min)
+  if constexpr (__op == ::cuda::ptx::op_min)
   {
     asm(
       "tcgen05.ld.red.spcompress.sync.aligned.32x32b.x128.min.sp::2:4.f32.b2 {%1, %2, %3, %4}, {%5, %6, %7, %8, %9, "
@@ -11211,7 +11211,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
       : "r"(__taddr)
       : "memory");
   }
-  else if constexpr (__op == op_max)
+  else if constexpr (__op == ::cuda::ptx::op_max)
   {
     asm(
       "tcgen05.ld.red.spcompress.sync.aligned.32x32b.x128.max.sp::2:4.f32.b2 {%1, %2, %3, %4}, {%5, %6, %7, %8, %9, "
@@ -11294,6 +11294,7 @@ _CCCL_DEVICE_API float tcgen05_ld_red_spcompress_32x32b(
 }
 #endif // __cccl_ptx_isa >= 940
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_TCGEN05_LD_H_

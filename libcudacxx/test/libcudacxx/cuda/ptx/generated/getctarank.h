@@ -14,6 +14,9 @@
 // Because `fn_ptr` is possibly visible outside this translation unit, the
 // compiler must compile all the functions which are stored.
 
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+
 __global__ void test_getctarank(void** fn_ptr)
 {
 #if __cccl_ptx_isa >= 780
@@ -25,3 +28,6 @@ __global__ void test_getctarank(void** fn_ptr)
           static_cast<cuda::std::uint32_t (*)(cuda::ptx::space_cluster_t, const void*)>(cuda::ptx::getctarank));));
 #endif // __cccl_ptx_isa >= 780
 }
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)

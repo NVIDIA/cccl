@@ -14,6 +14,9 @@
 // Because `fn_ptr` is possibly visible outside this translation unit, the
 // compiler must compile all the functions which are stored.
 
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+
 __global__ void test_prefetch(void** fn_ptr)
 {
 #if __cccl_ptx_isa >= 200
@@ -62,3 +65,6 @@ __global__ void test_prefetch(void** fn_ptr)
         * fn_ptr++ = reinterpret_cast<void*>(static_cast<void (*)(const void*)>(cuda::ptx::prefetch_tensormap));));
 #endif // __cccl_ptx_isa >= 800
 }
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)

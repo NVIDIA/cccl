@@ -10,7 +10,7 @@ fence.proxy.async::generic.acquire.sync_restrict::shared::cluster.cluster
    // .space     = { .shared::cluster }
    // .scope     = { .cluster }
    template <typename = void>
-   __device__ static inline void fence_proxy_async_generic_sync_restrict(
+   __device__ void fence_proxy_async_generic_sync_restrict(
      cuda::ptx::sem_acquire_t,
      cuda::ptx::space_cluster_t,
      cuda::ptx::scope_cluster_t);
@@ -24,7 +24,7 @@ fence.proxy.async::generic.release.sync_restrict::shared::cta.cluster
    // .space     = { .shared::cta }
    // .scope     = { .cluster }
    template <typename = void>
-   __device__ static inline void fence_proxy_async_generic_sync_restrict(
+   __device__ void fence_proxy_async_generic_sync_restrict(
      cuda::ptx::sem_release_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::scope_cluster_t);
@@ -38,7 +38,7 @@ fence.proxy.async::generic.release.sync_restrict::shared::cluster::read.cta
    // .space     = { .shared::cluster }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence_proxy_async_generic_sync_restrict(
+   __device__ void fence_proxy_async_generic_sync_restrict(
      cuda::ptx::sem_release_t,
      cuda::ptx::space_cluster_t,
      cuda::ptx::scope_t<Scope> scope);
@@ -52,7 +52,7 @@ fence.proxy.async::generic.release.sync_restrict::shared::cluster::read.cluster
    // .space     = { .shared::cluster }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence_proxy_async_generic_sync_restrict(
+   __device__ void fence_proxy_async_generic_sync_restrict(
      cuda::ptx::sem_release_t,
      cuda::ptx::space_cluster_t,
      cuda::ptx::scope_t<Scope> scope);

@@ -9,7 +9,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .dst       = { .shared::cta }
    // .src       = { .global }
    template <typename = void>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      void* dstMem,
@@ -26,7 +26,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .src       = { .global }
    // .cta_group = { .cta_group::1, .cta_group::2 }
    template <cuda::ptx::dot_cta_group Cta_Group>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -44,7 +44,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .src       = { .global }
    // .cta_group = { .cta_group::1, .cta_group::2 }
    template <cuda::ptx::dot_cta_group Cta_Group>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -61,7 +61,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .dst       = { .shared::cluster }
    // .src       = { .global }
    template <typename = void>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      void* dstMem,
@@ -79,7 +79,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .src       = { .global }
    // .cta_group = { .cta_group::1, .cta_group::2 }
    template <cuda::ptx::dot_cta_group Cta_Group>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -98,7 +98,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .src       = { .global }
    // .cta_group = { .cta_group::1, .cta_group::2 }
    template <cuda::ptx::dot_cta_group Cta_Group>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -116,7 +116,7 @@ cp.async.bulk.tensor.2d.global.shared::cta.tile::scatter4.bulk_group
    // .dst       = { .global }
    // .src       = { .shared::cta }
    template <typename = void>
-   __device__ static inline void cp_async_bulk_tensor_tile_scatter4(
+   __device__ void cp_async_bulk_tensor_tile_scatter4(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      const void* tensorMap,
@@ -133,7 +133,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -153,7 +153,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -173,7 +173,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -193,7 +193,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -213,7 +213,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -233,7 +233,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -253,7 +253,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -273,7 +273,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -293,7 +293,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -313,7 +313,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -333,7 +333,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -353,7 +353,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4(
+   __device__ void cp_async_bulk_tensor_tile_gather4(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -373,7 +373,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -394,7 +394,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -415,7 +415,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -436,7 +436,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -457,7 +457,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -478,7 +478,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -499,7 +499,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -520,7 +520,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -541,7 +541,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -562,7 +562,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -583,7 +583,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -604,7 +604,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -625,7 +625,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -646,7 +646,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -667,7 +667,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -688,7 +688,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -709,7 +709,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -730,7 +730,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -751,7 +751,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -772,7 +772,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -793,7 +793,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -814,7 +814,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -835,7 +835,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -856,7 +856,7 @@ cp.async.bulk.tensor.2d.shared::cta.global.tile::gather4.mbarrier::complete_tx::
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_override(
      cuda::ptx::space_shared_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -877,7 +877,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -899,7 +899,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -921,7 +921,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -943,7 +943,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -965,7 +965,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -987,7 +987,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -1009,7 +1009,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -1031,7 +1031,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -1053,7 +1053,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -1075,7 +1075,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -1097,7 +1097,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -1119,7 +1119,7 @@ cp.async.bulk.tensor.2d.shared::cluster.global.tile::gather4.mbarrier::complete_
    // .cta_group = { .cta_group::1, .cta_group::2 }
    // .report_mechanism = { .mbarrier::report::disabled, .mbarrier::report::validity::per_16bytes::80000000, .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80, .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff }
    template <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-   __device__ static inline void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
+   __device__ void cp_async_bulk_tensor_tile_gather4_multicast_32b_override(
      cuda::ptx::space_cluster_t,
      cuda::ptx::space_global_t,
      cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -1139,7 +1139,7 @@ cp.async.bulk.tensor.2d.global.shared::cta.tile::scatter4.bulk_group.override::g
    // .dst       = { .global }
    // .src       = { .shared::cta }
    template <typename = void>
-   __device__ static inline void cp_async_bulk_tensor_tile_scatter4_override(
+   __device__ void cp_async_bulk_tensor_tile_scatter4_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      const void* tensorMap,

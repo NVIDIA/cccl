@@ -59,11 +59,13 @@ PTX Instructions
    instructions/cp_async_bulk_prefetch_tensor
    instructions/cp_async_mbarrier_arrive_noinc
    instructions/fabric_submit
+   instructions/fabric_try_atom
    instructions/fabric_try_get
    instructions/fabric_try_pullred
    instructions/fabric_try_put
    instructions/fabric_try_red
    instructions/fabric_wait
+   instructions/mma
    instructions/ldmatrix
    instructions/mbarrier_check_layout
    instructions/mbarrier_complete_tx
@@ -592,6 +594,9 @@ Instructions by section
    * - :ref:`fabric.submit <libcudacxx-ptx-instructions-fabric-submit>`
      - CCCL 3.4.0 / CUDA 13.4
      - ``<cuda/ptxs/fabric_submit.h>``
+   * - :ref:`fabric.try_atom <libcudacxx-ptx-instructions-fabric-try-atom>`
+     - CCCL 3.7.0
+     - ``<cuda/ptxs/fabric_try_atom.h>``
    * - :ref:`fabric.try_get <libcudacxx-ptx-instructions-fabric-try-get>`
      - CCCL 3.4.0 / CUDA 13.4
      - ``<cuda/ptxs/fabric_try_get.h>``
@@ -689,9 +694,9 @@ Instructions by section
    * - `wmma.mma <https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#warp-level-matrix-instructions-wmma-mma>`__
      - No
      -
-   * - `mma <https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#warp-level-matrix-instructions-mma>`__
-     - No
-     -
+   * - :ref:`mma <libcudacxx-ptx-instructions-mma>`
+     - CCCL 3.7.0
+     - ``<cuda/ptxs/mma.h>``
    * - :ref:`ldmatrix <libcudacxx-ptx-instructions-ldmatrix>`
      - CCCL 3.4.0 / CUDA 13.4
      - ``<cuda/ptxs/ldmatrix.h>``
@@ -952,4 +957,7 @@ Instructions by section
      - ``<cuda/ptxs/get_sreg.h>``
    * - `current_graph_exec <https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#special-registers-current-graph-exec>`__
      - CCCL 2.4.0 / CUDA 12.5
+     - ``<cuda/ptxs/get_sreg.h>``
+   * - `locality_domain_id <https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#special-registers-locality-domain-id>`__
+     - CCCL 3.7.0
      - ``<cuda/ptxs/get_sreg.h>``
