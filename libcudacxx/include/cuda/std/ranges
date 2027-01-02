@@ -45,6 +45,7 @@
 #include <cuda/std/__ranges/reverse_view.h>
 #include <cuda/std/__ranges/single_view.h>
 #include <cuda/std/__ranges/size.h>
+#include <cuda/std/__ranges/slice.h>
 #include <cuda/std/__ranges/subrange.h>
 #include <cuda/std/__ranges/take_view.h>
 #include <cuda/std/__ranges/take_while_view.h>
