@@ -217,6 +217,10 @@
 // # define __cccl_lib_syncbuf                              201803L
 // # define __cccl_lib_three_way_comparison                 201907L
 #  define __cccl_lib_unwrap_ref 201811L
+#  ifdef _CCCL_BUILTIN_ADDRESSOF
+#    undef __cccl_lib_variant
+#    define __cccl_lib_variant 202106L
+#  endif // _CCCL_BUILTIN_ADDRESSOF
 #endif // _CCCL_STD_VER >= 2020
 
 #if _CCCL_STD_VER >= 2023

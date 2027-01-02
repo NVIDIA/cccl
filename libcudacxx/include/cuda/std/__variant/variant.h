@@ -159,7 +159,7 @@ public:
                   __variant_detail::__invalid_variant_constraints>;
 
   template <class _Arg, class _Constraints = __match_assign<_Arg>, class = enable_if_t<_Constraints::__assignable>>
-  _CCCL_API inline variant& operator=(_Arg&& __arg) noexcept(_Constraints::__nothrow_assignable)
+  _CCCL_API inline _CCCL_CONSTEXPR_CXX20 variant& operator=(_Arg&& __arg) noexcept(_Constraints::__nothrow_assignable)
   {
     __impl_.template __assign<_Constraints::_Ip>(::cuda::std::forward<_Arg>(__arg));
     return *this;
@@ -169,7 +169,7 @@ public:
             class... _Args,
             class _Constraints = __variadic_construct<_Ip, _Args...>,
             class              = enable_if_t<_Constraints::__constructible>>
-  _CCCL_API inline typename _Constraints::_Tp& emplace(_Args&&... __args)
+  _CCCL_API inline _CCCL_CONSTEXPR_CXX20 typename _Constraints::_Tp& emplace(_Args&&... __args)
   {
     return __impl_.template __emplace<_Ip>(::cuda::std::forward<_Args>(__args)...);
   }
@@ -179,7 +179,8 @@ public:
             class... _Args,
             class _Constraints = __variadic_ilist_construct<_Ip, _Up, _Args...>,
             class              = enable_if_t<_Constraints::__constructible>>
-  _CCCL_API inline typename _Constraints::_Tp& emplace(initializer_list<_Up> __il, _Args&&... __args)
+  _CCCL_API inline _CCCL_CONSTEXPR_CXX20 typename _Constraints::_Tp&
+  emplace(initializer_list<_Up> __il, _Args&&... __args)
   {
     return __impl_.template __emplace<_Ip>(__il, ::cuda::std::forward<_Args>(__args)...);
   }
@@ -188,7 +189,7 @@ public:
             class... _Args,
             size_t _Ip = __find_detail::__find_unambiguous_index_sfinae<_Tp, _Types...>::value,
             enable_if_t<is_constructible_v<_Tp, _Args...>, int> = 0>
-  _CCCL_API inline _Tp& emplace(_Args&&... __args)
+  _CCCL_API inline _CCCL_CONSTEXPR_CXX20 _Tp& emplace(_Args&&... __args)
   {
     return __impl_.template __emplace<_Ip>(::cuda::std::forward<_Args>(__args)...);
   }
@@ -198,7 +199,7 @@ public:
             class... _Args,
             size_t _Ip = __find_detail::__find_unambiguous_index_sfinae<_Tp, _Types...>::value,
             enable_if_t<is_constructible_v<_Tp, initializer_list<_Up>&, _Args...>, int> = 0>
-  _CCCL_API inline _Tp& emplace(initializer_list<_Up> __il, _Args&&... __args)
+  _CCCL_API inline _CCCL_CONSTEXPR_CXX20 _Tp& emplace(initializer_list<_Up> __il, _Args&&... __args)
   {
     return __impl_.template __emplace<_Ip>(__il, ::cuda::std::forward<_Args>(__args)...);
   }
@@ -221,7 +222,7 @@ public:
   template <bool _Dummy       = true,
             class _Constraint = __swap_constraint<_Dummy>,
             class             = enable_if_t<_Constraint::__is_swappable_v>>
-  _CCCL_API inline void swap(variant& __that) noexcept(_Constraint::__is_nothrow_swappable_v)
+  _CCCL_API inline _CCCL_CONSTEXPR_CXX20 void swap(variant& __that) noexcept(_Constraint::__is_nothrow_swappable_v)
   {
     __impl_.__swap(__that.__impl_);
   }
@@ -239,7 +240,8 @@ private:
 };
 
 template <class... _Types>
-_CCCL_API inline auto swap(variant<_Types...>& __lhs, variant<_Types...>& __rhs) noexcept(noexcept(__lhs.swap(__rhs)))
+_CCCL_API inline _CCCL_CONSTEXPR_CXX20 auto
+swap(variant<_Types...>& __lhs, variant<_Types...>& __rhs) noexcept(noexcept(__lhs.swap(__rhs)))
   -> decltype(__lhs.swap(__rhs))
 {
   return __lhs.swap(__rhs);
