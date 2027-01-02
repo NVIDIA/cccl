@@ -623,6 +623,34 @@ TEMPLATE_LIST_TEST_CASE("ComplexPowerFunctions", "[complex]", FloatingPointTypes
     require_almost_equal(thrust::pow(b_thrust.real(), a_thrust), std::pow(b_std.real(), a_std));
     STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<promoted>, decltype(thrust::pow(b_thrust.real(), a_thrust))>);
   }
+
+  // Test negative real bases with complex exponents (see NVIDIA/cccl#12922).
+  {
+    const T bases[]                 = {T(-1.0), T(-2.0), T(-0.5)};
+    const thrust::complex<T> exps[] = {
+      thrust::complex<T>(T(2.0), T(0.0)),
+      thrust::complex<T>(T(0.5), T(0.0)),
+      thrust::complex<T>(T(3.0), T(0.0)),
+      thrust::complex<T>(T(1.5), T(-0.5)),
+    };
+
+    for (const T base : bases)
+    {
+      for (const auto& exp_thrust : exps)
+      {
+        const std::complex<T> exp_std(exp_thrust);
+        require_almost_equal(thrust::pow(base, exp_thrust), std::pow(base, exp_std));
+        STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::pow(base, exp_thrust))>);
+      }
+    }
+
+    using T1       = other_floating_point_type_t<T>;
+    using promoted = ::cuda::std::common_type_t<T, T1>;
+    const thrust::complex<T1> exp_other(T1(1.5), T1(-0.5));
+    const std::complex<promoted> exp_promoted(promoted(1.5), promoted(-0.5));
+    require_almost_equal(thrust::pow(T(-2.0), exp_other), std::pow(promoted(-2.0), exp_promoted));
+    STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<promoted>, decltype(thrust::pow(T(-2.0), exp_other))>);
+  }
 }
 
 TEMPLATE_LIST_TEST_CASE("ComplexTrigonometricFunctions", "[complex]", FloatingPointTypes)
