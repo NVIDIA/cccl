@@ -19,6 +19,7 @@
 #include <cstring>
 #include <format>
 #include <mutex>
+#include <span>
 #include <sstream>
 #include <vector>
 
@@ -356,17 +357,20 @@ static_assert(
   appender.add_iterator_definition(output_values_it);
   appender.add_iterator_definition(output_num_selected_it);
 
-  auto post_build =
-    begin_linking_nvrtc_program(kernel_only ? 0 : num_lto_args, kernel_only ? nullptr : lopts)
-      ->add_program(nvrtc_translation_unit{final_src.c_str(), name})
-      ->add_expression({compact_init_kernel_name})
-      ->add_expression({sweep_kernel_name})
-      ->compile_program({args.data(), args.size()})
-      ->get_name({compact_init_kernel_name, compact_init_kernel_lowered_name})
-      ->get_name({sweep_kernel_name, sweep_kernel_lowered_name});
-
-  auto [description_bytes_per_tile,
-        payload_bytes_per_tile] = get_tile_state_bytes_per_tile(offset_t, offset_cpp, args.data(), args.size(), arch);
+  // Match the OffsetT spelling used by both kernels, independent of key and value types.
+  std::string tile_offset_cpp;
+  check(cccl_type_name_from_nvrtc<OffsetT>(&tile_offset_cpp));
+  auto [compiled, description_bytes_per_tile, payload_bytes_per_tile] = compile_with_scan_tile_state(
+    {final_src, name},
+    {compact_init_kernel_name},
+    {sweep_kernel_name},
+    args,
+    kernel_only ? std::span<const char*>{} : std::span<const char*>{lopts},
+    arch,
+    offset_t,
+    tile_offset_cpp);
+  auto post_build = compiled->get_name({compact_init_kernel_name, compact_init_kernel_lowered_name})
+                      ->get_name({sweep_kernel_name, sweep_kernel_lowered_name});
 
   struct free_deleter
   {

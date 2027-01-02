@@ -28,6 +28,7 @@
 #include <iostream>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <type_traits>
@@ -127,7 +128,15 @@ static cub::ScanPolicy select_policy_for_jit(const cub::detail::scan::policy_sel
   // would pick if the lookahead scan were unavailable, without affecting which lookback tuning is chosen.
   auto lookback_sel             = sel;
   lookback_sel.input_contiguous = false;
-  return lookback_sel(cc);
+  auto policy                   = lookback_sel(cc);
+  // Transposed loads and stores use BlockExchange, whose temporary storage specifies
+  // 16-byte alignment. A more strictly aligned storage_t cannot instantiate it.
+  if (sel.input_value_alignment > 16)
+  {
+    policy.lookback.load_algorithm  = cub::BLOCK_LOAD_DIRECT;
+    policy.lookback.store_algorithm = cub::BLOCK_STORE_DIRECT;
+  }
+  return policy;
 }
 
 // Returns the build-time policy for every compute capability: the kernels were compiled for exactly this policy (see
@@ -347,9 +356,22 @@ try
 
   const cuda::compute_capability cc{cc_major, cc_minor};
   const cccl_type_info accum_t = scan::get_accumulator_type(op, input_it, init);
-  const auto accum_cpp         = cccl_type_enum_to_name(accum_t.type);
-  const auto input_it_value_t  = cccl_type_enum_to_name(input_it.value_type.type);
-  const auto offset_t          = cccl_type_enum_to_name(cccl_type_enum::CCCL_UINT64);
+
+  // The kernel declares a single storage_t with the input layout. A separate
+  // metadata query cannot repair a different stride or alignment in the kernel.
+  // Even with equal sizes, pointer stores and operator arguments must be suitably aligned.
+  const auto incompatible_storage = [&](cccl_type_info type) {
+    return type.type == CCCL_STORAGE
+        && (type.size != input_it.value_type.size || type.alignment != input_it.value_type.alignment);
+  };
+  if (incompatible_storage(accum_t) || (output_it.type == CCCL_POINTER && incompatible_storage(output_it.value_type)))
+  {
+    return CUDA_ERROR_INVALID_VALUE;
+  }
+
+  const auto accum_cpp        = cccl_type_enum_to_name(accum_t.type);
+  const auto input_it_value_t = cccl_type_enum_to_name(input_it.value_type.type);
+  const auto offset_t         = cccl_type_enum_to_name(cccl_type_enum::CCCL_UINT64);
 
   const std::string input_iterator_src =
     make_kernel_input_iterator(offset_t, "input_iterator_state_t", input_it_value_t, input_it);
@@ -494,17 +516,17 @@ struct device_scan_policy {{
   appender.add_iterator_definition(input_it);
   appender.add_iterator_definition(output_it);
 
-  auto post_build =
-    begin_linking_nvrtc_program(kernel_only ? 0 : num_lto_args, kernel_only ? nullptr : lopts)
-      ->add_program(nvrtc_translation_unit{final_src.c_str(), name})
-      ->add_expression({init_kernel_name})
-      ->add_expression({scan_kernel_name})
-      ->compile_program({args.data(), args.size()})
-      ->get_name({init_kernel_name, init_kernel_lowered_name})
-      ->get_name({scan_kernel_name, scan_kernel_lowered_name});
-
-  auto [description_bytes_per_tile,
-        payload_bytes_per_tile] = get_tile_state_bytes_per_tile(accum_t, accum_cpp, args.data(), args.size(), arch);
+  auto [compiled, description_bytes_per_tile, payload_bytes_per_tile] = compile_with_scan_tile_state(
+    {final_src, name},
+    {init_kernel_name},
+    {scan_kernel_name},
+    args,
+    kernel_only ? std::span<const char*>{} : std::span<const char*>{lopts},
+    arch,
+    accum_t,
+    accum_cpp);
+  auto post_build = compiled->get_name({init_kernel_name, init_kernel_lowered_name})
+                      ->get_name({scan_kernel_name, scan_kernel_lowered_name});
 
   struct free_deleter
   {

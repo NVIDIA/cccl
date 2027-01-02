@@ -24,6 +24,10 @@
 #include "algorithm_execution.h"
 #include "build_result_caching.h"
 #include "test_util.h"
+#ifndef CCCL_C_PARALLEL_V2
+#  include "../src/util/scan_tile_state_probe.h"
+#  include <cccl/c/serialization.h>
+#endif // CCCL_C_PARALLEL_V2
 #include <cccl/c/scan.h>
 #include <cccl/c/types.h>
 
@@ -844,6 +848,124 @@ C2H_TEST("Scan works with no init value", "[scan]")
 }
 
 #ifndef CCCL_C_PARALLEL_V2
+C2H_TEST("Scan tile probe requires two complete unsigned sizes", "[scan][tile_state]")
+{
+  using cccl::detail::decode_scan_tile_probe;
+  const auto packed = decode_scan_tile_probe("_Z22cccl_c_scan_tile_probeILy8ELy0EE");
+  REQUIRE((packed && packed->description == 8 && packed->payload == 0));
+  const auto split = decode_scan_tile_probe("_Z22cccl_c_scan_tile_probeILy4ELy32EE");
+  REQUIRE((split && split->description == 4 && split->payload == 32));
+
+  for (const auto* name :
+       {"",
+        "_Z21cccl_c_scan_tile_probeILy8ELy0EE",
+        "_Z22cccl_c_scan_tile_otherILy8ELy0EE",
+        "_Z22cccl_c_scan_tile_probeILm8ELy0EE",
+        "_Z22cccl_c_scan_tile_probeILy8ELm0EE",
+        "_Z22cccl_c_scan_tile_probeILy0ELy0EE",
+        "_Z22cccl_c_scan_tile_probeILy8ELyEE",
+        "_Z22cccl_c_scan_tile_probeILy8ELy-1EE",
+        "_Z22cccl_c_scan_tile_probeILy8ELy00EE",
+        "_Z22cccl_c_scan_tile_probeILy8ELy32xEE",
+        "_Z22cccl_c_scan_tile_probeILy8ELy0E",
+        "_Z22cccl_c_scan_tile_probeILy8ELy0EE_",
+        "_Z22cccl_c_scan_tile_probeILy18446744073709551616ELy0EE",
+        "_Z22cccl_c_scan_tile_probeILy4ELy18446744073709551616EE"})
+  {
+    CAPTURE(name);
+    CHECK_FALSE(decode_scan_tile_probe(name));
+  }
+}
+
+static void round_trip_scan_build(BuildResultT& build)
+{
+  void* serialized       = nullptr;
+  size_t serialized_size = 0;
+  REQUIRE(CUDA_SUCCESS == cccl_device_scan_serialize(&build, &serialized, &serialized_size));
+  REQUIRE(CUDA_SUCCESS == cccl_device_scan_cleanup(&build));
+  build = {};
+  REQUIRE(CUDA_SUCCESS == cccl_device_scan_deserialize(&build, serialized, serialized_size));
+  cccl_serialization_buffer_free(serialized);
+}
+
+C2H_TEST("Scan preserves separate tile payloads in deferred builds", "[scan][tile_state]")
+{
+  struct alignas(32) value
+  {
+    int data[8];
+  };
+  const auto& build_info  = BuildInformation<0>::init();
+  constexpr std::size_t n = (1 << 16) + 1;
+  pointer_t<value> input(std::vector<value>(n, value{{1}}));
+  pointer_t<value> output(n);
+  cccl_op_t op{};
+  op.type = CCCL_STATELESS;
+  op.name = "custom_op";
+
+  BuildResultT build{};
+  const auto compile_scan = [&](cccl_type_info init, cccl_iterator_t out, const cccl_build_config* config) {
+    return cccl_device_scan_compile(
+      &build,
+      input,
+      out,
+      op,
+      init,
+      false,
+      CCCL_VALUE_INIT,
+      build_info.get_cc_major(),
+      build_info.get_cc_minor(),
+      build_info.get_cub_path(),
+      build_info.get_thrust_path(),
+      build_info.get_libcudacxx_path(),
+      build_info.get_ctk_path(),
+      config);
+  };
+
+  const auto type = get_type_info<value>();
+  for (const cccl_type_info other :
+       {cccl_type_info{16, 16, CCCL_STORAGE}, cccl_type_info{64, 32, CCCL_STORAGE}, cccl_type_info{32, 8, CCCL_STORAGE}})
+  {
+    CAPTURE(other.size, other.alignment);
+    REQUIRE(compile_scan(other, output, nullptr) == CUDA_ERROR_INVALID_VALUE);
+    cccl_iterator_t mismatched_output = output;
+    mismatched_output.value_type      = other;
+    REQUIRE(compile_scan(type, mismatched_output, nullptr) == CUDA_ERROR_INVALID_VALUE);
+    CHECK(build.payload == nullptr);
+  }
+
+  // A renamed probe exercises the compatibility path without changing the kernels.
+  const bool rename              = GENERATE(false, true);
+  const char* flags[]            = {"-Dcccl_c_scan_tile_probe=renamed_probe"};
+  const cccl_build_config config = make_build_config(flags, 1, nullptr, 0);
+  REQUIRE(compile_scan(type, output, rename ? &config : nullptr) == CUDA_SUCCESS);
+  round_trip_scan_build(build);
+  REQUIRE(build.payload_kind == CCCL_PAYLOAD_LTOIR);
+  CHECK(build.description_bytes_per_tile == sizeof(unsigned int));
+  CHECK(build.payload_bytes_per_tile == sizeof(value));
+
+  const operation_t add = make_operation("custom_op", R"(
+extern "C" __device__ void custom_op(void* a, void* b, void* out)
+{
+  for (int i = 0; i < 8; ++i)
+    static_cast<int*>(out)[i] = static_cast<int*>(a)[i] + static_cast<int*>(b)[i];
+})");
+  op                    = add;
+  const void* blob      = op.code;
+  REQUIRE(CUDA_SUCCESS == cccl_device_scan_link_ltoir(&build, &blob, &op.code_size, 1));
+  REQUIRE(CUDA_SUCCESS == cccl_device_scan_load(&build));
+  value_t<value> init{value{}};
+  size_t bytes = 0;
+  REQUIRE(CUDA_SUCCESS == cccl_device_exclusive_scan(build, nullptr, &bytes, input, output, n, op, init, nullptr));
+  const pointer_t<uint8_t> storage(bytes);
+  REQUIRE(CUDA_SUCCESS == cccl_device_exclusive_scan(build, storage.ptr, &bytes, input, output, n, op, init, nullptr));
+  const std::vector<value> result = output;
+  for (std::size_t i = 0; i < n; ++i)
+  {
+    REQUIRE(result[i].data[0] == static_cast<int>(i));
+  }
+  REQUIRE(CUDA_SUCCESS == cccl_device_scan_cleanup(&build));
+}
+
 C2H_TEST("Scan build result has serialization metadata populated", "[scan][serialization]")
 {
   using T = int32_t;
@@ -887,15 +1009,16 @@ C2H_TEST("Scan build result has serialization metadata populated", "[scan][seria
   REQUIRE(CUDA_SUCCESS == cccl_device_scan_cleanup(&build));
 }
 
-C2H_TEST("Scan compile/load round-trip", "[scan][serialization]")
+using scan_accumulators = c2h::type_list<int32_t, int64_t>;
+C2H_TEST("Scan compile/load round-trip", "[scan][serialization]", scan_accumulators)
 {
-  using T = int32_t;
+  using T = c2h::get<0, TestType>;
 
   constexpr int device_id = 0;
   const auto& build_info  = BuildInformation<device_id>::init();
 
   const cccl_op_t op = make_well_known_binary_operation();
-  pointer_t<T> dummy_in(1);
+  pointer_t<int32_t> dummy_in(1);
   pointer_t<T> dummy_out(1);
   value_t<T> init{T{0}};
 
@@ -925,14 +1048,19 @@ C2H_TEST("Scan compile/load round-trip", "[scan][serialization]")
   CHECK(build.library == nullptr);
   CHECK(build.init_kernel == nullptr);
 
+  round_trip_scan_build(build);
+  CHECK(build.description_bytes_per_tile == 2 * sizeof(T));
+  CHECK(build.payload_bytes_per_tile == 0);
+
   REQUIRE(CUDA_SUCCESS == cccl_device_scan_load(&build));
   REQUIRE(build.library != nullptr);
   CHECK(build.init_kernel != nullptr);
   CHECK(build.scan_kernel != nullptr);
 
-  constexpr std::size_t n    = 16;
-  const std::vector<T> input = generate<T>(n);
-  pointer_t<T> input_ptr(input);
+  constexpr std::size_t n = 1 << 16;
+  // A wide accumulator must retain sums that exceed the input range.
+  const std::vector<int32_t> input(n, sizeof(T) > sizeof(int32_t) ? 100000 : 1);
+  pointer_t<int32_t> input_ptr(input);
   pointer_t<T> output_ptr(n);
   CUstream null_stream      = nullptr;
   size_t temp_storage_bytes = 0;
@@ -996,6 +1124,11 @@ C2H_TEST("Scan link_ltoir round-trip", "[scan][serialization]")
   REQUIRE(build.payload_size > 0);
   CHECK((build.payload_kind != CCCL_PAYLOAD_CUBIN));
   CHECK(build.library == nullptr);
+
+  round_trip_scan_build(build);
+  REQUIRE(build.payload_kind == CCCL_PAYLOAD_LTOIR);
+  CHECK(build.description_bytes_per_tile == 2 * sizeof(T));
+  CHECK(build.payload_bytes_per_tile == 0);
 
   // Compile the operator LTOIR separately.
   operation_t op_full  = make_operation("op", get_reduce_op(get_type_info<T>().type));

@@ -10,10 +10,23 @@
 
 #pragma once
 
+#include <stdexcept>
+#include <string>
+
 #include <cuda.h>
 #include <nvrtc.h>
 
 #include <nvrtc/nvjitlink_helper.h>
+
+struct nvrtc_error : std::runtime_error
+{
+  nvrtcResult result;
+
+  explicit nvrtc_error(nvrtcResult result)
+      : std::runtime_error(std::string("NVRTC error: ") + nvrtcGetErrorString(result))
+      , result(result)
+  {}
+};
 
 void check(nvrtcResult result);
 void check(CUresult result);

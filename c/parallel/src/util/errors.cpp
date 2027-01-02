@@ -16,7 +16,7 @@ void check(nvrtcResult result)
 {
   if (result != NVRTC_SUCCESS)
   {
-    throw std::runtime_error(std::string("NVRTC error: ") + nvrtcGetErrorString(result));
+    throw nvrtc_error(result);
   }
 }
 
