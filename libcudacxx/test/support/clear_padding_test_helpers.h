@@ -29,8 +29,9 @@ struct RelaxedWithPadding
   int a;
   char b;
 
-  // nontrivial destructor to prevent cuda::std::is_trivially_copyable_v
-  TEST_FUNC ~RelaxedWithPadding() {} // NOLINT(modernize-use-equals-default)
+  RelaxedWithPadding() = default;
+  TEST_FUNC RelaxedWithPadding(const RelaxedWithPadding&);
+  RelaxedWithPadding& operator=(const RelaxedWithPadding&) = default;
 
   TEST_FUNC RelaxedWithPadding* operator&()
   {
@@ -38,7 +39,12 @@ struct RelaxedWithPadding
   }
 };
 
-static_assert(cuda::is_trivially_copyable_v<RelaxedWithPadding>);
+// Default the copy constructor out of class to make the memberwise copy nontrivial.
+TEST_FUNC inline RelaxedWithPadding::RelaxedWithPadding(const RelaxedWithPadding&) = default;
+
+template <>
+inline constexpr bool cuda::is_trivially_copyable_v<RelaxedWithPadding> = true;
+
 static_assert(!cuda::std::is_trivially_copyable_v<RelaxedWithPadding>);
 
 #endif // TEST_CLEAR_PADDING_HELPERS_H
