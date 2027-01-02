@@ -54,6 +54,7 @@ set(
   linear_algebra/burger_sensitivity.cu
   linear_algebra/cg_csr.cu
   linear_algebra/cg_csr_stackable.cu
+  linear_algebra/multigrid.cu
   logical_gates_composition.cu
   mandelbrot.cu
   parallel_for_2D.cu
