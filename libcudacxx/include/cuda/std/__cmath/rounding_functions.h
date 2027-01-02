@@ -30,6 +30,7 @@
 #include <cuda/std/__host_stdlib/fenv.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
 #include <cuda/std/__type_traits/is_integral.h>
@@ -934,6 +935,49 @@ _CCCL_API inline __promote_t<_A1, _A2> nextafter(_A1 __x, _A2 __y) noexcept
   static_assert(!(is_same_v<_A1, __result_type> && is_same_v<_A2, __result_type>) );
   return ::cuda::std::nextafter(static_cast<__result_type>(__x), static_cast<__result_type>(__y));
 }
+
+// nextup
+
+// __half and __nv_bfloat16 are left out, because their nextafter steps in float and rounds back
+template <class _Tp, enable_if_t<__is_nextafter_promotable_v<_Tp>, int> = 0>
+[[nodiscard]] _CCCL_API conditional_t<is_integral_v<_Tp>, double, _Tp> nextup(_Tp __x) noexcept
+{
+  using __result_type = conditional_t<is_integral_v<_Tp>, double, _Tp>;
+  return ::cuda::std::nextafter(static_cast<__result_type>(__x), numeric_limits<__result_type>::infinity());
+}
+
+[[nodiscard]] _CCCL_API inline float nextupf(float __x) noexcept
+{
+  return ::cuda::std::nextup(__x);
+}
+
+#if _CCCL_HAS_LONG_DOUBLE()
+[[nodiscard]] _CCCL_API inline long double nextupl(long double __x) noexcept
+{
+  return ::cuda::std::nextup(__x);
+}
+#endif // _CCCL_HAS_LONG_DOUBLE()
+
+// nextdown
+
+template <class _Tp, enable_if_t<__is_nextafter_promotable_v<_Tp>, int> = 0>
+[[nodiscard]] _CCCL_API conditional_t<is_integral_v<_Tp>, double, _Tp> nextdown(_Tp __x) noexcept
+{
+  using __result_type = conditional_t<is_integral_v<_Tp>, double, _Tp>;
+  return ::cuda::std::nextafter(static_cast<__result_type>(__x), -numeric_limits<__result_type>::infinity());
+}
+
+[[nodiscard]] _CCCL_API inline float nextdownf(float __x) noexcept
+{
+  return ::cuda::std::nextdown(__x);
+}
+
+#if _CCCL_HAS_LONG_DOUBLE()
+[[nodiscard]] _CCCL_API inline long double nextdownl(long double __x) noexcept
+{
+  return ::cuda::std::nextdown(__x);
+}
+#endif // _CCCL_HAS_LONG_DOUBLE()
 
 // nexttoward
 
