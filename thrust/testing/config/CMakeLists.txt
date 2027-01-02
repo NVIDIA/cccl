@@ -15,11 +15,8 @@ foreach (thrust_target IN LISTS THRUST_TARGETS)
 
   # The warning has to reach the user.
   set(test_target ${config_prefix}.test.config.deprecated_compiler_warning)
-  cccl_add_executable(
-    ${test_target}
-    SOURCES deprecated_compiler_warning.cpp
-    NO_METATARGETS
-  )
+  add_library(${test_target} OBJECT deprecated_compiler_warning.cpp)
+  cccl_configure_target(${test_target})
   target_link_libraries(${test_target} PRIVATE ${thrust_target})
   cccl_add_xfail_compile_target_test(
     ${test_target}

@@ -104,21 +104,16 @@ endforeach()
 
 ## cudax_add_places_fail_test
 #
-# Adds an EXCLUDE_FROM_ALL build target for `source` and a ctest that
-# verifies compilation fails with errors matching expected-error annotations
-# in the source file.
+# Adds a build target for `source` that passes if compilation fails with
+# errors matching expected-error annotations in the source file.
 #
 function(cudax_add_places_fail_test target_name_var source)
   get_filename_component(filename ${source} NAME_WE)
 
   set(test_target cudax.test.places.error.${filename})
 
-  cccl_add_executable(
-    ${test_target}
-    SOURCES ${source}
-    NO_METATARGETS
-    NO_CLANG_TIDY
-  )
+  add_library(${test_target} OBJECT ${source})
+  cccl_configure_target(${test_target})
   cudax_places_configure_target(${test_target})
   target_link_libraries(${test_target} PRIVATE cudax.compiler_interface)
   cccl_add_xfail_compile_target_test(

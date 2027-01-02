@@ -92,7 +92,6 @@ endfunction()
 
 # cccl_add_xfail_compile_target_test(
 #   <target_name>
-#   [TEST_NAME <test_name>]
 #   [ERROR_REGEX <regex>]
 #   [SOURCE_FILE <source_file>]
 #   [ERROR_REGEX_LABEL <error_string>]
@@ -100,13 +99,13 @@ endfunction()
 #   [ERROR_NUMBER_TARGET_NAME_REGEX <regex>]
 # )
 #
-# Given a configured build target that is expected to fail to compile:
-# - Mark the target as excluded from the `all` target.
-# - Create a CTest test that compiles the target. If TEST_NAME is provided, it is used.
-#   Otherwise, the target_name is used as the test name.
-# - When the test runs, it passes if exactly one of the following conditions is met:
+# Given an OBJECT library with one source file that is expected to fail to compile:
+# - Building the target is the test. No CTest test is created.
+# - The build step passes if exactly one of the following conditions is met:
 #   - A provided / detected error regex matches the compilation output, ignoring exit code.
 #   - No error regex is provided / detected, and the compilation fails.
+# - With CMake older than 3.25, or a generator other than Ninja or Makefiles, the test is skipped:
+#   the target is excluded from `all`.
 #
 # An error regex may be explicitly provided via ERROR_REGEX, or it may be
 # detected by scanning the SOURCE_FILE for a specially formatted comment.
@@ -135,7 +134,6 @@ function(cccl_add_xfail_compile_target_test target_name)
   set(options)
   set(
     oneValueArgs
-    TEST_NAME
     ERROR_REGEX
     SOURCE_FILE
     ERROR_REGEX_LABEL
@@ -153,11 +151,6 @@ function(cccl_add_xfail_compile_target_test target_name)
 
   if (cccl_xfail_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "Unparsed arguments: ${cccl_xfail_UNPARSED_ARGUMENTS}")
-  endif()
-
-  set(test_name "${target_name}")
-  if (DEFINED cccl_xfail_TEST_NAME)
-    set(test_name "${cccl_xfail_TEST_NAME}")
   endif()
 
   set(regex)
@@ -239,60 +232,52 @@ function(cccl_add_xfail_compile_target_test target_name)
     endif()
   endif()
 
-  message(VERBOSE "CCCL: Adding XFAIL test: ${test_name}")
+  message(VERBOSE "CCCL: Adding XFAIL test: ${target_name}")
   if (regex)
     message(VERBOSE "CCCL:   with expected regex: '${regex}'")
   endif()
 
-  set_target_properties(${target_name} PROPERTIES EXCLUDE_FROM_ALL true)
-
-  # The same target may be reused for multiple tests, and the output file
-  # may exist if using a regex to check for warnings. Add a setup fixture to
-  # delete the output file before each test run.
-  if (NOT TEST ${target_name}.clean)
-    # TARGET_FILE would make CTest 4.5 require the executable before cleaning it.
-    # Its directory and filename can be queried without adding that dependency.
-    add_test(
-      NAME ${target_name}.clean
-      # gersemi: off
-      COMMAND
-        "${CMAKE_COMMAND}" -E rm -f
-          "$<TARGET_FILE_DIR:${target_name}>/$<TARGET_FILE_NAME:${target_name}>"
-          "$<TARGET_OBJECTS:${target_name}>"
-      # gersemi: on
-      COMMAND_EXPAND_LISTS
-    )
-    set_tests_properties(
-      ${target_name}.clean
-      PROPERTIES FIXTURES_SETUP ${target_name}.clean
-    )
+  # CMake runs a compiler launcher only for these generators, and evaluates its generator expression since 3.25.
+  if (
+    CMAKE_VERSION VERSION_LESS 3.25
+    OR NOT CMAKE_GENERATOR MATCHES "Ninja|Makefiles"
+  )
+    get_property(warned GLOBAL PROPERTY _cccl_xfail_skip_warned)
+    if (NOT warned)
+      set_property(GLOBAL PROPERTY _cccl_xfail_skip_warned TRUE)
+      message(
+        STATUS
+        "Skipping compile-fail tests: they need CMake 3.25 or newer and a Ninja or Makefile generator."
+      )
+    endif()
+    set_target_properties(${target_name} PROPERTIES EXCLUDE_FROM_ALL ON)
+    return()
   endif()
 
-  add_test(
-    NAME ${test_name}
-    # gersemi: off
-    COMMAND
-      "${CMAKE_COMMAND}"
-        --build "${CMAKE_BINARY_DIR}"
-        --target ${target_name}
-        --config $<CONFIGURATION>
-    # gersemi: on
+  # The launcher turns the expected compile error into a passing build step.
+  string(REPLACE ";" "\\;" regex "${regex}") # Keep the regex one list element.
+  set(
+    launcher
+    "${CMAKE_COMMAND}"
+    "-DOBJECT=$<TARGET_OBJECTS:${target_name}>"
+    "-DREGEX=${regex}"
+    -P
+    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/CCCLExpectCompileError.cmake"
+    --
   )
-  set_tests_properties(
-    ${test_name}
-    PROPERTIES FIXTURES_REQUIRED ${target_name}.clean
-  )
-
-  # These tests invoke the build tool on the shared build tree. Serialize
-  # them so parallel ctest runs do not race on generator metadata.
-  set_tests_properties(${test_name} PROPERTIES RESOURCE_LOCK cccl_build_tree)
-
-  if (regex)
-    set_tests_properties(
-      ${test_name}
-      PROPERTIES PASS_REGULAR_EXPRESSION "${regex}"
+  # An unpaired "[" or "]" or a final "\" in the regex joins the list elements after it.
+  list(LENGTH launcher launcher_length)
+  if (NOT launcher_length EQUAL 6)
+    message(
+      FATAL_ERROR
+      "${target_name}: the error regex '${regex}' has an unpaired '[' or ']' or ends in '\\'."
     )
-  else()
-    set_tests_properties(${test_name} PROPERTIES WILL_FAIL true)
   endif()
+  set_target_properties(
+    ${target_name}
+    PROPERTIES
+      CXX_COMPILER_LAUNCHER "${launcher}"
+      CUDA_COMPILER_LAUNCHER "${launcher}"
+  )
+  cccl_ensure_metatargets(${target_name})
 endfunction()
