@@ -144,13 +144,19 @@ using algorithm =
                       cub::BlockReduceAlgorithm::BLOCK_REDUCE_RAKING,
                       cub::BlockReduceAlgorithm::BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,
                       cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS>;
-// BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC atomically adds warp aggregates, so it requires arithmetic types
 using arithmetic_algorithm =
   c2h::enum_type_list<cub::BlockReduceAlgorithm,
                       cub::BlockReduceAlgorithm::BLOCK_REDUCE_RAKING,
                       cub::BlockReduceAlgorithm::BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,
                       cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS,
                       cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC>;
+
+// Cover the non-arithmetic fallback once, without expanding every block-size variant.
+#if TEST_DIM_X == 128 && TEST_DIM_YZ == 1
+using regression_algorithm = arithmetic_algorithm;
+#else
+using regression_algorithm = algorithm;
+#endif
 
 template <class TestType>
 struct params_t
@@ -227,6 +233,35 @@ CUB_TEST("Block reduce works with sum in partial tiles",
                params::block_dim_z,
                type>(d_in, d_out, sum_partial_tile_op_t{}, type{1});
 
+  REQUIRE_APPROX_EQ(h_reference, d_out);
+}
+
+// num_valid == 0 leaves every input uninitialized. The nondeterministic sum must still
+// return the additive identity, including for a 1-thread block and a sub-warp block.
+CUB_TEST("Block reduce nondeterministic sum of an empty tile is zero",
+         "[reduce][block]",
+         CUB_SMALL,
+         types,
+         block_dim_xs,
+         block_dim_yzs)
+{
+  using type = c2h::get<0, TestType>;
+
+  constexpr int block_dim_x = c2h::get<1, TestType>::value;
+  constexpr int block_dim_y = c2h::get<2, TestType>::value;
+  constexpr int block_dim_z = block_dim_y;
+
+  c2h::device_vector<type> d_out(1);
+  c2h::device_vector<type> d_in;
+
+  block_reduce<cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC,
+               1,
+               block_dim_x,
+               block_dim_y,
+               block_dim_z,
+               type>(d_in, d_out, sum_partial_tile_op_t{}, cuda::std::numeric_limits<type>::max());
+
+  const c2h::host_vector<type> h_reference(1, type{});
   REQUIRE_APPROX_EQ(h_reference, d_out);
 }
 
@@ -323,7 +358,12 @@ CUB_TEST("Block reduce treats num_valid larger than the block size as a full til
   REQUIRE(h_reference == d_out);
 }
 
-CUB_TEST("Block reduce works with custom types", "[reduce][block]", CUB_SMALL, block_dim_xs, block_dim_yzs, algorithm)
+CUB_TEST("Block reduce works with custom types",
+         "[reduce][block]",
+         CUB_SMALL,
+         block_dim_xs,
+         block_dim_yzs,
+         regression_algorithm)
 {
   using type = c2h::custom_type_t<c2h::accumulateable_t, c2h::equal_comparable_t>;
 
@@ -351,8 +391,13 @@ CUB_TEST("Block reduce works with custom types", "[reduce][block]", CUB_SMALL, b
   REQUIRE(h_reference == d_out);
 }
 
-CUB_TEST(
-  "Block reduce works with vec types", "[reduce][block]", CUB_SMALL, vec_types, block_dim_xs, block_dim_yzs, algorithm)
+CUB_TEST("Block reduce works with vec types",
+         "[reduce][block]",
+         CUB_SMALL,
+         vec_types,
+         block_dim_xs,
+         block_dim_yzs,
+         regression_algorithm)
 {
   using type = c2h::get<0, TestType>;
 

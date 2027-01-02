@@ -143,8 +143,9 @@ enum BlockReduceAlgorithm // NOLINT(cppcoreguidelines-use-enum-class)
   //!      operations to accumulate their warp aggregates into a shared location, making the final
   //!      order non-deterministic.
   //!
-  //! Atomic accumulation is only used with ``cuda::std::plus``. Other reduction operators combine the
-  //! warp aggregates in order, as with ``BLOCK_REDUCE_WARP_REDUCTIONS``.
+  //! Atomic accumulation is only used with ``cuda::std::plus`` on arithmetic types up to 8 bytes
+  //! (excluding ``bool``). Other types and reduction operators combine the warp aggregates in order,
+  //! as with ``BLOCK_REDUCE_WARP_REDUCTIONS``.
   //!
   //! For all reduction operators, the return value is defined only in thread\ :sub:`0`.
   //!
