@@ -23,10 +23,15 @@
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/__utility/static_for.h>
 #include <cuda/__warp/warp_shuffle.h>
+#include <cuda/std/__algorithm/max.h>
+#include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__bit/countr.h>
-#include <cuda/std/__bit/popcount.h>
+#include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/is_default_constructible.h>
+#include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__type_traits/is_one_of.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__utility/swap.h>
 
 CUB_NAMESPACE_BEGIN
@@ -67,10 +72,7 @@ public:
   template <typename CompareOp, bool Reverse>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT* keys, ValueT* values, CompareOp compare_op) const
   {
-    SortFirstHalfT{}.template Sort<CompareOp, !Reverse>(keys, values, compare_op);
-    SortSecondHalfT{}.template Sort<CompareOp, Reverse>(
-      keys + first_half_len, (keys_only ? nullptr : values + first_half_len), compare_op);
-    Merge<CompareOp, Reverse>(keys, values, compare_op);
+    sort_impl<CompareOp, Reverse, /*AllowMinMax=*/true>(keys, values, compare_op);
   }
 
   //! @brief Merges a bitonic sequence of key-value pairs across a logical warp of threads into a monotonic sequence.
@@ -94,28 +96,7 @@ public:
   template <typename CompareOp, bool Reverse>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Merge(KeyT* keys, ValueT* values, CompareOp compare_op) const
   {
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (int i = 0; i < second_half_len; ++i)
-    {
-      const int other_i      = i + first_half_len;
-      KeyT& key              = keys[i];
-      KeyT& other_key        = keys[other_i];
-      const bool should_swap = Reverse ? compare_op(key, other_key) : compare_op(other_key, key);
-
-      if (should_swap)
-      {
-        using ::cuda::std::swap;
-        swap(key, other_key);
-        if constexpr (!keys_only)
-        {
-          swap(values[i], values[other_i]);
-        }
-      }
-    }
-
-    SortFirstHalfT{}.template Merge<CompareOp, Reverse>(keys, values, compare_op);
-    SortSecondHalfT{}.template Merge<CompareOp, Reverse>(
-      keys + first_half_len, (keys_only ? nullptr : values + first_half_len), compare_op);
+    merge_impl<CompareOp, Reverse, /*AllowMinMax=*/true>(keys, values, compare_op);
   }
 
   //! @brief Sorts key-value pairs across a logical warp of threads.
@@ -141,7 +122,8 @@ public:
   {
     if (valid_items > first_half_len * LogicalWarpThreads)
     {
-      SortFirstHalfT{}.template Sort<CompareOp, !Reverse>(keys, values, compare_op);
+      // Keep single-compare inside partial-sort control flow to avoid extra predicate register pressure.
+      SortFirstHalfT{}.template sort_impl<CompareOp, !Reverse, /*AllowMinMax=*/false>(keys, values, compare_op);
       SortSecondHalfT{}.template Sort<CompareOp, Reverse>(
         keys + first_half_len,
         (keys_only ? nullptr : values + first_half_len),
@@ -198,7 +180,7 @@ public:
 
     if (valid_items > first_half_len * LogicalWarpThreads)
     {
-      SortFirstHalfT{}.template Merge<CompareOp, Reverse>(keys, values, compare_op);
+      SortFirstHalfT{}.template merge_impl<CompareOp, Reverse, /*AllowMinMax=*/false>(keys, values, compare_op);
       SortSecondHalfT{}.template Merge<CompareOp, Reverse>(
         keys + first_half_len,
         (keys_only ? nullptr : values + first_half_len),
@@ -215,6 +197,45 @@ private:
   // WarpBitonicSort uses the lane index of its network to initialize the items beyond valid_items
   template <typename, int, int, typename>
   friend class WarpBitonicSort;
+
+  template <typename, int, int, typename>
+  friend class WarpBitonicSortNetwork;
+
+  template <typename CompareOp, bool Reverse, bool AllowMinMax>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void sort_impl(KeyT* keys, ValueT* values, CompareOp compare_op) const
+  {
+    SortFirstHalfT{}.template sort_impl<CompareOp, !Reverse, AllowMinMax>(keys, values, compare_op);
+    SortSecondHalfT{}.template sort_impl<CompareOp, Reverse, AllowMinMax>(
+      keys + first_half_len, (keys_only ? nullptr : values + first_half_len), compare_op);
+    merge_impl<CompareOp, Reverse, AllowMinMax>(keys, values, compare_op);
+  }
+
+  template <typename CompareOp, bool Reverse, bool AllowMinMax>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void merge_impl(KeyT* keys, ValueT* values, CompareOp compare_op) const
+  {
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < second_half_len; ++i)
+    {
+      const int other_i      = i + first_half_len;
+      KeyT& key              = keys[i];
+      KeyT& other_key        = keys[other_i];
+      const bool should_swap = Reverse ? compare_op(key, other_key) : compare_op(other_key, key);
+
+      if (should_swap)
+      {
+        using ::cuda::std::swap;
+        swap(key, other_key);
+        if constexpr (!keys_only)
+        {
+          swap(values[i], values[other_i]);
+        }
+      }
+    }
+
+    SortFirstHalfT{}.template merge_impl<CompareOp, Reverse, AllowMinMax>(keys, values, compare_op);
+    SortSecondHalfT{}.template merge_impl<CompareOp, Reverse, AllowMinMax>(
+      keys + first_half_len, (keys_only ? nullptr : values + first_half_len), compare_op);
+  }
 
   static constexpr bool keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
 
@@ -247,17 +268,13 @@ public:
   template <typename CompareOp, bool Reverse>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT* keys, ValueT* values, CompareOp compare_op) const
   {
-    ::cuda::static_for<num_stages>(merge_stage_op<CompareOp, Reverse>{*this, keys, values, compare_op});
+    sort_impl<CompareOp, Reverse, /*AllowMinMax=*/true>(keys, values, compare_op);
   }
 
   template <typename CompareOp, bool Reverse>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Merge(KeyT* keys, ValueT* values, CompareOp compare_op) const
   {
-    // A single-lane logical warp holds a single item, so there is nothing to merge.
-    if constexpr (num_stages > 0)
-    {
-      merge_stage<CompareOp, Reverse, true, num_stages - 1>(keys, values, compare_op);
-    }
+    merge_impl<CompareOp, Reverse, /*AllowMinMax=*/true>(keys, values, compare_op);
   }
 
   template <typename CompareOp, bool Reverse>
@@ -272,7 +289,8 @@ public:
   {
     if constexpr (num_stages > 0)
     {
-      merge_stage<CompareOp, Reverse, false, num_stages - 1>(keys, values, compare_op, valid_items);
+      merge_stage<CompareOp, Reverse, /*Full=*/false, /*SymmetricFirstStep=*/false, /*AllowMinMax=*/false, num_stages - 1>(
+        keys, values, compare_op, valid_items);
     }
   }
 
@@ -281,7 +299,22 @@ private:
   template <typename, int, int, typename>
   friend class WarpBitonicSort;
 
+  template <typename, int, int, typename>
+  friend class WarpBitonicSortNetwork;
+
   static constexpr bool keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
+
+  template <typename CompareOp>
+  static constexpr bool is_std_less_v =
+    ::cuda::std::__is_one_of_v<::cuda::std::remove_cvref_t<CompareOp>, ::cuda::std::less<>, ::cuda::std::less<KeyT>>;
+
+  template <typename CompareOp>
+  static constexpr bool is_std_greater_v = ::cuda::std::
+    __is_one_of_v<::cuda::std::remove_cvref_t<CompareOp>, ::cuda::std::greater<>, ::cuda::std::greater<KeyT>>;
+
+  template <typename CompareOp>
+  static constexpr bool is_std_integral_order_v =
+    ::cuda::std::is_integral_v<KeyT> && (is_std_less_v<CompareOp> || is_std_greater_v<CompareOp>);
 
   // A logical warp of 2^n lanes is sorted by a network of n stages.
   static constexpr int num_stages = ::cuda::std::countr_zero(static_cast<unsigned>(LogicalWarpThreads));
@@ -289,7 +322,24 @@ private:
   int lane                 = _CUB::detail::logical_lane_id<LogicalWarpThreads>();
   unsigned int member_mask = _CUB::detail::warp_mask<LogicalWarpThreads>();
 
-  template <typename CompareOp, bool Reverse>
+  template <typename CompareOp, bool Reverse, bool AllowMinMax>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void sort_impl(KeyT* keys, ValueT* values, CompareOp compare_op) const
+  {
+    ::cuda::static_for<num_stages>(merge_stage_op<CompareOp, Reverse, AllowMinMax>{*this, keys, values, compare_op});
+  }
+
+  template <typename CompareOp, bool Reverse, bool AllowMinMax>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void merge_impl(KeyT* keys, ValueT* values, CompareOp compare_op) const
+  {
+    // A single-lane logical warp holds a single item, so there is nothing to merge.
+    if constexpr (num_stages > 0)
+    {
+      merge_stage<CompareOp, Reverse, /*Full=*/true, /*SymmetricFirstStep=*/false, AllowMinMax, num_stages - 1>(
+        keys, values, compare_op);
+    }
+  }
+
+  template <typename CompareOp, bool Reverse, bool AllowMinMax>
   struct merge_stage_op
   {
     const WarpBitonicSortNetwork& self;
@@ -300,7 +350,8 @@ private:
     template <typename Stage>
     _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(Stage stage) const
     {
-      self.template merge_stage<CompareOp, Reverse, true, stage()>(keys, values, compare_op);
+      self.template merge_stage<CompareOp, Reverse, /*Full=*/true, /*SymmetricFirstStep=*/true, AllowMinMax, stage()>(
+        keys, values, compare_op);
     }
   };
 
@@ -316,88 +367,93 @@ private:
     template <typename Stage>
     _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(Stage stage) const
     {
-      self.template merge_stage<CompareOp, Reverse, false, stage()>(keys, values, compare_op, valid_items);
+      self.template merge_stage<CompareOp,
+                                Reverse,
+                                /*Full=*/false,
+                                /*SymmetricFirstStep=*/true,
+                                /*AllowMinMax=*/false,
+                                stage()>(keys, values, compare_op, valid_items);
     }
   };
 
   //! @brief Single stage of the bitonic sorting network operating across logical warp lanes via shuffles.
   //!
+  //! When ``SymmetricFirstStep`` is true (used by ``Sort``), the first step of each stage pairs each lane with its
+  //! mirror across the group using ``xor_mask = 2 * stride - 1`` instead of ``stride``. This merges two identically
+  //! ordered halves directly into a single monotonic group, so every sub-group at every stage stays sorted in the same
+  //! ``Reverse`` direction. That eliminates per-group direction predicates and ensures out-of-bound lanes beyond
+  //! ``valid_items`` remain untouched without ``popcount`` parity adjustments. ``Merge`` receives an already-bitonic
+  //! input and therefore keeps ``SymmetricFirstStep == false`` (``xor_mask = stride``).
+  //!
   //! @tparam Full If true, all items are valid (no boundary checks: ``valid_items`` is not used)
+  //! @tparam SymmetricFirstStep If true, the opening step of the stage uses the symmetric mirror mask ``2 * stride -
+  //! 1``
+  //! @tparam AllowMinMax If true, 32-bit integral keys with standard comparators may lower to hardware min/max
   //! @tparam Stage Stage index in ``[0, num_stages)``
-  template <typename CompareOp, bool Reverse, bool Full, int Stage>
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-  merge_stage(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items = -1) const
+  template <typename CompareOp, bool Reverse, bool Full, bool SymmetricFirstStep, bool AllowMinMax, int Stage>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void merge_stage(
+    KeyT* keys, ValueT* values, [[maybe_unused]] CompareOp compare_op, [[maybe_unused]] int valid_items = -1) const
   {
-    // Each stage divides the inputs into groups and sorts within each group.
-    // Sort direction of each group should be adjusted to maintain the bitonic property.
-    unsigned int group_reverse = Reverse; // NOLINT(misc-const-correctness)
-    if constexpr (Stage == num_stages - 1)
-    {
-      // The last stage contains only one group, and the sort direction is just Reverse
-    }
-    else if constexpr (Full)
-    {
-      // Group size doubles while the number of groups halves with each stage: stage 0 sorts
-      // groups of 2 elements, stage 1 sorts groups of 4 elements, and so on.
-      //
-      // Group ID (starting from 0) is "lane >> (Stage + 1)".
-      // Odd groups sort in reverse order, so "& 1".
-      group_reverse ^= (lane >> (Stage + 1)) & 1;
-    }
-    else
-    {
-      // To allow out-of-bound pairs to be safely skipped:
-      //
-      // 1. Reverse direction on every other stage. The parity is counted back from the last
-      //    stage, which must sort in the Reverse direction to produce the final result.
-      //
-      // 2. Reverse direction for groups whose ID has an odd number of set bits
-      //    (i.e., groups 1, 2, 4, 7, etc.). Because group ID < 16 (at most 4 set
-      //    bits), this means IDs with 1 or 3 set bits.
-      group_reverse ^= (num_stages - 1 - Stage) & 1;
-      const int num_set_bits = ::cuda::std::popcount((static_cast<unsigned>(lane) >> (Stage + 1)));
-      group_reverse ^= (num_set_bits == 1 || num_set_bits == 3);
-    }
+    constexpr bool use_std_integral = keys_only && is_std_integral_order_v<CompareOp>;
+    constexpr bool use_minmax32     = use_std_integral && AllowMinMax && Full && (sizeof(KeyT) == 4);
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int stride = (1 << Stage); stride > 0; stride /= 2)
     {
-      // Because stride is a power of 2, it has exactly one bit (denoted as "stride bit") set. A thread
-      // pair consists of two threads with lane IDs "lane" and "lane ^ stride", differing only in
-      // the stride bit. The thread with the stride bit set (lane & stride != 0) has the larger
-      // lane ID. From that thread's perspective, the sorting direction is reversed.
-      const bool has_larger_lane_id = lane & stride;
-      const bool reverse            = group_reverse ^ has_larger_lane_id;
+      const bool is_sym_step = SymmetricFirstStep && (stride == (1 << Stage));
+      const int xor_mask     = is_sym_step ? ((stride << 1) - 1) : stride;
+      // Both `lane ^ stride` and `lane ^ (2 * stride - 1)` flip bit `stride` without altering bits above `Stage`, so
+      // `(lane & stride) != 0` always identifies the larger lane ID in the pair.
+      const bool reverse = Reverse ? ((lane & stride) == 0) : ((lane & stride) != 0);
 
       KeyT& key            = *keys;
-      const KeyT other_key = ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(key, stride, member_mask);
+      const KeyT other_key = ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(key, xor_mask, member_mask);
 
       [[maybe_unused]] ValueT other_value;
       if constexpr (!keys_only)
       {
-        other_value = ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(*values, stride, member_mask);
+        other_value = ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(*values, xor_mask, member_mask);
       }
 
-      const bool key_precede_other = compare_op(key, other_key);
-      const bool other_precede_key = compare_op(other_key, key);
-      bool valid;
-      if constexpr (Full)
+      if constexpr (use_minmax32)
       {
-        valid = true;
+        const bool take_max = is_std_greater_v<CompareOp> ? !reverse : reverse;
+        key                 = take_max ? (::cuda::std::max) (key, other_key) : (::cuda::std::min) (key, other_key);
       }
       else
       {
-        valid = (lane | stride) < valid_items;
-      }
-      if (valid
-          // Using a ternary operator, "reverse ? compare_op(key, other_key) :
-          // compare_op(other_key, key)", degrades perf
-          && (key_precede_other || other_precede_key) && reverse == key_precede_other)
-      {
-        key = other_key;
-        if constexpr (!keys_only)
+        bool valid = true;
+        if constexpr (!Full)
         {
-          *values = other_value;
+          // Comparing the larger lane in the pair avoids splitting `lane < valid_items` above the warp shuffle.
+          const int max_lane = is_sym_step ? (::cuda::std::max) (lane, lane ^ xor_mask) : (lane | stride);
+          valid              = max_lane < valid_items;
+        }
+
+        if constexpr (use_std_integral)
+        {
+          // Integral keys under standard ordering have a unique representation per equivalence class, so a single
+          // comparison suffices without risking duplicating or dropping distinct representations of equivalent keys.
+          if (valid && (compare_op(key, other_key) == reverse))
+          {
+            key = other_key;
+          }
+        }
+        else
+        {
+          const bool key_precede_other = compare_op(key, other_key);
+          const bool other_precede_key = compare_op(other_key, key);
+          if (valid
+              // Using a ternary operator, "reverse ? compare_op(key, other_key) :
+              // compare_op(other_key, key)", degrades perf
+              && (key_precede_other || other_precede_key) && reverse == key_precede_other)
+          {
+            key = other_key;
+            if constexpr (!keys_only)
+            {
+              *values = other_value;
+            }
+          }
         }
       }
     }
