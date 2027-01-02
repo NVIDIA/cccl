@@ -46,6 +46,7 @@ struct __not_pred
 
   _Pred& __pred_;
 
+  _CCCL_EXEC_CHECK_DISABLE
   template <class _Tp>
   _CCCL_API constexpr auto operator()(_Tp&& __e) const
   {
