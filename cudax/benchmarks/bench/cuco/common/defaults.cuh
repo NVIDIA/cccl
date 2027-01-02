@@ -24,6 +24,15 @@ using key_type_range = ::nvbench::type_list<::nvbench::int32_t, ::nvbench::int64
 //! Value types covered by the default CUCO benchmark type axes.
 using value_type_range = ::nvbench::type_list<::nvbench::int32_t, ::nvbench::int64_t>;
 
+//! Keep the default sweep short, but allow mixed sizes when either type axis is narrowed.
+inline bool is_default_map_type_sweep(::nvbench::state const& state)
+{
+  const auto& axes   = state.get_benchmark().get_axes();
+  const auto& keys   = axes.get_type_axis("Key");
+  const auto& values = axes.get_type_axis("Value");
+  return keys.get_active_count() == keys.get_size() && values.get_active_count() == values.get_size();
+}
+
 //! Default number of inputs used when sweeping another benchmark axis.
 inline constexpr auto n = ::nvbench::int64_t{100'000'000};
 //! Default fixed-capacity map target occupancy.
