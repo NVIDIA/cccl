@@ -750,14 +750,14 @@ def _convert_type_descriptor_to_numba(td):
         struct_class.dtype = _get_struct_record_dtype(struct_class)
         return _numba_type_for_struct(struct_class)
 
-    # Numba has no bfloat16 support; fail with a clear message rather than a
-    # cryptic numba error deep in the compilation pipeline.
     if td.info.typenum == TypeEnum.BFLOAT16:
-        raise TypeError(
-            "bfloat16 is not supported with Python callable operators. "
-            "Use a well-known operation (e.g. OpKind.PLUS) or a RawOp with "
-            "pre-compiled device code instead."
-        )
+        if td.dtype is None or _mlir.bfloat16 is None:
+            raise TypeError(
+                "bfloat16 Python callable operators require ml_dtypes and "
+                "a numba-cuda-mlir backend with bfloat16 support. "
+                "Use a well-known operation or a RawOp instead."
+            )
+        return _mlir.bfloat16
 
     # For POD types
     return _mlir.from_numpy_dtype(td.dtype)
