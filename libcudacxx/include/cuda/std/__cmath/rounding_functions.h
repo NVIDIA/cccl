@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__cmath/copysign.h>
+#include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__cmath/signbit.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__floating_point/device_fp128_functions.h>
@@ -809,8 +810,34 @@ _CCCL_API inline float nextafterf(float __x, float __y) noexcept
 #endif // !_CCCL_BUILTIN_NEXTAFTERF
 }
 
+[[nodiscard]] _CCCL_API inline double __fp64_nextafter_int(double __x, double __y) noexcept
+{
+  if (::cuda::std::__isnan_storage(__x) || ::cuda::std::__isnan_storage(__y))
+  {
+    return __x + __y; // Quiet signaling NaNs as in the CUDA math library.
+  }
+
+  constexpr auto __sign = __fp_sign_mask_of_v<double>;
+  const auto __x_bits   = ::cuda::std::__fp_get_storage(__x);
+  const auto __y_bits   = ::cuda::std::__fp_get_storage(__y);
+  if (__x_bits == __y_bits || ((__x_bits | __y_bits) & ~__sign) == 0)
+  {
+    return __y; // Includes opposite zeros.
+  }
+  // Testing both encodings explicitly avoids an FP64 comparison against zero on SM120.
+  if (__x_bits == 0 || __x_bits == __sign)
+  {
+    return ::cuda::std::__fp_from_storage<double>((__y_bits & __sign) | 1);
+  }
+
+  // For either sign, incrementing the encoding increases the magnitude. A change of sign always steps towards zero.
+  const bool __away = ((__x_bits ^ __y_bits) & __sign) == 0 && __x_bits < __y_bits;
+  return ::cuda::std::__fp_from_storage<double>(__away ? __x_bits + 1 : __x_bits - 1);
+}
+
 _CCCL_API inline double nextafter(double __x, double __y) noexcept
 {
+  _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__fp64_nextafter_int(__x, __y);)
 #ifdef _CCCL_BUILTIN_NEXTAFTER
   return _CCCL_BUILTIN_NEXTAFTER(__x, __y);
 #else // ^^^ _CCCL_BUILTIN_NEXTAFTER ^^^ // vvv !_CCCL_BUILTIN_NEXTAFTER vvv
