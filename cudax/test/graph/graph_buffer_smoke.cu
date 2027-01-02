@@ -9,6 +9,7 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/buffer>
+#include <cuda/std/cstdint>
 #include <cuda/std/span>
 #include <cuda/std/utility>
 
@@ -329,6 +330,37 @@ C2H_TEST("graph_buffer empty buffer", "[graph][graph_buffer]")
   auto exec = g.instantiate();
   exec.launch(s);
   s.sync();
+}
+
+C2H_TEST("graph_buffer fills multi-byte values",
+         "[graph][graph_buffer]",
+         c2h::type_list<cuda::std::int16_t, cuda::std::int32_t, cuda::std::int64_t>)
+{
+  using T = c2h::get<0, TestType>;
+  const cudax::stream s{cuda::device_ref{0}};
+  constexpr std::size_t N = 16;
+  const T value           = static_cast<T>(-3);
+  const pinned_array<T> result{2 * N};
+
+  cudax::graph_builder g;
+  cudax::path_builder pb = cudax::start_path(g);
+
+  const cudax::graph_memory_resource mr{cuda::device_ref{0}};
+  cudax::graph_buffer<T> buf(pb, mr, N, value);
+  auto made = cudax::make_buffer(pb, mr, N, value);
+  cudax::copy_bytes(pb, buf, cuda::std::span<T>{result.get(), N});
+  cudax::copy_bytes(pb, made, cuda::std::span<T>{result.get() + N, N});
+  buf.destroy(pb);
+  made.destroy(pb);
+
+  auto exec = g.instantiate();
+  exec.launch(s);
+  s.sync();
+
+  for (std::size_t i = 0; i < 2 * N; ++i)
+  {
+    REQUIRE(result.get()[i] == value);
+  }
 }
 
 #endif // _CCCL_CTK_AT_LEAST(12, 2)
