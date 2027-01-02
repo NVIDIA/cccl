@@ -22,6 +22,7 @@
 
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/invoke.h>
+#include <cuda/std/__tuple_dir/tuple_indices.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
@@ -114,7 +115,7 @@ struct __make_overloads_imp<__tuple_indices<_Idx...>>
 
 template <class... _Types>
 using _MakeOverloads _CCCL_NODEBUG =
-  typename __make_overloads_imp<__make_indices_imp<sizeof...(_Types), 0>>::template _Apply<_Types...>;
+  typename __make_overloads_imp<__make_tuple_indices_t<sizeof...(_Types)>>::template _Apply<_Types...>;
 
 template <class _Tp, class... _Types>
 using __best_match_t _CCCL_NODEBUG = typename invoke_result_t<_MakeOverloads<_Types...>, _Tp, _Tp>::type;

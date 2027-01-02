@@ -12,7 +12,6 @@
 // template<class T, T N>
 //   using make_integer_sequence = integer_sequence<T, 0, 1, ..., N-1>;
 
-#include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
@@ -25,6 +24,9 @@ int main(int, char**)
     cuda::std::is_same<cuda::std::make_integer_sequence<int, 2>, cuda::std::integer_sequence<int, 0, 1>>::value);
   static_assert(
     cuda::std::is_same<cuda::std::make_integer_sequence<int, 3>, cuda::std::integer_sequence<int, 0, 1, 2>>::value);
+  // Exercise both the repeated blocks and the remainder in the fallback implementation.
+  using Expected = cuda::std::integer_sequence<int, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18>;
+  static_assert(cuda::std::is_same_v<cuda::std::make_integer_sequence<int, 19>, Expected>);
 
   static_assert(cuda::std::is_same<cuda::std::make_integer_sequence<unsigned long long, 0>,
                                    cuda::std::integer_sequence<unsigned long long>>::value);

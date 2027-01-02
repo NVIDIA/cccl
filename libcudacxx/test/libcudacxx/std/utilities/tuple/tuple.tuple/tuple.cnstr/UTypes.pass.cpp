@@ -18,6 +18,7 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/tuple>
+#include <cuda/std/type_traits>
 
 #include "MoveOnly.h"
 #include "test_convertible.h"
@@ -68,7 +69,12 @@ TEST_FUNC void test_default_constructible_extension_sfinae()
     static_assert(cuda::std::is_constructible<NestedTuple, MoveOnly, Tuple, MoveOnly, MoveOnly>::value);
   }
   // testing extensions
-#ifdef _CUDA_STD_VERSION
+  {
+    // Only the elements after the supplied argument need default constructors.
+    static_assert(cuda::std::is_constructible_v<cuda::std::tuple<NoDefault, int, int>, NoDefault>);
+    static_assert(!cuda::std::is_constructible_v<cuda::std::tuple<int, NoDefault, int>, int>);
+    static_assert(!cuda::std::is_constructible_v<cuda::std::tuple<int, int, NoDefault>, int>);
+  }
   {
     using Tuple       = cuda::std::tuple<MoveOnly, int>;
     using NestedTuple = cuda::std::tuple<MoveOnly, Tuple, MoveOnly, MoveOnly>;
@@ -77,7 +83,6 @@ TEST_FUNC void test_default_constructible_extension_sfinae()
 
     static_assert(cuda::std::is_constructible<NestedTuple, MoveOnly, Tuple, MoveOnly, MoveOnly>::value);
   }
-#endif
 }
 
 int main(int, char**)
@@ -125,6 +130,13 @@ int main(int, char**)
   {
     constexpr cuda::std::tuple<A, A> t(3, 2);
     static_assert(cuda::std::get<0>(t).id_ == 3);
+  }
+  {
+    // Omit both an empty base and a scalar after two explicitly initialized elements.
+    constexpr cuda::std::tuple<A, int, Empty, int> t(3, 2);
+    static_assert(cuda::std::get<0>(t).id_ == 3);
+    static_assert(cuda::std::get<1>(t) == 2);
+    static_assert(cuda::std::get<3>(t) == 0);
   }
   // Check that SFINAE is properly applied with the default reduced arity
   // constructor extensions.

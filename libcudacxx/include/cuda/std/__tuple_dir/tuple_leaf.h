@@ -57,9 +57,6 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-struct __tuple_leaf_default_constructor_tag
-{};
-
 //! @brief Different types of `__tuple_leaf` specialization. We need those to ensure we are trivially copyable
 enum class __tuple_leaf_specialization
 {
@@ -123,12 +120,6 @@ public:
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_API constexpr __tuple_leaf() // NOLINT(modernize-use-equals-default)
     noexcept(is_nothrow_default_constructible_v<_Hp>)
-      : __value_()
-  {}
-
-  _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_API constexpr __tuple_leaf(__tuple_leaf_default_constructor_tag) noexcept(
-    is_nothrow_default_constructible_v<_Hp>)
       : __value_()
   {}
 
@@ -311,12 +302,6 @@ public:
   {}
 
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_API constexpr __tuple_leaf(__tuple_leaf_default_constructor_tag) noexcept(
-    is_nothrow_default_constructible_v<_Hp>)
-      : _Hp()
-  {}
-
-  _CCCL_EXEC_CHECK_DISABLE
   template <class _Alloc>
   _CCCL_API constexpr __tuple_leaf(__select_uses_allocator_none, const _Alloc&)
   {}
@@ -452,14 +437,10 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __tuple_impl<__tuple_indices<_Indx...>, _Tp...
       : __tuple_leaf<_Indx, _Tp>(::cuda::std::forward<_Up>(__u))...
   {}
 
-  // Handle non-allocator, partial default initialization
-  // Recursively delegate until we have full rank
-  template <class... _Up, enable_if_t<sizeof...(_Up) < sizeof...(_Tp), int> = 0>
-  _CCCL_API explicit constexpr __tuple_impl(__tuple_variadic_constructor_tag __tag, _Up&&... __u) noexcept(
-    noexcept(__tuple_impl(__tag, ::cuda::std::forward<_Up>(__u)..., __tuple_leaf_default_constructor_tag{})))
-      // clang-tidy treats the unevaluated noexcept operand as a forward.
-      // NOLINTNEXTLINE(bugprone-use-after-move)
-      : __tuple_impl(__tag, ::cuda::std::forward<_Up>(__u)..., __tuple_leaf_default_constructor_tag{})
+  // Initialize only the supplied elements. The other leaves value-initialize their elements.
+  template <size_t... _Indices, class... _Up>
+  _CCCL_API explicit constexpr __tuple_impl(__tuple_indices<_Indices...>, _Up&&... __u)
+      : __tuple_leaf<_Indices, __type_index_c<_Indices, _Tp...>>(::cuda::std::forward<_Up>(__u))...
   {}
 
   // Handle allocator aware, full initialization
