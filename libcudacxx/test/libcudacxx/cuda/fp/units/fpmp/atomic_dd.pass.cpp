@@ -42,6 +42,8 @@
 
 #include <nv/target>
 
+#include "test_device_resource.h"
+
 // Type alias for the double-double multi-precision floating-point type.
 using dfloat = cuda::fp64mp2;
 
@@ -76,8 +78,8 @@ void run_atomicity()
   const cuda::device_ref device{0};
   const cuda::stream stream{device};
 
-  auto d_idx = cuda::make_device_buffer<unsigned int>(stream, device, 1, cuda::no_init);
-  auto d_res = cuda::make_device_buffer<dfloat>(stream, device, 1, cuda::no_init);
+  auto d_idx = cuda::make_buffer<unsigned int>(stream, get_device_resource(device), 1, cuda::no_init);
+  auto d_res = cuda::make_buffer<dfloat>(stream, get_device_resource(device), 1, cuda::no_init);
 
   unsigned int h_idx = 0;
   dfloat h_res(0.0);
@@ -110,7 +112,7 @@ void run_accuracy()
 
   // Test 1: add a small value from all threads.
   {
-    auto d_res = cuda::make_device_buffer<dfloat>(stream, device, 1, cuda::no_init);
+    auto d_res = cuda::make_buffer<dfloat>(stream, get_device_resource(device), 1, cuda::no_init);
     dfloat h_res(0.0);
     cuda::copy_bytes(stream, cuda::std::span<const dfloat, 1>{&h_res, 1}, d_res);
 
@@ -127,7 +129,7 @@ void run_accuracy()
 
   // Test 2: add then subtract the same value (start at 100.0).
   {
-    auto d_res = cuda::make_device_buffer<dfloat>(stream, device, 1, cuda::no_init);
+    auto d_res = cuda::make_buffer<dfloat>(stream, get_device_resource(device), 1, cuda::no_init);
     dfloat h_res(100.0);
     cuda::copy_bytes(stream, cuda::std::span<const dfloat, 1>{&h_res, 1}, d_res);
 
@@ -145,7 +147,7 @@ void run_accuracy()
 
   // Test 3: subtract a value from all threads (start at 1000.0).
   {
-    auto d_res = cuda::make_device_buffer<dfloat>(stream, device, 1, cuda::no_init);
+    auto d_res = cuda::make_buffer<dfloat>(stream, get_device_resource(device), 1, cuda::no_init);
     dfloat h_res(1000.0);
     cuda::copy_bytes(stream, cuda::std::span<const dfloat, 1>{&h_res, 1}, d_res);
 
@@ -169,13 +171,7 @@ int main(int, char**)
   // then inside a kernel. Only the host run can launch kernels and allocate device memory,
   // so NV_IS_HOST selects the driver of the test, not the code under test -- the atomics
   // themselves run on the GPU.
-  //
-  // The device buffers come from the default device memory pool, which requires stream-ordered
-  // memory pools. Those are not supported on all devices, so the test is skipped without them.
-  NV_IF_TARGET(NV_IS_HOST, (if (cuda::device_attributes::memory_pools_supported(cuda::device_ref{0})) {
-                 run_atomicity();
-                 run_accuracy();
-               }))
+  NV_IF_TARGET(NV_IS_HOST, (run_atomicity(); run_accuracy();))
 #endif // _CCCL_CUDA_COMPILATION() && __cccl_ptx_isa >= 840
   return 0;
 }
