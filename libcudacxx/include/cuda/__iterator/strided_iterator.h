@@ -342,6 +342,8 @@ public:
 
 #if _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
   //! @brief Threeway-compares two @c strided_iterator's by comparing the stored iterators
+  //! @pre Either both strides are negative or neither is.
+  //! @note A negative stride reverses the order, because incrementing moves the stored iterator backwards
   _CCCL_TEMPLATE(class _OtherIter, class _OtherStride)
   _CCCL_REQUIRES(::cuda::std::totally_ordered_with<_Iter, _OtherIter>)
   _CCCL_REQUIRES(
@@ -350,11 +352,14 @@ public:
   operator<=>(const strided_iterator& __x, const strided_iterator<_OtherIter, _OtherStride>& __y) noexcept(
     noexcept(::cuda::std::declval<const _Iter&>() <=> ::cuda::std::declval<const _OtherIter&>()))
   {
-    return __x.__iter() <=> __y.base();
+    _CCCL_ASSERT((__x.stride() < 0) == (__y.stride() < 0), "Ordering strided_iterators with different directions");
+    return __x.stride() < 0 ? __y.base() <=> __x.__iter() : __x.__iter() <=> __y.base();
   }
 #else // ^^^ _LIBCUDACXX_HAS_SPACESHIP_OPERATOR() ^^^ / vvv !_LIBCUDACXX_HAS_SPACESHIP_OPERATOR() vvv
 
   //! @brief Compares two @c strided_iterator's for less than by comparing the stored iterators
+  //! @pre Either both strides are negative or neither is.
+  //! @note A negative stride reverses the order, because incrementing moves the stored iterator backwards
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _OtherIter, class _OtherStride)
   _CCCL_REQUIRES(::cuda::std::totally_ordered_with<_Iter, _OtherIter>)
@@ -362,7 +367,8 @@ public:
   operator<(const strided_iterator& __x, const strided_iterator<_OtherIter, _OtherStride>& __y) noexcept(
     noexcept(::cuda::std::declval<const _Iter&>() < ::cuda::std::declval<const _OtherIter&>()))
   {
-    return __x.__iter() < __y.base();
+    _CCCL_ASSERT((__x.stride() < 0) == (__y.stride() < 0), "Ordering strided_iterators with different directions");
+    return __x.stride() < 0 ? __y.base() < __x.__iter() : __x.__iter() < __y.base();
   }
 
   //! @brief Compares two @c strided_iterator's for greater than by comparing the stored iterators

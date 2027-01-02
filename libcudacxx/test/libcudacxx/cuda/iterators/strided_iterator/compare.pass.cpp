@@ -17,6 +17,7 @@
 
 #include <cuda/std/cassert>
 
+#include "test_comparisons.h"
 #include "test_iterators.h"
 #include "test_macros.h"
 #include "types.h"
@@ -96,10 +97,47 @@ TEST_FUNC constexpr void test(Stride stride)
   }
 }
 
+// Advancing with a negative stride moves the stored iterator backwards
+template <class Stride>
+TEST_FUNC constexpr void test_negative_stride(Stride stride)
+{
+  int buffer[] = {1, 2, 3, 4, 5, 6, 7, 8};
+
+  {
+    cuda::strided_iterator iter1{buffer + 7, stride};
+    cuda::strided_iterator iter2 = iter1 + 3;
+
+    assert(iter2 - iter1 == 3);
+    assert(testComparisons(iter1, iter1, true, false));
+    assert(testComparisons(iter1, iter2, false, true));
+
+#if TEST_HAS_SPACESHIP()
+    assert(testOrder(iter1, iter2, cuda::std::strong_ordering::less));
+#endif // TEST_HAS_SPACESHIP()
+  }
+
+  { // Different stride types and magnitudes in the same direction
+    cuda::strided_iterator iter1{buffer + 7, stride};
+    cuda::strided_iterator iter2{buffer + 1, -2};
+    cuda::strided_iterator iter3{buffer + 1, -3};
+
+    assert(testComparisons(iter1, iter2, false, true));
+    assert(testComparisons(iter1, iter3, false, true));
+    assert(testComparisons(iter2, iter3, true, false));
+
+#if TEST_HAS_SPACESHIP()
+    assert(testOrder(iter1, iter2, cuda::std::strong_ordering::less));
+#endif // TEST_HAS_SPACESHIP()
+  }
+}
+
 TEST_FUNC constexpr bool test()
 {
   test(2);
   test(Stride<2>{});
+
+  test_negative_stride(-2);
+  test_negative_stride(Stride<-2>{});
 
   return true;
 }
