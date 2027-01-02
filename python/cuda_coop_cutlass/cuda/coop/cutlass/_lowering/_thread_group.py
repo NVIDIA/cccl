@@ -2,18 +2,23 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Lower group queries and synchronization to native CUDA extern calls.
+"""Lower group queries, synchronization and warp dispatch.
 
 Resolve hierarchy facts before emitting a request. Query wrappers return
 CuTe integer values, membership returns Uint8, and synchronization
 returns no value. All group and dtype choices are static; the extern ABI
-has no runtime arguments.
+has no runtime arguments. Whole-warp partitions use CuTe's linear thread
+index and control flow directly, so dispatch alone needs no extern call.
 """
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import partial
+from itertools import accumulate
 
+import cutlass
 from cuda.coop.cutlass._planning import (
     cpp_level_expr,
     normalize_thread_level,
@@ -21,17 +26,22 @@ from cuda.coop.cutlass._planning import (
     resolve_thread_group,
     validate_thread_group_query_dtype,
 )
+from cutlass import cute
 
 from .._compiler import _rendering, _state, _types
 from .._compiler._launch import current_kernel_launch_facts
 from .._compiler._types import provider_ffi
-from .._thread_group import ThreadGroup
+from .._thread_group import ThreadGroup, WarpPartition
 from .._validation import _is_dtype_selector
 
 _SCOPE = "cuda.coop.cutlass"
 _LEVEL_ORDER = {"thread": 0, "warp": 1, "block": 2, "cluster": 3, "grid": 4}
 _QUERY_OPS = frozenset({"rank", "count"})
 _SYNC_OPS = frozenset({"sync", "sync_aligned"})
+# A specialized origin is valid only while tracing its own branch.
+_ACTIVE_VIEW: ContextVar[WarpPartition | None] = ContextVar(
+    "warp_dispatch_view", default=None
+)
 
 
 @dataclass(frozen=True)
@@ -130,6 +140,99 @@ def _resolve_method_group(group, op, level="thread"):
         current_kernel_launch_facts(),
         through_level=level if op in _QUERY_OPS else None,
     ).require_supported()
+
+
+def _validate_partition(group):
+    if group.static_unit_count is not None and _ACTIVE_VIEW.get() is not group:
+        raise ValueError("query a dispatch view only inside its callback")
+    block = _resolve_method_group(group._block, "rank")
+    threads = block.hierarchy.block_thread_count
+    required = 32 * sum(group.warp_counts)
+    if threads != required:
+        counts = ", ".join(map(str, group.warp_counts))
+        raise ValueError(
+            f"group_as({counts}) requires exactly {required} "
+            f"block threads, got {threads}"
+        )
+
+
+def _select_group_value(group, thread, values):
+    """Select by prefix boundaries, including unaligned group origins."""
+    if group.static_group_rank is not None:
+        return values[group.static_group_rank]
+    result = values[0]
+    for start, value in zip(accumulate(group.warp_counts), values[1:]):
+        result = cutlass.select_(thread >= 32 * start, value, result)
+    return result
+
+
+def partition_query(group, op, level):
+    """Use the block's x-first linear thread rank for every partition."""
+    level = normalize_thread_level(level, scope=_SCOPE, feature=op)
+    if level not in ("thread", "warp", "block"):
+        raise NotImplementedError("group_as queries stop at the block")
+    _validate_partition(group)
+    counts = group.warp_counts
+    if op == "count" and level == "block":
+        return cutlass.Uint32(len(counts))
+    if op == "count":
+        size = group.static_unit_count
+        if size is None:
+            size = _select_group_value(
+                group, cute.arch.linear_thread_idx(), counts
+            )
+        return cutlass.Uint32(size * (32 if level == "thread" else 1))
+
+    thread = cute.arch.linear_thread_idx()
+    if level == "block":
+        return cutlass.Uint32(
+            _select_group_value(group, thread, range(len(counts)))
+        )
+    origins = tuple(accumulate(counts, initial=0))[:-1]
+    local = thread - 32 * _select_group_value(group, thread, origins)
+    return cutlass.Uint32(local if level == "thread" else local // 32)
+
+
+def partition_dispatch(group, policy, callback, args):
+    """Emit mutually exclusive CuTe branches without a synchronization point."""
+    if _ACTIVE_VIEW.get() is not None:
+        raise NotImplementedError("nested dispatch is unsupported")
+    if group.static_unit_count is not None:
+        raise ValueError("call dispatch on the original partition")
+    counts = group.warp_counts
+    if policy == "group_rank":
+        # Compare directly with each boundary. Computing the group rank
+        # first would add a chain of selects before the first branch.
+        _validate_partition(group)
+        selector = cute.arch.linear_thread_idx()
+        cases = tuple(enumerate(counts))
+        boundaries = tuple(accumulate(counts))
+    elif policy == "unit_count":
+        selector = group.count("warp")
+        cases = tuple((None, size) for size in dict.fromkeys(counts))
+    else:
+        raise ValueError("dispatch policy must be 'group_rank' or 'unit_count'")
+
+    def invoke(view):
+        token = _ACTIVE_VIEW.set(view)
+        try:
+            if callback(view, *args) is not None:
+                raise TypeError("dispatch callback must return None")
+        finally:
+            _ACTIVE_VIEW.reset(token)
+
+    def emit(i):
+        rank, size = cases[i]
+        view = group._create(group._block, counts, rank, size)
+        if i + 1 == len(cases):
+            invoke(view)
+            return
+        match = (
+            selector == size if rank is None else selector < 32 * boundaries[i]
+        )
+        cutlass.if_generate(match, partial(invoke, view), partial(emit, i + 1))
+
+    emit(0)
 
 
 def _result_type(group, level, dtype):

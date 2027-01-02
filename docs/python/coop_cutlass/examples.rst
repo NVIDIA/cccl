@@ -37,6 +37,11 @@ order of the :doc:`API reference <api>`:
      - :func:`~cuda.coop.cutlass.load`,
        :func:`~cuda.coop.cutlass.inclusive_sum`,
        :func:`~cuda.coop.cutlass.store`
+   * - :download:`warp_dispatch.py
+       <../../../python/cuda_coop_cutlass/examples/warp_dispatch.py>`
+     - Row sums, squared norms and a transpose in five warps
+     - :meth:`~cuda.coop.cutlass.ThreadGroup.group_as` and
+       :meth:`~cuda.coop.cutlass.WarpPartition.dispatch` for role selection
    * - `block_storage.py
        <https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/examples/block_storage.py>`__
      - One :class:`~cuda.coop.cutlass.TempStorage` reused on every trip

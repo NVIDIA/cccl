@@ -126,3 +126,56 @@ def test_higher_mapped_query_rejected():
 
     with pytest.raises(Exception, match="immediate parent"):
         cute.compile[(GPUArch("sm_80"),)](launch)
+
+
+@pytest.mark.parametrize(
+    "case, message",
+    [
+        ("dynamic_size", "static integer"),
+        ("partial_warp", "exactly 160"),
+        ("return_value", "callback must return None"),
+        ("nested", "nested dispatch"),
+        ("nested_partition", "nested dispatch"),
+        ("escaped_view", "only inside its callback"),
+        ("sibling_view", "only inside its callback"),
+        ("escaped_dispatch", "original partition"),
+        ("collective", "must be a ThreadGroup"),
+    ],
+)
+def test_unsupported_partition(case, message):
+    saved = []
+
+    def callback(view):
+        if case == "nested":
+            view.dispatch("unit_count", callback)
+        elif case == "nested_partition":
+            groups = coop.this_block().group_as(1, 1, 3)
+            groups.dispatch("unit_count", lambda other: None)
+        elif case in ("escaped_view", "escaped_dispatch", "sibling_view"):
+            if case == "sibling_view" and saved:
+                saved[0].rank()
+            saved.append(view)
+        elif case == "collective":
+            coop.sum(view, cutlass.Int32(1))
+        elif case == "return_value":
+            return view.rank()
+
+    @cute.kernel
+    def kernel():
+        block = coop.this_block()
+        if cutlass.const_expr(case == "dynamic_size"):
+            block.group_as(block.rank("warp"))
+        else:
+            block.group_as(1, 1, 3).dispatch("group_rank", callback)
+            if cutlass.const_expr(case == "escaped_view"):
+                saved[-1].rank()
+            elif cutlass.const_expr(case == "escaped_dispatch"):
+                saved[-1].dispatch("unit_count", callback)
+
+    @cute.jit
+    def launch():
+        kernel().launch(grid=1, block=threads)
+
+    threads = 159 if case == "partial_warp" else 160
+    with pytest.raises(Exception, match=message):
+        cute.compile[(GPUArch("sm_80"),)](launch)

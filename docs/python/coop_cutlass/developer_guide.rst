@@ -580,6 +580,12 @@ provider calls.
    * - User-facing values and groups
      - ``_thread_data.py``, ``_thread_group.py``, ``_temp_storage.py``,
        and their ``.pyi`` files
+   * - Whole-warp dispatch
+     - ``_lowering/_thread_group.py`` checks the launch and emits CuTe
+       control flow using ``cute.arch.linear_thread_idx()``. Dispatch
+       itself adds no C++ request to the bundle. A future collective
+       would need scratch and synchronization for each participating
+       group, including groups that share code.
    * - Family planning and lowering
      - ``_planning/group/`` and ``_lowering/``. Public entry points live
        in the corresponding ``_group_*.py`` modules.

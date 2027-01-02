@@ -53,6 +53,9 @@ from ._thread_group import (
     ThreadHierarchy as ThreadHierarchy,
 )
 from ._thread_group import (
+    WarpPartition as WarpPartition,
+)
+from ._thread_group import (
     this_block as this_block,
 )
 from ._thread_group import (
