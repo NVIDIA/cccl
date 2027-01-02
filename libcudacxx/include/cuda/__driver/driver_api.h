@@ -360,23 +360,62 @@ __memcpyAsync(void* __dst, const void* __src, ::cuda::std::size_t __count, ::CUs
 }
 
 #  if _CCCL_CTK_AT_LEAST(13, 0)
+_CCCL_HOST_API inline void __streamSynchronize(::CUstream __stream);
+[[nodiscard]] _CCCL_HOST_API inline __driver_status
+__streamIsCapturingNoThrow(::CUstream __stream, ::CUstreamCaptureStatus& __status) noexcept;
+
 _CCCL_HOST_API inline void __memcpyAsyncWithAttributes(
   void* __dst, const void* __src, ::cuda::std::size_t __count, ::CUstream __stream, ::CUmemcpyAttributes __attributes)
 {
+  if (__count == 0)
+  {
+    return;
+  }
+
   static const auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION_VERSIONED(cuMemcpyBatchAsync, cuMemcpyBatchAsync, 13, 0);
-  ::cuda::std::size_t __zero    = 0;
-  _CCCLRT_CALL_STREAM_DRIVER_FN(
-    __driver_fn,
-    __stream,
-    "Failed to perform a memcpy with attributes",
-    reinterpret_cast<::CUdeviceptr*>(&__dst),
-    reinterpret_cast<::CUdeviceptr*>(&__src),
-    &__count,
-    1,
-    &__attributes,
-    &__zero,
-    1,
-    __stream);
+  // cuMemcpyBatchAsync rejects the legacy default stream and requires a CUDA 13.0+ driver.
+  if (__driver_fn.__status_.__ok() && __stream != nullptr && __stream != CU_STREAM_LEGACY)
+  {
+    ::cuda::std::size_t __zero = 0;
+    const auto __status        = ::cuda::__driver::__driver_api_status(
+      __driver_fn.__fn_(
+        reinterpret_cast<::CUdeviceptr*>(&__dst),
+        reinterpret_cast<::CUdeviceptr*>(&__src),
+        &__count,
+        1,
+        &__attributes,
+        &__zero,
+        1,
+        __stream),
+      __driver_fn.__status_.__api_);
+    if (__status.__ok())
+    {
+      return;
+    }
+
+    // Drivers before CUDA 13.5 cannot capture cuMemcpyBatchAsync; fall back to cuMemcpyAsync
+    // during active capture when stream-ordered or relaxed source access is requested.
+    if (__status.__status_ == ::CUDA_ERROR_STREAM_CAPTURE_UNSUPPORTED
+        && __attributes.srcAccessOrder != ::CU_MEMCPY_SRC_ACCESS_ORDER_DURING_API_CALL)
+    {
+      ::CUstreamCaptureStatus __capture_status = ::CU_STREAM_CAPTURE_STATUS_NONE;
+      const auto __capture_query = ::cuda::__driver::__streamIsCapturingNoThrow(__stream, __capture_status);
+      if (__capture_query.__ok() && __capture_status == ::CU_STREAM_CAPTURE_STATUS_ACTIVE)
+      {
+        ::cuda::__driver::__memcpyAsync(__dst, __src, __count, __stream);
+        return;
+      }
+    }
+
+    ::cuda::__driver::__throw_if_failed(
+      __status, _CCCLRT_STREAM_ERROR_MESSAGE(__stream, "Failed to perform a memcpy with attributes"));
+  }
+
+  ::cuda::__driver::__memcpyAsync(__dst, __src, __count, __stream);
+  if (__attributes.srcAccessOrder == ::CU_MEMCPY_SRC_ACCESS_ORDER_DURING_API_CALL)
+  {
+    ::cuda::__driver::__streamSynchronize(__stream);
+  }
 }
 
 _CCCL_HOST_API inline void __memcpyBatchAsync(
@@ -830,6 +869,13 @@ _CCCL_HOST_API inline void __threadExchangeStreamCaptureMode(::CUstreamCaptureMo
   _CCCL_TRY_DRIVER_API(::cuda::__driver::__threadExchangeStreamCaptureModeNoThrow,
                        "Failed to exchange the thread's stream capture mode",
                        __mode);
+}
+
+[[nodiscard]] _CCCL_HOST_API inline __driver_status
+__streamIsCapturingNoThrow(::CUstream __stream, ::CUstreamCaptureStatus& __status) noexcept
+{
+  static const auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuStreamIsCapturing);
+  return _CCCLRT_CALL_DRIVER_FUNCTION(__driver_fn, __stream, &__status);
 }
 
 [[nodiscard]] _CCCL_HOST_API inline ::CUstreamCaptureStatus __streamIsCapturing(::CUstream __stream)
