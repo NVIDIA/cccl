@@ -780,13 +780,14 @@ inline constexpr bool __fpmp2_stat_div_assignable_v<
 // Does fpmp2<_FpType> take the scalar _Tp by a deduced parameter? It takes a double into a
 // float pair, and binary128, by a fixed parameter type instead; fpmp2_stat declares those
 // constructors separately, and keeping them out of its deduced ones leaves one candidate
-// per source.
+// per source. Where binary128 is long double itself, fpmp2 takes it with its long double
+// constructor, which deduces.
 template <class _Tp, class _FpType>
 inline constexpr bool __fpmp2_stat_deduced_scalar_v =
   ::cuda::std::is_arithmetic_v<_Tp> && !(::cuda::std::is_same_v<_Tp, double> && __fpmp2_is_fp32_v<_FpType>)
-#if _CCCL_FPMP_FP128_ENABLE == 1
+#if _CCCL_FPMP_FP128_ENABLE == 1 && _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
   && !::cuda::std::is_same_v<_Tp, __fpmp_fp128>
-#endif // _CCCL_FPMP_FP128_ENABLE == 1
+#endif // _CCCL_FPMP_FP128_ENABLE == 1 && _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
   ;
 
 //! @brief Statistics-collecting drop-in replacement for `fpmp2`
@@ -994,12 +995,16 @@ public:
   }
 
 #if _CCCL_FPMP_FP128_ENABLE == 1
+  // Where binary128 is long double itself, the deduced constructors above take it for both
+  // pairs, as the long double constructor of fpmp2 does.
+#  if _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
   //! @brief Construct a double-double from a binary128 value
   _CCCL_TEMPLATE(class _Up = _FpType)
   _CCCL_REQUIRES(__fpmp2_is_fp64_v<_Up>)
   _CCCL_FPMP_FP128_API constexpr _CCCL_FPMP_EXPLICIT fpmp2_stat(__fpmp_fp128 __d) noexcept
       : __stat_v_{__d}
   {}
+#  endif // _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
   //! @brief Explicit conversion of a double-double to binary128
   _CCCL_TEMPLATE(class _Up = _FpType)
   _CCCL_REQUIRES(__fpmp2_is_fp64_v<_Up>)
@@ -1009,9 +1014,11 @@ public:
   }
   // A double-float has no binary128 interchange in either direction, deleted rather
   // than absent for the same reason as in fpmp2: the diagnostic then names the rule.
+#  if _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
   _CCCL_TEMPLATE(class _Up = _FpType)
   _CCCL_REQUIRES(__fpmp2_is_fp32_v<_Up>)
   _CCCL_FPMP_FP128_API _CCCL_FPMP_EXPLICIT fpmp2_stat(__fpmp_fp128) = delete;
+#  endif // _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
   _CCCL_TEMPLATE(class _Up = _FpType)
   _CCCL_REQUIRES(__fpmp2_is_fp32_v<_Up>)
   _CCCL_FPMP_FP128_API explicit operator __fpmp_fp128() const = delete;
