@@ -11,6 +11,7 @@
 #include <thrust/equal.h>
 #include <thrust/functional.h>
 
+#include <cuda/__functional/return_constant.h>
 #include <cuda/devices>
 #include <cuda/execution.tune.h>
 #include <cuda/iterator>
@@ -90,7 +91,7 @@ CUB_TEST("DeviceTransform::Generate custom stream", "[device][transform]", CUB_S
 {
   using type          = int;
   const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
-  auto generator      = cub::detail::__return_constant<type>{1337};
+  auto generator      = ::cuda::__return_constant<type>{1337};
   c2h::device_vector<type> result(num_items, thrust::no_init);
 
   cudaStream_t stream;

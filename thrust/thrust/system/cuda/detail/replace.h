@@ -23,6 +23,7 @@
 #  include <thrust/system/cuda/detail/transform.h>
 
 #  include <cuda/__functional/equal_to_value.h>
+#  include <cuda/__functional/return_constant.h>
 
 THRUST_NAMESPACE_BEGIN
 namespace cuda_cub
@@ -32,19 +33,14 @@ void _CCCL_HOST_DEVICE_API
 replace(execution_policy<Derived>& policy, Iterator first, Iterator last, T const& old_value, T const& new_value)
 {
   cuda_cub::transform_if(
-    policy,
-    first,
-    last,
-    first,
-    CUB_NS_QUALIFIER::detail::__return_constant<T>{new_value},
-    ::cuda::equal_to_value<T>{old_value});
+    policy, first, last, first, ::cuda::__return_constant<T>{new_value}, ::cuda::equal_to_value<T>{old_value});
 }
 
 template <class Derived, class Iterator, class Predicate, class T>
 void _CCCL_HOST_DEVICE_API
 replace_if(execution_policy<Derived>& policy, Iterator first, Iterator last, Predicate pred, T const& new_value)
 {
-  cuda_cub::transform_if(policy, first, last, first, CUB_NS_QUALIFIER::detail::__return_constant<T>{new_value}, pred);
+  cuda_cub::transform_if(policy, first, last, first, ::cuda::__return_constant<T>{new_value}, pred);
 }
 
 template <class Derived, class Iterator, class StencilIt, class Predicate, class T>
@@ -56,8 +52,7 @@ void _CCCL_HOST_DEVICE_API replace_if(
   Predicate pred,
   T const& new_value)
 {
-  cuda_cub::transform_if(
-    policy, first, last, stencil, first, CUB_NS_QUALIFIER::detail::__return_constant<T>{new_value}, pred);
+  cuda_cub::transform_if(policy, first, last, stencil, first, ::cuda::__return_constant<T>{new_value}, pred);
 }
 
 template <class Derived, class InputIt, class OutputIt, class Predicate, class T>
