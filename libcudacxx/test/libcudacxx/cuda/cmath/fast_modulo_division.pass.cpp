@@ -173,6 +173,22 @@ TEST_HOST_DEVICE_FUNC void test_mixed_small_types()
   assert(result.second == 1);
 }
 
+template <typename T>
+TEST_HOST_DEVICE_FUNC void test_regression_case(T n, T d, T q, T r)
+{
+  volatile T runtime_n = n;
+  volatile T runtime_d = d;
+  const T dividend = runtime_n;
+  const T denominator = runtime_d;
+  const cuda::fast_mod_div<T> divisor{denominator};
+
+  assert(dividend / divisor == q);
+  assert(dividend % divisor == r);
+  const auto result = cuda::div(dividend, divisor);
+  assert(result.first == q);
+  assert(result.second == r);
+}
+
 TEST_HOST_DEVICE_FUNC bool test()
 {
   test<int8_t, int8_t>();
@@ -196,6 +212,11 @@ TEST_HOST_DEVICE_FUNC bool test()
   test_mixed_small_types<int8_t, uint16_t>();
   test_mixed_small_types<uint8_t, uint16_t>();
   test_mixed_small_types<int16_t, uint16_t>();
+  test_regression_case<int64_t>(
+    9223372036854775806LL, 7, 1317624576693539400LL, 6);
+  test_regression_case<int64_t>(
+    4611686018427387901LL, 4611686018427387902LL, 0, 4611686018427387901LL);
+  test_regression_case<uint32_t>(3435973841U, 7U, 490853405U, 6U);
 
 #if _CCCL_HAS_INT128()
   test_int128();
