@@ -23,6 +23,7 @@
 
 #include <cuda/__utility/immovable.h>
 #include <cuda/std/__atomic/order.h>
+#include <cuda/std/__utility/exchange.h>
 #include <cuda/std/atomic>
 
 #include <cuda/experimental/__detail/type_traits.cuh>
@@ -47,8 +48,10 @@ public:
 
   _CCCL_HOST_DEVICE_API void run() noexcept
   {
-    // execute work items until the __finishing_ flag is set:
-    while (!__finishing_.load(::cuda::std::memory_order_acquire))
+    // Execute work items until the finish task has run. A nested call only waits for __finishing_, because the
+    // outer call may already have dequeued the finish task.
+    const bool __nested = ::cuda::std::exchange(__running_, true);
+    while (__nested ? !__finishing_.load(::cuda::std::memory_order_acquire) : !__finish_task_.__done_)
     {
       __queue_.wait_for_item();
       __execute_all();
@@ -63,9 +66,10 @@ public:
   {
     if (!__finishing_.exchange(true, ::cuda::std::memory_order_acq_rel))
     {
-      // push an empty work item to the queue to wake up the consuming thread
-      // and let it finish:
-      __queue_.push(&__noop_task);
+      // push a work item to the queue to wake up the consuming thread and let it
+      // finish. Do not touch *this afterwards: run() may have returned and the
+      // loop may have been destroyed.
+      __queue_.push(&__finish_task_);
     }
   }
 
@@ -146,11 +150,24 @@ public:
     return true;
   }
 
-  _CCCL_HOST_DEVICE_API static void __noop_(__task*) noexcept {}
+  struct _CCCL_TYPE_VISIBILITY_DEFAULT __finish_task_t : __task
+  {
+    _CCCL_HOST_DEVICE_API __finish_task_t() noexcept
+        : __task{&__execute_impl}
+    {}
 
+    _CCCL_HOST_DEVICE_API static void __execute_impl(__task* __p) noexcept
+    {
+      static_cast<__finish_task_t*>(__p)->__done_ = true;
+    }
+
+    bool __done_ = false;
+  };
+
+  bool __running_ = false; // only accessed by the thread that calls run()
   ::cuda::std::atomic<bool> __finishing_{false};
   __atomic_intrusive_queue<&__task::__next_> __queue_{};
-  __task __noop_task{&__noop_};
+  __finish_task_t __finish_task_{};
 };
 
 template <class _Env>
