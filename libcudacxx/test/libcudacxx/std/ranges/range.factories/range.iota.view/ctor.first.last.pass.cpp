@@ -8,13 +8,28 @@
 //
 //===----------------------------------------------------------------------===//
 
-// constexpr iota_view(iterator first, see below last);
+// constexpr explicit iota_view(iterator first, see below last); // explicit since C++23
 
 #include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
+#include "test_convertible.h"
 #include "test_macros.h"
 #include "types.h"
+
+static_assert(!test_convertible<cuda::std::ranges::iota_view<SomeInt, SomeInt>,
+                                cuda::std::ranges::iterator_t<cuda::std::ranges::iota_view<SomeInt, SomeInt>>,
+                                cuda::std::ranges::iterator_t<cuda::std::ranges::iota_view<SomeInt, SomeInt>>>(),
+              "This constructor must be explicit");
+static_assert(!test_convertible<cuda::std::ranges::iota_view<SomeInt>,
+                                cuda::std::ranges::iterator_t<cuda::std::ranges::iota_view<SomeInt>>,
+                                cuda::std::unreachable_sentinel_t>(),
+              "This constructor must be explicit");
+static_assert(
+  !test_convertible<cuda::std::ranges::iota_view<SomeInt, IntComparableWith<SomeInt>>,
+                    cuda::std::ranges::iterator_t<cuda::std::ranges::iota_view<SomeInt, IntComparableWith<SomeInt>>>,
+                    cuda::std::ranges::sentinel_t<cuda::std::ranges::iota_view<SomeInt, IntComparableWith<SomeInt>>>>(),
+  "This constructor must be explicit");
 
 TEST_FUNC constexpr bool test()
 {

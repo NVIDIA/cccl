@@ -7,7 +7,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// constexpr drop_while_view(V base, Pred pred);
+// constexpr explicit drop_while_view(V base, Pred pred); // explicit since C++23
 
 #include <cuda/std/cassert>
 #include <cuda/std/ranges>
@@ -15,6 +15,7 @@
 #include <cuda/std/utility>
 
 #include "MoveOnly.h"
+#include "test_convertible.h"
 #include "test_macros.h"
 
 struct View : cuda::std::ranges::view_base
@@ -37,6 +38,9 @@ struct Pred
   {}
   TEST_FUNC bool operator()(int) const;
 };
+
+static_assert(!test_convertible<cuda::std::ranges::drop_while_view<View, Pred>, View, Pred>(),
+              "This constructor must be explicit");
 
 TEST_FUNC constexpr bool test()
 {

@@ -8,11 +8,12 @@
 //
 //===----------------------------------------------------------------------===//
 
-// constexpr transform_view(View, F);
+// constexpr explicit transform_view(View, F); // explicit since C++23
 
 #include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
+#include "test_convertible.h"
 #include "test_macros.h"
 
 struct Range : cuda::std::ranges::view_base
@@ -43,6 +44,9 @@ struct F
   }
 };
 
+static_assert(!test_convertible<cuda::std::ranges::transform_view<Range, F>, Range, F>(),
+              "This constructor must be explicit");
+
 TEST_FUNC constexpr bool test()
 {
   int buff[] = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -60,7 +64,7 @@ TEST_FUNC constexpr bool test()
   {
     Range range(buff, buff + 8);
     F f{};
-    cuda::std::ranges::transform_view<Range, F> view = {range, f};
+    cuda::std::ranges::transform_view<Range, F> view{range, f};
     assert(view[0] == 101);
     assert(view[1] == 102);
     // ...
