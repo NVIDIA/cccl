@@ -25,6 +25,12 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
 
+#if _CCCL_CUDA_COMPILER(NVCC, <, 12, 2)
+// Older nvcc emits invalid host code for byteswap if from_chars first
+// instantiates numeric_limits<unsigned char> through a conditional type.
+static_assert(::cuda::std::numeric_limits<unsigned char>::is_specialized);
+#endif // _CCCL_CUDA_COMPILER(NVCC, <, 12, 2)
+
 CUB_NAMESPACE_BEGIN
 #ifndef _CCCL_DOXYGEN_INVOKED // Do not document
 /******************************************************************************
@@ -209,30 +215,57 @@ private:
 template <Category Kind, bool Primitive, typename UnsignedBitsT, typename T>
 using BaseTraits = detail::BaseTraits<Kind, Primitive, UnsignedBitsT, T>;
 
+namespace detail
+{
+// Use the third argument to select built-in bases only for matching (T, T) pairs.
+// Keep the base dependent so including this header does not instantiate its
+// constants or numeric_limits until the corresponding traits are used.
+template <typename T, typename U, typename = T>
+struct numeric_traits_base
+{
+  using type _CCCL_NODEBUG = BaseTraits<NOT_A_NUMBER, false, T, T>;
+};
+
+template <typename T>
+struct numeric_traits_base<T, T, char>
+{
+  using type _CCCL_NODEBUG =
+    BaseTraits<::cuda::std::numeric_limits<T>::is_signed ? SIGNED_INTEGER : UNSIGNED_INTEGER, true, unsigned char, T>;
+};
+
+template <typename T>
+struct numeric_traits_base<T, T, bool>
+{
+  using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, typename UnitWord<T>::VolatileWord, T>;
+};
+
+// clang-format off
+template <typename T> struct numeric_traits_base<T, T, signed char>         { using type _CCCL_NODEBUG = BaseTraits<SIGNED_INTEGER, true, unsigned char, T>; };
+template <typename T> struct numeric_traits_base<T, T, short>               { using type _CCCL_NODEBUG = BaseTraits<SIGNED_INTEGER, true, unsigned short, T>; };
+template <typename T> struct numeric_traits_base<T, T, int>                 { using type _CCCL_NODEBUG = BaseTraits<SIGNED_INTEGER, true, unsigned int, T>; };
+template <typename T> struct numeric_traits_base<T, T, long>                { using type _CCCL_NODEBUG = BaseTraits<SIGNED_INTEGER, true, unsigned long, T>; };
+template <typename T> struct numeric_traits_base<T, T, long long>           { using type _CCCL_NODEBUG = BaseTraits<SIGNED_INTEGER, true, unsigned long long, T>; };
+
+template <typename T> struct numeric_traits_base<T, T, unsigned char>       { using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, unsigned char, T>; };
+template <typename T> struct numeric_traits_base<T, T, unsigned short>      { using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, unsigned short, T>; };
+template <typename T> struct numeric_traits_base<T, T, unsigned int>        { using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, unsigned int, T>; };
+template <typename T> struct numeric_traits_base<T, T, unsigned long>       { using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, unsigned long, T>; };
+template <typename T> struct numeric_traits_base<T, T, unsigned long long>  { using type _CCCL_NODEBUG = BaseTraits<UNSIGNED_INTEGER, true, unsigned long long, T>; };
+
+template <typename T> struct numeric_traits_base<T, T, float>               { using type _CCCL_NODEBUG = BaseTraits<FLOATING_POINT, true, unsigned int, T>; };
+template <typename T> struct numeric_traits_base<T, T, double>              { using type _CCCL_NODEBUG = BaseTraits<FLOATING_POINT, true, unsigned long long, T>; };
+// clang-format on
+} // namespace detail
+
 //! Numeric type traits for radix sort key operations, decoupled lookback and tuning. You can specialize this template
 //! for your own types if:
 //! * There is an unsigned integral type of equal size
 //! * The size of the type is smaller than 64bits
 //! * The arithmetic throughput of the type is similar to other built-in types of the same size
 //! For other types, if you want to use them with radix sort, please use the decomposer interface of the radix sort.
-// clang-format off
-template <typename T, typename = T> struct NumericTraits :            BaseTraits<NOT_A_NUMBER, false, T, T> {};
-
-template <> struct NumericTraits<NullType> :            BaseTraits<NOT_A_NUMBER, false, NullType, NullType> {};
-
-template <> struct NumericTraits<char> :                BaseTraits<::cuda::std::numeric_limits<char>::is_signed ? SIGNED_INTEGER : UNSIGNED_INTEGER, true, unsigned char, char> {};
-template <> struct NumericTraits<signed char> :         BaseTraits<SIGNED_INTEGER, true, unsigned char, signed char> {};
-template <> struct NumericTraits<short> :               BaseTraits<SIGNED_INTEGER, true, unsigned short, short> {};
-template <> struct NumericTraits<int> :                 BaseTraits<SIGNED_INTEGER, true, unsigned int, int> {};
-template <> struct NumericTraits<long> :                BaseTraits<SIGNED_INTEGER, true, unsigned long, long> {};
-template <> struct NumericTraits<long long> :           BaseTraits<SIGNED_INTEGER, true, unsigned long long, long long> {};
-
-template <> struct NumericTraits<unsigned char> :       BaseTraits<UNSIGNED_INTEGER, true, unsigned char, unsigned char> {};
-template <> struct NumericTraits<unsigned short> :      BaseTraits<UNSIGNED_INTEGER, true, unsigned short, unsigned short> {};
-template <> struct NumericTraits<unsigned int> :        BaseTraits<UNSIGNED_INTEGER, true, unsigned int, unsigned int> {};
-template <> struct NumericTraits<unsigned long> :       BaseTraits<UNSIGNED_INTEGER, true, unsigned long, unsigned long> {};
-template <> struct NumericTraits<unsigned long long> :  BaseTraits<UNSIGNED_INTEGER, true, unsigned long long, unsigned long long> {};
-// clang-format on
+template <typename T, typename U = T>
+struct NumericTraits : detail::numeric_traits_base<T, U>::type
+{};
 
 #  if _CCCL_HAS_INT128()
 template <>
@@ -318,8 +351,6 @@ private:
 #  endif // _CCCL_HAS_INT128()
 
 // clang-format off
-template <> struct NumericTraits<float> :               BaseTraits<FLOATING_POINT, true, unsigned int, float> {};
-template <> struct NumericTraits<double> :              BaseTraits<FLOATING_POINT, true, unsigned long long, double> {};
 #  if _CCCL_HAS_NVFP16()
     template <typename T> struct NumericTraits<__half, T> :          BaseTraits<FLOATING_POINT, true, unsigned short, T> {};
 #  endif // _CCCL_HAS_NVFP16()
@@ -331,8 +362,6 @@ template <> struct NumericTraits<double> :              BaseTraits<FLOATING_POIN
     template <typename T> struct NumericTraits<__nv_fp8_e4m3, T> :   BaseTraits<FLOATING_POINT, true, unsigned char, T> {};
     template <typename T> struct NumericTraits<__nv_fp8_e5m2, T> :   BaseTraits<FLOATING_POINT, true, unsigned char, T> {};
 #endif // _CCCL_HAS_NVFP8()
-
-template <> struct NumericTraits<bool> :                BaseTraits<UNSIGNED_INTEGER, true, UnitWord<bool>::VolatileWord, bool> {};
 // clang-format on
 
 namespace detail

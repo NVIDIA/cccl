@@ -14,11 +14,57 @@
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 
-CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
+static nvrtcProgram compile_program(const char* src)
 {
   nvrtcProgram prog{};
+  const char* name = "test";
 
-  const char* src  = R"asdf(
+  REQUIRE(NVRTC_SUCCESS == nvrtcCreateProgram(&prog, src, name, 0, nullptr, nullptr));
+
+  int ptx_version{};
+  REQUIRE(cudaSuccess == cub::PtxVersion(ptx_version));
+  const std::string arch = std::string("-arch=sm_") + std::to_string(ptx_version / 10);
+  const std::string std  = std::string("-std=c++") + std::to_string(_CCCL_STD_VER - 2000);
+
+  constexpr int num_includes = 6;
+  // NOLINTNEXTLINE(misc-const-correctness)
+  const char* includes[num_includes] = {
+    NVRTC_CUB_PATH, NVRTC_THRUST_PATH, NVRTC_LIBCUDACXX_PATH, NVRTC_CTK_PATH, arch.c_str(), std.c_str()};
+
+  std::size_t log_size{};
+  const nvrtcResult compile_result = nvrtcCompileProgram(prog, num_includes, includes);
+
+  REQUIRE(NVRTC_SUCCESS == nvrtcGetProgramLogSize(prog, &log_size));
+
+  const std::unique_ptr<char[]> log{new char[log_size]};
+  REQUIRE(NVRTC_SUCCESS == nvrtcGetProgramLog(prog, log.get()));
+  INFO("nvrtc log = " << log.get());
+  REQUIRE(NVRTC_SUCCESS == compile_result);
+
+  return prog;
+}
+
+CUB_TEST_CASE("Including CUB traits does not emit unused device globals", "[test][nvrtc]", CUB_SMALL)
+{
+  nvrtcProgram prog = compile_program(R"(
+    #include <cub/detail/align_bytes.cuh>
+    #include <cub/detail/numeric_traits.cuh>
+  )");
+
+  // Check the trait names in PTX so the test does not depend on the number of unrelated globals or the cubin format.
+  std::size_t ptx_size{};
+  REQUIRE(NVRTC_SUCCESS == nvrtcGetPTXSize(prog, &ptx_size));
+  std::string ptx(ptx_size, '\0');
+  REQUIRE(NVRTC_SUCCESS == nvrtcGetPTX(prog, ptx.data()));
+  REQUIRE(NVRTC_SUCCESS == nvrtcDestroyProgram(&prog));
+
+  CHECK(ptx.find("BaseTraits") == std::string::npos);
+  CHECK(ptx.find("AlignBytes") == std::string::npos);
+}
+
+CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
+{
+  const char* src   = R"asdf(
     #include <cub/agent/agent_adjacent_difference.cuh>
     #include <cub/agent/agent_batch_memcpy.cuh>
     #include <cub/agent/agent_for.cuh>
@@ -111,6 +157,9 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     #include <thrust/iterator/transform_iterator.h>
     #include <thrust/iterator/transform_output_iterator.h>
     #include <thrust/iterator/zip_iterator.h>
+
+    static_assert(cub::Traits<const volatile int>::MAX_KEY == 0x7fffffffu);
+    static_assert(!cub::detail::is_primitive_v<cub::NullType>);
 
     // Windows NVRTC defines only _WIN64 and uses 32-bit long.
     static_assert(cub::detail::AlignBytes<long2>::ALIGN_BYTES == alignof(long2));
@@ -461,29 +510,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
       }
     }
 )asdf";
-  const char* name = "test";
-
-  REQUIRE(NVRTC_SUCCESS == nvrtcCreateProgram(&prog, src, name, 0, nullptr, nullptr));
-
-  int ptx_version{};
-  REQUIRE(cudaSuccess == cub::PtxVersion(ptx_version));
-  const std::string arch = std::string("-arch=sm_") + std::to_string(ptx_version / 10);
-  const std::string std  = std::string("-std=c++") + std::to_string(_CCCL_STD_VER - 2000);
-
-  constexpr int num_includes = 6;
-  // NOLINTNEXTLINE(misc-const-correctness)
-  const char* includes[num_includes] = {
-    NVRTC_CUB_PATH, NVRTC_THRUST_PATH, NVRTC_LIBCUDACXX_PATH, NVRTC_CTK_PATH, arch.c_str(), std.c_str()};
-
-  std::size_t log_size{};
-  const nvrtcResult compile_result = nvrtcCompileProgram(prog, num_includes, includes);
-
-  REQUIRE(NVRTC_SUCCESS == nvrtcGetProgramLogSize(prog, &log_size));
-
-  const std::unique_ptr<char[]> log{new char[log_size]};
-  REQUIRE(NVRTC_SUCCESS == nvrtcGetProgramLog(prog, log.get()));
-  INFO("nvrtc log = " << log.get());
-  REQUIRE(NVRTC_SUCCESS == compile_result);
+  nvrtcProgram prog = compile_program(src);
 
   std::size_t code_size{};
   REQUIRE(NVRTC_SUCCESS == nvrtcGetCUBINSize(prog, &code_size));

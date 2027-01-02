@@ -26,14 +26,14 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail
 {
-/// Structure alignment
 template <typename T>
-struct AlignBytes
+struct align_bytes_impl
 {
-  /// The "true CUDA" alignment of T in bytes
-  static constexpr unsigned ALIGN_BYTES = alignof(T);
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static _CCCL_CONSTEVAL unsigned alignment() noexcept
+  {
+    return alignof(T);
+  }
 
-  /// The "truly aligned" type
   using Type = T;
 };
 
@@ -43,9 +43,12 @@ struct AlignBytes
 
 #  define __CUB_ALIGN_BYTES(t, b)                                                                  \
     template <>                                                                                    \
-    struct AlignBytes<t>                                                                           \
+    struct align_bytes_impl<t>                                                                     \
     {                                                                                              \
-      static constexpr unsigned ALIGN_BYTES = b;                                                   \
+      [[nodiscard]] _CCCL_HOST_DEVICE_API static _CCCL_CONSTEVAL unsigned alignment() noexcept     \
+      {                                                                                            \
+        return b;                                                                                  \
+      }                                                                                            \
                                                                                                    \
       typedef __align__(b) t Type;                                                                 \
       /* TODO(bgruber): rewriting the above to using Type __align__(b) = t; does not compile :S */ \
@@ -97,6 +100,21 @@ __CUB_ALIGN_BYTES(ulonglong4_32a, 32)
 __CUB_ALIGN_BYTES(double4_16a, 16)
 __CUB_ALIGN_BYTES(double4_32a, 32)
 #  endif // _CCCL_CTK_AT_LEAST(13, 0)
+
+// Clang diagnoses the deprecated CUDA vector typedefs when it instantiates Type.
+_CCCL_SUPPRESS_DEPRECATED_PUSH
+_CCCL_SUPPRESS_DEPRECATED_NVRTC_DIAG
+/// Keep the constant on the unary class template so it is only instantiated on use.
+template <typename T>
+struct AlignBytes
+{
+  /// The "true CUDA" alignment of T in bytes
+  static constexpr unsigned ALIGN_BYTES = align_bytes_impl<T>::alignment();
+
+  /// The "truly aligned" type
+  using Type = typename align_bytes_impl<T>::Type;
+};
+_CCCL_SUPPRESS_DEPRECATED_POP
 
 // clang-format off
 template <typename T> struct AlignBytes<volatile T> : AlignBytes<T> {};

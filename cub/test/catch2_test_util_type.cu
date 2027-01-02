@@ -61,6 +61,36 @@ CUB_TEST("Test CUB_DEFINE_DETECT_NESTED_TYPE", "[util][type]", CUB_SMALL)
   STATIC_REQUIRE(!cat_detect<HasDog>::value);
 }
 
+CUB_TEST("NumericTraits selects primitive bases only for matching type arguments", "[util][type]", CUB_SMALL)
+{
+  using int_base     = cub::BaseTraits<cub::SIGNED_INTEGER, true, unsigned int, int>;
+  using int_fallback = cub::BaseTraits<cub::NOT_A_NUMBER, false, int, int>;
+  using bool_base    = cub::BaseTraits<cub::UNSIGNED_INTEGER, true, cub::UnitWord<bool>::VolatileWord, bool>;
+  constexpr auto char_category =
+    cuda::std::numeric_limits<char>::is_signed ? cub::SIGNED_INTEGER : cub::UNSIGNED_INTEGER;
+  using char_base = cub::BaseTraits<char_category, true, unsigned char, char>;
+
+  STATIC_REQUIRE(cuda::std::is_base_of_v<int_base, cub::NumericTraits<int>>);
+  STATIC_REQUIRE(cuda::std::is_base_of_v<int_base, cub::Traits<const volatile int>>);
+  STATIC_REQUIRE(cuda::std::is_base_of_v<int_fallback, cub::NumericTraits<int, float>>);
+  STATIC_REQUIRE(cuda::std::is_base_of_v<bool_base, cub::NumericTraits<bool>>);
+  STATIC_REQUIRE(cuda::std::is_base_of_v<char_base, cub::NumericTraits<char>>);
+  STATIC_REQUIRE(&cub::NumericTraits<int>::MAX_KEY == &int_base::MAX_KEY);
+  STATIC_REQUIRE(cub::detail::is_primitive_v<const volatile double>);
+  STATIC_REQUIRE(!cub::detail::is_primitive_v<cub::NullType>);
+}
+
+CUB_TEST("NumericTraits maps floating-point radix keys in both directions", "[util][type]", CUB_SMALL)
+{
+  using traits = cub::NumericTraits<float>;
+  STATIC_REQUIRE(traits::LOWEST_KEY == 0xffffffffu);
+  STATIC_REQUIRE(traits::MAX_KEY == 0x7fffffffu);
+  CHECK(traits::TwiddleIn(0xbf800000u) == 0x407fffffu); // -1
+  CHECK(traits::TwiddleOut(0x407fffffu) == 0xbf800000u);
+  CHECK(traits::TwiddleIn(0x3f800000u) == 0xbf800000u); // +1
+  CHECK(traits::TwiddleOut(0xbf800000u) == 0x3f800000u);
+}
+
 // Lots of libraries (like pytorch or tensorflow) bring their own half types and customize cub::Traits for them.
 struct CustomHalf
 {
