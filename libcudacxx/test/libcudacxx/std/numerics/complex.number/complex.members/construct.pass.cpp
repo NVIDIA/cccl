@@ -12,7 +12,10 @@
 // constexpr complex(const T& re = T(), const T& im = T());
 
 #include <cuda/std/cassert>
+#include <cuda/std/cmath>
 #include <cuda/std/complex>
+#include <cuda/std/limits>
+#include <cuda/std/utility>
 
 #include "cuda_fp_types.h"
 #include "test_macros.h"
@@ -40,6 +43,16 @@ TEST_FUNC constexpr void test_constexpr()
     static_assert(c.real() == 10.5);
     static_assert(c.imag() == -9.5);
   }
+}
+
+template <class T>
+TEST_FUNC constexpr bool test_copy_move()
+{
+  using C = cuda::std::complex<T>;
+  const C original{cuda::std::numeric_limits<T>::quiet_NaN(), cuda::std::numeric_limits<T>::infinity()};
+  C copy        = original;
+  const C moved = cuda::std::move(copy);
+  return cuda::std::isnan(moved.real()) && cuda::std::isinf(moved.imag());
 }
 
 template <class T>
@@ -71,7 +84,14 @@ template <class T>
 TEST_FUNC void test()
 {
   test_nonconstexpr<T>();
-  test_constexpr<T>();
+  if constexpr (!cuda::std::__is_nvfp16_v<T>)
+  {
+    test_constexpr<T>();
+  }
+  assert(test_copy_move<T>());
+#ifdef _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
+  static_assert(test_copy_move<T>());
+#endif // _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
 }
 
 int main(int, char**)
@@ -82,10 +102,10 @@ int main(int, char**)
   test<long double>();
 #endif // _CCCL_HAS_LONG_DOUBLE()
 #if _LIBCUDACXX_HAS_NVFP16()
-  test_nonconstexpr<__half>();
+  test<__half>();
 #endif // _LIBCUDACXX_HAS_NVFP16()
 #if _LIBCUDACXX_HAS_NVBF16()
-  test_nonconstexpr<__nv_bfloat16>();
+  test<__nv_bfloat16>();
 #endif // _LIBCUDACXX_HAS_NVBF16()
 
   return 0;
