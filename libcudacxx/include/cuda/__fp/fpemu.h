@@ -48,8 +48,8 @@
 //!                        infinities, NaNs, and subnormals
 //!   - fpemu_accuracy::mid  — up to 1-2 least significant mantissa bits of error,
 //!                        limited INF, NaN and subnormal support
-//!   - fpemu_accuracy::low  — up to half of the mantissa bits may be lost,
-//!                        limited INF, NaN and subnormal support
+//!   - fpemu_accuracy::low  — about float precision (the top 24 of 53 significand
+//!                        bits are used), limited INF, NaN and subnormal support
 //!   - fpemu_accuracy::def  — default selector; equals high (IEEE-correct)
 //!
 //! The API supports both host and device code through appropriate decorators and
