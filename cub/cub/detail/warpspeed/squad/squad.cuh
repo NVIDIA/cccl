@@ -105,7 +105,6 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void
 squadDispatch(SpecialRegisters sr, const SquadDesc (&squads)[NumSquads], F f, int warpIdxStart = 0)
 {
   static_assert(NumSquads > 0);
-  // Discard the recursive calls at the leaf even when device optimizations are disabled (-G).
   if constexpr (NumSquads == 1)
   {
     // Leaf
