@@ -31,6 +31,8 @@
 #include <cuda/experimental/__cuco/bloom_filter_modes.cuh>
 #include <cuda/experimental/__cuco/bloom_filter_policy.cuh>
 
+#include <stdexcept>
+
 #include <testing.cuh>
 
 namespace cudax = cuda::experimental;
@@ -182,6 +184,49 @@ C2H_TEST("bloom_filter add and contains", "[bloom_filter]", configs)
     REQUIRE(
       thrust::none_of(thrust::cuda::par.on(stream.get()), contained.data(), contained.data() + num_keys, is_true{}));
   }
+}
+
+// Keep the upper boundary small enough to exercise it with a real allocation.
+struct bounded_policy : cudax::cuco::bloom_filter_policy<int>
+{
+  static constexpr unsigned int max_filter_blocks = 3;
+};
+
+// An unchecked multiplication by the block size would wrap to zero.
+struct wide_policy : cudax::cuco::bloom_filter_policy<int>
+{
+  static constexpr cuda::std::size_t max_filter_blocks = (cuda::std::numeric_limits<cuda::std::size_t>::max)() / 2 + 1;
+};
+
+C2H_TEST("bloom_filter byte budget", "[bloom_filter]")
+{
+  using bytes = cudax::cuco::bloom_filter_bytes;
+  using filter_type =
+    cudax::cuco::bloom_filter<int, cuda::std::dynamic_extent, cuda::thread_scope_device, bounded_policy>;
+  constexpr auto block_bytes = sizeof(filter_type::filter_block_type);
+  STATIC_REQUIRE(filter_type::min_bytes() == block_bytes);
+  STATIC_REQUIRE(filter_type::max_bytes() == 3 * block_bytes);
+
+  using wide_filter = cudax::cuco::bloom_filter<int, cuda::std::dynamic_extent, cuda::thread_scope_device, wide_policy>;
+  constexpr auto limit = (cuda::std::numeric_limits<cuda::std::size_t>::max)();
+  STATIC_REQUIRE(wide_filter::max_bytes() == limit - limit % block_bytes);
+
+  const cuda::stream stream{cuda::device_ref{0}};
+  auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  STATIC_REQUIRE(
+    !cuda::std::is_constructible_v<cudax::cuco::bloom_filter<int, 3>, cuda::stream_ref, decltype(mr), bytes>);
+
+  const filter_type minimum{stream, mr, bytes{block_bytes}};
+  const filter_type partial{stream, mr, bytes{3 * block_bytes - 1}};
+  const filter_type maximum{stream, mr, bytes{3 * block_bytes}};
+  REQUIRE(minimum.block_extent() == 1);
+  REQUIRE(partial.block_extent() == 2);
+  REQUIRE(maximum.block_extent() == 3);
+
+#if _CCCL_HAS_EXCEPTIONS()
+  REQUIRE_THROWS_AS((filter_type{stream, mr, bytes{block_bytes - 1}}), std::invalid_argument);
+  REQUIRE_THROWS_AS((filter_type{stream, mr, bytes{3 * block_bytes + 1}}), std::invalid_argument);
+#endif // _CCCL_HAS_EXCEPTIONS()
 }
 
 C2H_TEST("bloom_filter static block count", "[bloom_filter]")
