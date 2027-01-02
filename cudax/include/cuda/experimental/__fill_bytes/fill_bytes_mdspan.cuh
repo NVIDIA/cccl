@@ -33,6 +33,7 @@
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__exception/throw_error.h>
 #  include <cuda/std/__mdspan/default_accessor.h>
+#  include <cuda/std/__mdspan/fill.h>
 #  include <cuda/std/__mdspan/mdspan.h>
 #  include <cuda/std/__memory/is_sufficiently_aligned.h>
 #  include <cuda/std/__type_traits/has_unique_object_representation.h>
@@ -176,14 +177,14 @@ _CCCL_HOST_API void fill_bytes(::cuda::device_mdspan<_Tp, _Extents, _Layout, _Ac
                     "cudax::fill_bytes: destination mdspan must not have interleaved stride "
                     "order");
   }
-  if (__tensor_size == 1) // rank == 0 also falls into this case
+  if (__tensor_size == 1 || ::cuda::std::__mdspan_fill_is_contiguous(__mdspan))
   {
     auto* __data_ptr = __mdspan.data_handle();
     if constexpr (::cuda::__is_layout_stride_relaxed_v<_Layout>)
     {
       __data_ptr += __mdspan.mapping().offset();
     }
-    ::cuda::experimental::__fill_bytes_tile(__data_ptr, sizeof(_Tp), __byte_value, __stream);
+    ::cuda::experimental::__fill_bytes_tile(__data_ptr, __tensor_size * sizeof(_Tp), __byte_value, __stream);
     return;
   }
 

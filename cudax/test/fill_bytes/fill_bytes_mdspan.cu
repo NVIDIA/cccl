@@ -389,7 +389,7 @@ TEST_CASE("fill_bytes preserves surrounding bytes in strided subviews with offse
 {
   constexpr int rows   = 2;
   constexpr int cols   = 3;
-  constexpr int ld     = 4;
+  const int ld         = GENERATE(2, 4);
   constexpr int offset = 3;
   constexpr int alloc  = 16;
   using extents_t      = cuda::std::extents<int, rows, cols>;
@@ -427,6 +427,15 @@ TEST_CASE("fill_bytes handles rank-zero and zero-size mdspans", "[fill_bytes][ed
     auto input = make_host_data<uint32_t>(1, 0xCD);
     test_impl(input, to_byte_vector(input), cuda::std::dims<1>{0}, uint32_t{0xdeadbeef});
   }
+}
+
+TEST_CASE("fill_bytes honors the offset of a single element", "[fill_bytes][relaxed][offset]")
+{
+  auto input           = make_host_data<uint32_t>(3, 0xCD);
+  auto expected        = to_byte_vector(input);
+  constexpr auto value = uint16_t{0x1234};
+  fill_expected_element<uint32_t>(expected, 1, value);
+  test_impl_relaxed(input, expected, cuda::std::extents<int, 1>{}, cuda::dstrides<int, 1>(-1), 1, value);
 }
 
 TEST_CASE("fill_bytes rejects interleaved layout", "[fill_bytes][throw]")
