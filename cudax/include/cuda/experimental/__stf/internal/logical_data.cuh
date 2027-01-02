@@ -690,14 +690,15 @@ public:
         ref_instance.set_msir(reserved::msir_state_id::modified);
         current_instance.set_msir(reserved::msir_state_id::invalid);
 
-        prereqs.merge(ref_instance.get_read_prereq(), current_instance.get_read_prereq());
-
+        // Wait for both readers and writers of the destination before overwriting it.
+        prereqs.merge(ref_instance.get_read_prereq(), ref_instance.get_write_prereq());
         write_back(memory_node, instance_id, prereqs);
-        // total_write_back_cnt++;
-        // fprintf(stderr, "WRITE BACK... %s (%ld)!!\n", get_symbol().c_str(), total_write_back_cnt);
 
-        ref_instance.add_read_prereq(ctx, prereqs);
-        current_instance.add_read_prereq(ctx, prereqs);
+        // A write on another instance may invalidate the reference and clear its
+        // read prerequisites. Its storage must still wait for this copy before
+        // the next overwrite, even when nobody reads the value being written.
+        ref_instance.set_read_prereq(prereqs);
+        ref_instance.add_write_prereq(ctx, prereqs);
         break;
       }
 
@@ -753,12 +754,12 @@ public:
     // Write back data on the host (presumably), but that could be to
     // some other data place such as the memory of a device
 
-    /* previous tasks using this data instance */;
+    // Copies can still be using the storage even after the last task finishes.
+    auto& inst        = get_data_instance(instance_id);
     event_list result = get_pending_done_prereqs(memory_node);
+    result.merge(inst.get_read_prereq(), inst.get_write_prereq());
 
     reclaim_update_state(memory_node, instance_id, result);
-
-    auto& inst = get_data_instance(instance_id);
 
     deallocate(memory_node, instance_id, inst.get_extra_args(), result);
 
