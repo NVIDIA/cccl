@@ -281,7 +281,10 @@ def test_bundle_includes_only_requested_load_store_headers(
     "dtype, header",
     ((Float16, "cuda_fp16.h"), (BFloat16, "cuda_bf16.h")),
 )
-def test_bundle_defines_16_bit_floats_before_cub_headers(dtype, header):
+@pytest.mark.parametrize("common_pch", (False, True))
+def test_bundle_defines_16_bit_floats_before_cub_headers(
+    dtype, header, common_pch
+):
     requests = [
         _CubLoadStoreRequest(
             _plan(this_block(), _load_store(kind, dtype=dtype)), dtype
@@ -290,11 +293,17 @@ def test_bundle_defines_16_bit_floats_before_cub_headers(dtype, header):
     ]
     includes = [
         line
-        for line in _rendering.render_bundle_source(requests).splitlines()
+        for line in _rendering.render_bundle_source(
+            requests, common_pch=common_pch
+        ).splitlines()
         if line.startswith("#include")
     ]
     assert includes[0] == f"#include <{header}>"
-    assert len(includes) == len(set(includes)) == 4
+    assert len(includes) == len(set(includes))
+    if common_pch:
+        assert "#include <cub/block/block_scan.cuh>" in includes
+    else:
+        assert len(includes) == 4
 
 
 def test_bit_carried_wrapper_converts_values_only():
