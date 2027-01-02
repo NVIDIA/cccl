@@ -6,6 +6,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// Test the incomplete type error independently of the C++23 deprecation.
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_IGNORE_DEPRECATED_API
+
 // type_traits
 
 // aligned_union<size_t Len, class ...Types>

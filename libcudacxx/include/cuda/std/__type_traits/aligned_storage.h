@@ -104,7 +104,7 @@ struct __find_max_align
 {};
 
 template <size_t _Len, size_t _Align = __find_max_align<__all_types, _Len>::value>
-struct _CCCL_TYPE_VISIBILITY_DEFAULT aligned_storage
+struct _CCCL_DEPRECATED_IN_CXX23 _CCCL_TYPE_VISIBILITY_DEFAULT aligned_storage
 {
   using _Aligner _CCCL_NODEBUG = typename __find_pod<__all_types, _Align>::type;
   union type
@@ -114,8 +114,11 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT aligned_storage
   };
 };
 
+_CCCL_SUPPRESS_DEPRECATED_PUSH
+_CCCL_SUPPRESS_DEPRECATED_NVRTC_DIAG
+
 template <size_t _Len, size_t _Align = __find_max_align<__all_types, _Len>::value>
-using aligned_storage_t _CCCL_NODEBUG = typename aligned_storage<_Len, _Align>::type;
+using aligned_storage_t _CCCL_NODEBUG _CCCL_DEPRECATED_IN_CXX23 = typename aligned_storage<_Len, _Align>::type;
 
 #define _CREATE_ALIGNED_STORAGE_SPECIALIZATION(n)               \
   template <size_t _Len>                                        \
@@ -147,6 +150,8 @@ _CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x4000);
 #endif // !defined(_WIN32)
 
 #undef _CREATE_ALIGNED_STORAGE_SPECIALIZATION
+
+_CCCL_SUPPRESS_DEPRECATED_POP
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

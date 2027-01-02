@@ -6,6 +6,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// aligned_union is deprecated in C++23.
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_IGNORE_DEPRECATED_API
+
 // type_traits
 
 // aligned_union<size_t Len, class ...Types>
