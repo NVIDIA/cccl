@@ -19,8 +19,8 @@ for the maintenance workflow.
   participation, layouts, result ownership, storage lifetime and
   synchronization.
 - The module docstrings of `cuda.coop.cutlass` and of its modules
-  `_thread_group`, `_thread_data`, `_temp_storage`, each `_group_*` and
-  `_device_operator` are user documentation.
+  `_thread_group`, `_thread_data`, `_temp_storage`, each `_group_*`,
+  `_ordered_key` and `_device_operator` are user documentation.
   `docs/python/coop_cutlass/api.rst` renders each one in its section with
   `automodule` and the options `:no-members:`, `:no-special-members:` and
   `:no-index:`, followed by `.. currentmodule:: cuda.coop.cutlass`. Notes for

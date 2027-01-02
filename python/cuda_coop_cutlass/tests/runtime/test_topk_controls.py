@@ -126,9 +126,36 @@ def test_invalid_runtime_counts_trap(name, value):
     ), output
 
 
-@pytest.mark.parametrize("pairs", (False, True))
-@pytest.mark.parametrize("mode", ("min", "max"))
-def test_final_cubin(tmp_path, pairs, mode):
+@pytest.mark.parametrize("sharing", ("shared", "exclusive"))
+@pytest.mark.parametrize("auto_sync", (False, True))
+def test_ordered_scratch_reuse(sharing, auto_sync):
+    """Reuse caller scratch across sorted lowest-index selection calls."""
+
+    _run(
+        reuse=True,
+        valid_items=91,
+        sharing=sharing,
+        auto_sync=auto_sync,
+        alignment=128,
+        sorted_flag=True,
+        tie_break="lowest_index",
+    )
+
+
+@pytest.mark.parametrize(
+    "pairs,mode,sorted_flag,tie_break",
+    (
+        (False, "min", False, "any"),
+        (False, "max", False, "any"),
+        (True, "min", False, "any"),
+        (True, "max", False, "any"),
+        (False, "min", True, "any"),
+        (True, "max", True, "any"),
+        (True, "min", False, "lowest_index"),
+        (True, "max", True, "lowest_index"),
+    ),
+)
+def test_final_cubin(tmp_path, pairs, mode, sorted_flag, tie_break):
     """Check wrapper inlining after selection passes its host checks.
 
     Retained SASS must contain no TopK wrapper symbol or generic LD/ST. Calls
@@ -143,6 +170,8 @@ def test_final_cubin(tmp_path, pairs, mode):
         pairs=pairs,
         mode=mode,
         valid_items=91,
+        sorted_flag=sorted_flag,
+        tie_break=tie_break,
         compile_options=(KeepCUBIN(True), DumpDir(str(tmp_path))),
     )
     cubins = list(tmp_path.rglob("*.cubin"))

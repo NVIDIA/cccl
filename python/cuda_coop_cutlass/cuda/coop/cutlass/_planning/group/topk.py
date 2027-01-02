@@ -43,11 +43,13 @@ class GroupTopKSemantics:
     ``key_dtype`` and optional ``value_dtype`` identify keys-only or paired
     selection. ``items_per_thread`` fixes the payload extent; ``selection``
     chooses minimum or maximum keys. ``k`` is a count binding, and omission of
-    ``valid_items`` means the full tile. Count bindings are part of semantic
-    identity so different static counts do not share the same request key.
+    ``valid_items`` means the full tile. ``sorted`` and ``tie_break`` are
+    static selection controls. Count bindings and ordering controls are part of
+    semantic identity so distinct contracts do not share the same request key.
 
-    Construction checks the binding objects. The block specialization later
-    validates dimensions, extent, direction, and known count values.
+    Construction checks the binding objects and static flags. The block
+    specialization later validates dimensions, extent, direction, and known
+    count values.
     """
 
     key_dtype: Any
@@ -58,18 +60,29 @@ class GroupTopKSemantics:
     valid_items: ArgumentBinding = field(
         default_factory=ArgumentBinding.omitted
     )
+    sorted: bool = False
+    tie_break: str = "any"
 
     def __post_init__(self) -> None:
-        """Keep static and runtime counts in explicit binding objects."""
+        """Keep static and runtime counts and ordering options validated."""
 
         if not isinstance(self.k, ArgumentBinding):
             raise TypeError("topk k must be an ArgumentBinding")
         if not isinstance(self.valid_items, ArgumentBinding):
             raise TypeError("topk valid_items must be an ArgumentBinding")
+        if not isinstance(self.sorted, bool):
+            raise TypeError("topk sorted must be a bool")
+        if not isinstance(self.tie_break, str) or self.tie_break not in {
+            "any",
+            "lowest_index",
+        }:
+            raise ValueError("topk tie_break must be 'any' or 'lowest_index'")
+        if self.tie_break != "any" and self.value_dtype is None:
+            raise ValueError("topk tie_break='lowest_index' requires pairs")
 
     @property
     def semantic_key(self) -> tuple[Any, ...]:
-        """Key the request by dtypes, shape, direction, and count bindings."""
+        """Key the request by dtypes, shape, direction, counts, and order."""
 
         return (
             "topk",
@@ -79,6 +92,8 @@ class GroupTopKSemantics:
             self.selection,
             self.k.semantic_key,
             self.valid_items.semantic_key,
+            self.sorted,
+            self.tie_break,
         )
 
     def __eq__(self, other: object) -> bool:
@@ -105,8 +120,9 @@ class GroupTopKSemantics:
 def _classifications(operation):
     """Classify payloads as inputs and counts by their binding policy.
 
-    Omitted counts need no call operand. Static counts are constants; runtime
-    counts remain inputs that the backend passes to the specialized operation.
+    Omitted counts need no call operand. Static counts and ordering controls
+    are constants; runtime counts remain inputs that the backend passes to the
+    specialized operation.
     """
 
     result = [
@@ -134,6 +150,18 @@ def _classifications(operation):
                     else ParameterRole.INPUT,
                 )
             )
+    if operation.sorted:
+        result.append(
+            ParameterClassification(
+                "sorted", ArgumentKind.STATIC, ParameterRole.CONSTANT
+            )
+        )
+    if operation.tie_break != "any":
+        result.append(
+            ParameterClassification(
+                "tie_break", ArgumentKind.STATIC, ParameterRole.CONSTANT
+            )
+        )
     return tuple(result)
 
 
@@ -159,6 +187,8 @@ def _plan_topk(call, resolved, launch, operation):
         selection=operation.selection,
         k=operation.k,
         num_valid=operation.valid_items,
+        sorted=operation.sorted,
+        tie_break=operation.tie_break,
     ).specialization
     results = [("keys", operation.key_dtype)]
     if operation.value_dtype is not None:

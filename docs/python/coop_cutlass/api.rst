@@ -222,6 +222,21 @@ Radix sorting and ranking
 .. autofunction:: radix_sort_pairs
 .. autofunction:: radix_rank_keys
 
+.. _coop-cutlass-ordered-keys:
+
+Ordered floating-point keys
+---------------------------
+
+.. automodule:: cuda.coop.cutlass._ordered_key
+   :no-members:
+   :no-special-members:
+   :no-index:
+
+.. currentmodule:: cuda.coop.cutlass
+
+.. autofunction:: to_ordered_key
+.. autofunction:: from_ordered_key
+
 .. _coop-cutlass-topk:
 
 Top-k selection
