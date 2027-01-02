@@ -242,15 +242,20 @@ try
 
   const std::string op_src = make_kernel_user_comparison_operator(input_keys_it_value_t, op);
 
-  const auto policy_sel = cub::detail::merge_sort::policy_selector{static_cast<int>(input_keys_it.value_type.size)};
+  const bool keys_only  = input_items_it.type == cccl_iterator_kind_t::CCCL_POINTER && input_items_it.state == nullptr;
+  const auto policy_sel = cub::detail::merge_sort::policy_selector{
+    static_cast<int>(input_keys_it.value_type.size),
+    cccl_type_enum_to_cub_type(input_keys_it.value_type.type),
+    keys_only ? 0 : static_cast<int>(input_items_it.value_type.size)};
 
   // TODO(bgruber): drop this if tuning policies become formattable
   std::stringstream policy_sel_str;
   policy_sel_str << policy_sel(cc);
 
-  auto policy_selector_expr =
-    std::format("cub::detail::merge_sort::policy_selector_from_types<{}>",
-                get_iterator_name(input_keys_it, merge_sort::merge_sort_iterator_t::input_keys));
+  auto policy_selector_expr = std::format(
+    "cub::detail::merge_sort::policy_selector_from_types<{}, {}>",
+    get_iterator_name(input_keys_it, merge_sort::merge_sort_iterator_t::input_keys),
+    get_iterator_name<items_storage_t>(input_items_it, merge_sort::merge_sort_iterator_t::input_items));
 
   std::string final_src = std::format(
     R"XXX(

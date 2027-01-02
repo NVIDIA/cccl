@@ -37,6 +37,8 @@
 #include <cuda/std/__type_traits/is_volatile.h>
 #include <cuda/std/__type_traits/remove_reference.h>
 
+#include <nv/target>
+
 #if __cpp_lib_format >= 201907L
 #  include <cuda/std/__concepts/same_as.h>
 #  include <cuda/std/__fwd/format.h> // IWYU pragma: keep
@@ -409,14 +411,22 @@ StoreDirectWarpStriped(int linear_tid, OutputIteratorT block_itr, T (&items)[Ite
 
   OutputIteratorT thread_itr = block_itr + warp_offset + tid;
 
+  // The items of this thread are warp_threads apart, so the valid ones form a prefix. Leaving the loop at the first
+  // invalid item needs fewer registers than a bounds check per item, which would cost occupancy on some architectures.
+  // remaining is zero or negative if this thread has no valid item. The count is then zero or negative as well and the
+  // loop is left right away. This rules out cuda::ceil_div, which requires a non-negative dividend.
+  const int remaining       = valid_items - warp_offset - tid;
+  const int num_valid_items = (remaining + detail::warp_threads - 1) / detail::warp_threads;
+
   // Store directly in warp-striped order
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int ITEM = 0; ITEM < ItemsPerThread; ITEM++)
   {
-    if (warp_offset + tid + (ITEM * detail::warp_threads) < valid_items)
+    if (ITEM >= num_valid_items)
     {
-      thread_itr[(ITEM * detail::warp_threads)] = items[ITEM]; // NOLINT(bugprone-misplaced-widening-cast)
+      return;
     }
+    thread_itr[(ITEM * detail::warp_threads)] = items[ITEM]; // NOLINT(bugprone-misplaced-widening-cast)
   }
 }
 
@@ -942,24 +952,30 @@ public:
     else if constexpr (Algorithm == BLOCK_STORE_TRANSPOSE)
     {
       block_exchange(temp_storage).BlockedToStriped(items);
-      if (linear_tid == 0)
-      {
-        // Move through volatile smem as a workaround to prevent RF spilling on subsequent loads
-        temp_storage.valid_items = valid_items;
-      }
-      __syncthreads();
-      _CUB::StoreDirectStriped<BLOCK_THREADS>(linear_tid, block_itr, items, temp_storage.valid_items);
+      // Before SM90, valid_items moves through volatile smem as a workaround to prevent RF spilling on subsequent loads
+      NV_IF_TARGET(NV_PROVIDES_SM_90, (), ({
+                     if (linear_tid == 0)
+                     {
+                       temp_storage.valid_items = valid_items;
+                     }
+                     __syncthreads();
+                     valid_items = temp_storage.valid_items;
+                   }));
+      _CUB::StoreDirectStriped<BLOCK_THREADS>(linear_tid, block_itr, items, valid_items);
     }
     else if constexpr (Algorithm == BLOCK_STORE_WARP_TRANSPOSE || Algorithm == BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED)
     {
       block_exchange(temp_storage).BlockedToWarpStriped(items);
-      if (linear_tid == 0)
-      {
-        // Move through volatile smem as a workaround to prevent RF spilling on subsequent loads
-        temp_storage.valid_items = valid_items;
-      }
-      __syncthreads();
-      _CUB::StoreDirectWarpStriped(linear_tid, block_itr, items, temp_storage.valid_items);
+      // Before SM90, valid_items moves through volatile smem as a workaround to prevent RF spilling on subsequent loads
+      NV_IF_TARGET(NV_PROVIDES_SM_90, (), ({
+                     if (linear_tid == 0)
+                     {
+                       temp_storage.valid_items = valid_items;
+                     }
+                     __syncthreads();
+                     valid_items = temp_storage.valid_items;
+                   }));
+      _CUB::StoreDirectWarpStriped(linear_tid, block_itr, items, valid_items);
     }
   }
 

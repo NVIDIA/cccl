@@ -1346,8 +1346,10 @@ private:
                         BLOCK_SCAN_WARP_SCANS,
                         lookback_delay_policy_from_type<fixed_delay_constructor_t<336, 805>>};
               case 8:
-                return {224,
-                        13,
+                // ipt_14.tpb_192.ns_348.dcid_2.l2w_735.trp_1.ld_1 (retuned on GB200 and RTX PRO 6000 after the guarded
+                // store changed, was 13 items and 224 threads)
+                return {192,
+                        14,
                         BLOCK_LOAD_WARP_TRANSPOSE,
                         LOAD_CA,
                         BLOCK_STORE_WARP_TRANSPOSE,
@@ -1362,8 +1364,9 @@ private:
             {
               case 1:
                 // todo(gonidlelis): Significant regression. Search more workloads.
-                // ipt_20.tpb_224.ns_1436.dcid_7.l2w_155.trp_1.ld_1 1.135878  0.866667  1.106600  1.339708
-                return {224,
+                // ipt_20.tpb_192.ns_1436.dcid_7.l2w_155.trp_1.ld_1 (retuned on RTX PRO 6000 after the guarded store
+                // changed, was 224 threads)
+                return {192,
                         20,
                         BLOCK_LOAD_WARP_TRANSPOSE,
                         LOAD_CA,
@@ -1389,8 +1392,9 @@ private:
                         BLOCK_SCAN_WARP_SCANS,
                         lookback_delay_policy_from_type<exponential_backon_jitter_window_constructor_t<1856, 280>>};
               case 8:
-                // ipt_14.tpb_224.ns_464.dcid_2.l2w_680.trp_1.ld_1 1.070831  1.002088  1.064736  1.105437
-                return {224,
+                // ipt_14.tpb_192.ns_464.dcid_2.l2w_860.trp_1.ld_1 (retuned on GB200 after the guarded store changed,
+                // was 224 threads)
+                return {192,
                         14,
                         BLOCK_LOAD_WARP_TRANSPOSE,
                         LOAD_CA,
@@ -1414,6 +1418,19 @@ private:
                         BLOCK_SCAN_WARP_SCANS,
                         lookback_delay_policy_from_type<no_delay_constructor_t<532>>};
               case 2:
+                // tuned on GB200 with float64 keys, which are up to 6.4% slower with the policy below since the
+                // guarded store changed. ipt_23.tpb_128.ns_128.dcid_2.l2w_335.trp_1.ld_0  1.097494  1.074786
+                // 1.099446  1.122059
+                if (key_type == type_t::float64)
+                {
+                  return {128,
+                          23,
+                          BLOCK_LOAD_WARP_TRANSPOSE,
+                          LOAD_DEFAULT,
+                          BLOCK_STORE_WARP_TRANSPOSE,
+                          BLOCK_SCAN_WARP_SCANS,
+                          lookback_delay_policy_from_type<exponential_backoff_constructor_t<128, 335>>};
+                }
                 // todo(gonidlelis): Significant regression. Search more workloads.
                 // ipt_15.tpb_288.ns_988.dcid_7.l2w_335.trp_1.ld_0 1.064413  0.866667  1.045946  1.116803
                 return {288,
@@ -1424,6 +1441,18 @@ private:
                         BLOCK_SCAN_WARP_SCANS,
                         lookback_delay_policy_from_type<exponential_backon_constructor_t<988, 335>>};
               case 4:
+                // tuned on GB200 with complex32 keys, which are up to 3.8% slower with the policy below since the
+                // guarded store changed. ipt_18.tpb_192.ns_64.dcid_2.l2w_535.trp_1.ld_0
+                if (key_type == type_t::other)
+                {
+                  return {192,
+                          18,
+                          BLOCK_LOAD_WARP_TRANSPOSE,
+                          LOAD_DEFAULT,
+                          BLOCK_STORE_WARP_TRANSPOSE,
+                          BLOCK_SCAN_WARP_SCANS,
+                          lookback_delay_policy_from_type<exponential_backoff_constructor_t<64, 535>>};
+                }
                 // ipt_22.tpb_160.ns_1032.dcid_5.l2w_505.trp_1.ld_2 1.184805  1.000000  1.164843  1.338536
                 return {160,
                         22,
@@ -1433,6 +1462,19 @@ private:
                         BLOCK_SCAN_WARP_SCANS,
                         lookback_delay_policy_from_type<exponential_backon_jitter_window_constructor_t<1032, 505>>};
               case 8:
+                // tuned on GB200 with int64 keys, which are up to 2.5% slower with the policy below since the guarded
+                // store changed. ipt_17.tpb_160.ns_288.dcid_1.l2w_1190.trp_1.ld_0  1.118337  1.051863  1.132701
+                // 1.255882
+                if (key_type == type_t::int64)
+                {
+                  return {160,
+                          17,
+                          BLOCK_LOAD_WARP_TRANSPOSE,
+                          LOAD_DEFAULT,
+                          BLOCK_STORE_WARP_TRANSPOSE,
+                          BLOCK_SCAN_WARP_SCANS,
+                          lookback_delay_policy_from_type<fixed_delay_constructor_t<288, 1190>>};
+                }
                 // ipt_23.tpb_256.ns_1232.dcid_0.l2w_810.trp_1.ld_0 1.067631  1.000000  1.059607  1.135646
                 return {256,
                         23,
@@ -1628,13 +1670,14 @@ private:
               switch (value_size)
               {
                 case 16:
-                  return {128,
-                          23,
+                  // ipt_19.tpb_160.ns_568.dcid_1.l2w_1130.trp_1.ld_1  1.023236  1.006897  1.021488  1.032620
+                  return {160,
+                          19,
                           BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
+                          LOAD_CA,
                           BLOCK_STORE_WARP_TRANSPOSE,
                           BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<936, 1105>>};
+                          lookback_delay_policy_from_type<fixed_delay_constructor_t<568, 1130>>};
                 default:
                   break;
               }
