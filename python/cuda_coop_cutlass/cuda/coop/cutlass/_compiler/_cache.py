@@ -10,6 +10,7 @@ from __future__ import annotations
 import errno
 import hashlib
 import json
+import logging
 import os
 import stat
 import tempfile
@@ -29,6 +30,12 @@ else:
 
 
 CACHE_DIR_ENV = "CUDA_COOP_CUTLASS_PROVIDER_CACHE_DIR"
+
+_PACK_STORAGE_ERRORS = (
+    errno.ENOSPC,
+    errno.EROFS,
+    getattr(errno, "EDQUOT", errno.ENOSPC),
+)
 
 _SOURCE_CACHE: dict[str, _CachedBundle] = {}
 _MANAGED_BUNDLE_PATHS: set[str] = set()
@@ -333,6 +340,37 @@ def _cached_artifact_is_valid(cached: _CachedBundle) -> bool:
     except OSError:
         return False
     return artifact_digest.hexdigest() == cached.artifact_sha256
+
+
+def materialize_pack_artifact(
+    blob: bytes, *, allow_fallback: bool
+) -> str | None:
+    """Return a stable link path or None to try the ordinary provider cache."""
+
+    digest = hashlib.sha256(blob).hexdigest()
+    path = artifact_path(f"aot-{digest}", scope="cuda.coop.cutlass")
+    expected = _CachedBundle(path, len(blob), digest)
+    try:
+        with artifact_lock(path, scope="cuda.coop.cutlass"):
+            if not _cached_artifact_is_valid(expected):
+                write_binary_atomic(path, blob, scope="cuda.coop.cutlass")
+    except DSLRuntimeError as exc:
+        # The ordinary cache may already contain a usable artifact. Keep
+        # ownership, permissions and other validation failures fatal.
+        cause = exc.__cause__
+        if (
+            not allow_fallback
+            or not isinstance(cause, OSError)
+            or cause.errno not in _PACK_STORAGE_ERRORS
+        ):
+            raise
+        logging.getLogger(__name__).warning(
+            "Cannot write AOT copy %s (%s), trying the provider cache or JIT",
+            path,
+            cause,
+        )
+        return None
+    return path
 
 
 def load_bundle(path: str, cache_key: str) -> _CachedBundle | None:
