@@ -151,8 +151,9 @@
 // # define __cccl_lib_to_chars                             201611L
 // #  define __cccl_lib_uncaught_exceptions           201411L
 // #  define __cccl_lib_unordered_map_try_emplace     201411L
-#define __cccl_lib_variant        201606L
-#define __cccl_lib_ranges_indices 202506L
+#define __cccl_lib_variant         201606L
+#define __cccl_lib_ranges_chunk_by 202202L
+#define __cccl_lib_ranges_indices  202506L
 
 #define __cccl_lib_saturation_arithmetic 202603L
 #ifdef _CCCL_BUILTIN_IS_IMPLICIT_LIFETIME
@@ -233,7 +234,6 @@
 // # define __cccl_lib_move_only_function                   202110L
 // # define __cccl_lib_out_ptr                              202106L
 // # define __cccl_lib_ranges_chunk                         202202L
-// # define __cccl_lib_ranges_chunk_by                      202202L
 // # define __cccl_lib_ranges_iota                          202202L
 // # define __cccl_lib_ranges_join_with                     202202L
 // # define __cccl_lib_ranges_slide                         202202L
