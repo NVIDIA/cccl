@@ -17,9 +17,7 @@
 #include <cub/util_namespace.cuh>
 
 #if __cccl_ptx_isa >= 920
-#  include <cub/detail/warpspeed/special_registers.cuh>
 #  include <cub/detail/warpspeed/squad/squad.cuh>
-#  include <cub/detail/warpspeed/squad/squad_desc.cuh>
 #  include <cub/device/dispatch/tuning/tuning_rle_encode.cuh>
 #  include <cub/util_arch.cuh>
 #  include <cub/util_device.cuh>
@@ -27,6 +25,9 @@
 #  include <cub/warp/warp_scan.cuh>
 
 #  include <cuda/__cmath/ceil_div.h>
+#  include <cuda/__coop/__group/tags.h>
+#  include <cuda/__coop/__group/this_group.h>
+#  include <cuda/__hierarchy/hierarchy_levels.h>
 #  include <cuda/__memory/ptr_rebind.h>
 #  include <cuda/ptx>
 #  include <cuda/std/__algorithm/max.h>
@@ -284,7 +285,6 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_tile_keys(
         full_bar);
     }
   }
-  __syncwarp();
 }
 
 // CLC is fast, so folding it into LOAD won't cost performance, and it saves us 32 threads
@@ -743,16 +743,27 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
       <= RleLookaheadPolicy::static_smem_budget,
     "static shared memory exceeds the budget assumed by the floor launch guarantee");
 
-  const int tid     = threadIdx.x;
-  const int lane_id = tid & 31;
-  const int bid     = blockIdx.x;
+  enum class squad_role
+  {
+    store,
+    load,
+    bookkeeper,
+    compute,
+    poll,
+  };
+  // Start the store squad at warp zero so its warp rank is the block warp index.
+  const auto squads = _CUB::detail::warpspeed::make_squad<store_warps, 1, 1, compute_warps, 1>();
+  const ::cuda::__coop::this_block block{squads};
+  const ::cuda::__coop::this_warp warp{squads};
+  const int lane_id = ::cuda::gpu_thread.rank_as<int>(warp);
+  const int bid     = static_cast<int>(blockIdx.x);
   const unsigned base_skip =
     (int{alignof(KeyT)} < detail::bulk_copy_min_align)
       ? (static_cast<unsigned>(::cuda::std::bit_cast<::cuda::std::uintptr_t>(d_keys))
          & unsigned{detail::bulk_copy_min_align - 1})
       : 0u;
   const int skip_elems = static_cast<int>(base_skip / sizeof(KeyT));
-  if (tid == 0)
+  if (::cuda::gpu_thread.is_root_rank(block))
   {
     for (int slot_id = 0; slot_id < max_key_ring_stages; ++slot_id)
     {
@@ -776,20 +787,13 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
   // the TMA operations access shared memory through the async proxy. these are separate visibility domains,
   // so the init writes are not automatically visible to TMA.
   ptx::fence_proxy_async(ptx::space_shared);
-  __syncthreads();
+  block.sync(::cuda::__coop::aligned);
 
-  // Start the store squad at warp zero so its warp rank is the block warp index.
-  constexpr warpspeed::SquadDesc squadStore{0, store_warps};
-  constexpr warpspeed::SquadDesc squadLoad{1, 1};
-  constexpr warpspeed::SquadDesc squadBookkeeper{2, 1};
-  constexpr warpspeed::SquadDesc squadCompute{3, compute_warps};
-  constexpr warpspeed::SquadDesc squadPoll{4, 1};
-  constexpr warpspeed::SquadDesc squads[] = {squadStore, squadLoad, squadBookkeeper, squadCompute, squadPoll};
-
-  _CUB::detail::warpspeed::squadDispatch(
-    _CUB::detail::warpspeed::getSpecialRegisters(), squads, [&](warpspeed::Squad squad) _CCCL_FORCEINLINE_LAMBDA {
-      // if you are load
-      if (squad == squadLoad)
+  squads.dispatch(
+    ::cuda::__coop::by_group_rank, // Specialize each pipeline role at compile time.
+    [&](auto squad) _CCCL_FORCEINLINE_LAMBDA {
+      constexpr auto role = static_cast<squad_role>(squad.static_rank(::cuda::__coop::parent_group));
+      if constexpr (role == squad_role::load)
       {
         // CLC tile assignment: gen0 tile = this CTA's launch id (blockIdx.x)
         int tile_id = bid;
@@ -818,7 +822,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             {
               ptx::mbarrier_arrive(&full[slot_id]);
             }
-            __syncwarp();
+            warp.sync();
             break;
           }
           // over-fetch one 16B chunk to the left, so that we get last tiles last key
@@ -837,14 +841,14 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             &full[slot_id],
             lane_id,
             keys_staged);
+          warp.sync();
           // consume the prefetched cancel, this is ok since it should be fast to get next cancelled id
           tile_id = _CUB::detail::rle::encode::clc_next_tile_id(clc_resp, clc_bar, pipeline_gen, num_tiles, lane_id);
         }
       }
-      // if you are compute
-      else if (squad == squadCompute)
+      else if constexpr (role == squad_role::compute)
       {
-        const int compute_warp_id  = squad.warpRank();
+        const int compute_warp_id  = ::cuda::warp.rank_as<int>(squad);
         const int warp_tile_offset = compute_warp_id * warp_tile_size;
         ring_cursor_t key_ring;
         ring_cursor_t pos_ring;
@@ -940,15 +944,14 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             _CUB::detail::rle::encode::stage_head_positions<items_per_thread>(
               my_flags, pos_dst, warp_tile_offset, lane_id);
           } // stage flags
-          __syncwarp();
+          warp.sync();
           if (lane_id == 0)
           {
             ptx::mbarrier_arrive(&staged_warp_tile[slot_id][compute_warp_id]); // this warp-tile's positions ready
           }
         }
       }
-      // if you are poll
-      else if (squad == squadPoll)
+      else if constexpr (role == squad_role::poll)
       {
         // running prefix state: everything folded so far, i.e. tiles [0, first_unseen_tile_id)
         int first_unseen_tile_id          = 0;
@@ -982,7 +985,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             poll_dense_mode,
             curr_prefix_run_count,
             curr_prefix_open_length);
-          __syncwarp();
+          warp.sync();
 
           // hand the prefix to the STORE warps and the bookkeeper
           if (lane_id == 0)
@@ -994,10 +997,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           }
         }
       }
-      // if you are store
-      else if (squad == squadStore)
+      else if constexpr (role == squad_role::store)
       {
-        const int store_warp_idx = squad.warpRank();
+        const int store_warp_idx = ::cuda::warp.rank_as<int>(squad);
         ring_cursor_t key_ring;
         ring_cursor_t pos_ring;
         for (int pipeline_gen = 0;;
@@ -1057,7 +1059,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
               buf_run_length[it] = run.next_head_pos - run.head_pos_in_warp_tile;
             }
 
-            __syncwarp();
+            warp.sync();
             if (lane_id == 0)
             {
               if (pos_ring_stages < key_ring_stages)
@@ -1086,7 +1088,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
                 d_counts[global_run_idx] = buf_run_length[it];
               }
             }
-            __syncwarp();
+            warp.sync();
             if (lane_id == 0)
             {
               ptx::mbarrier_arrive(&empty[slot_id]);
@@ -1166,7 +1168,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             }
             // ^^^ regressed case ^^^
           }
-          __syncwarp();
+          warp.sync();
           if (lane_id == 0)
           {
             if (pos_ring_stages < key_ring_stages)
@@ -1178,8 +1180,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           }
         }
       }
-      // if you are the bookkeeper
-      else
+      else // bookkeeper
       {
         ring_cursor_t key_ring;
         for (int pipeline_gen = 0;; ++pipeline_gen, key_ring.advance(key_ring_stages))
@@ -1237,7 +1238,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             }
             // else: this run is open in this tile, now this became a job for the next tile (see below)
           }
-          __syncwarp();
+          warp.sync();
           // now we need to finish last tile's open run
           if (lane_id == 0)
           {

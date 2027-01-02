@@ -14,7 +14,6 @@
 
 #include <cub/detail/iket_support.cuh>
 #include <cub/detail/warpspeed/resource/smem_resource_raw.cuh>
-#include <cub/detail/warpspeed/squad/squad.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/std/cstdint>
@@ -81,11 +80,10 @@ struct SmemRef
     return mSmemResourceRaw.ptrCurBarrierRelease(mCurPhase);
   }
 
-  _CCCL_DEVICE_API void squadIncreaseTxCount(const Squad& squad, int txCount)
+  // Every participant arrives, but only the issuer contributes the transaction bytes.
+  _CCCL_DEVICE_API void increaseTxCount(int txCount)
   {
     mTxCountIsSet = true;
-    // Only leader thread increments txCount
-    txCount = squad.isLeaderThread() ? txCount : 0;
     mTxCount += txCount;
   }
 
