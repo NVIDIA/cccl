@@ -44,7 +44,8 @@ template <int ThreadsPerBlock,
           CacheLoadModifier LoadModifier,
           typename InputIteratorT,
           typename OffsetT,
-          typename PredicateT>
+          typename PredicateT,
+          bool BatchAdjacent = false>
 struct agent_t
 {
   // The input value type
@@ -133,8 +134,50 @@ struct agent_t
     return false;
   }
 
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE bool consume_full_adjacent_tile(OffsetT tile_offset)
+  {
+    static_assert(ItemsPerThread <= 32);
+    // Every index in the first stripe precedes every index in the remaining stripes.
+    // A matching warp can publish its earliest inversion once and skip the remaining loads.
+    const auto first = tile_offset + threadIdx.x;
+    const auto hits  = ::__ballot_sync(0xffffffffu, predicate(THRUST_NS_QUALIFIER::raw_reference_cast(d_in[first])));
+    if (hits != 0)
+    {
+      if (threadIdx.x % 32 == 0)
+      {
+        ::atomicMin(&temp_storage.block_result, first + (::__ffs(static_cast<int>(hits)) - 1));
+      }
+      return true;
+    }
+
+    // Independent comparisons expose the loads for the whole tile to the scheduler.
+    // Striped indices increase with the bit position, so the lowest set bit wins.
+    unsigned int matches = 0;
+#pragma unroll
+    for (int item = 1; item < ItemsPerThread; ++item)
+    {
+      const auto index = tile_offset + threadIdx.x + item * ThreadsPerBlock;
+      matches |= static_cast<unsigned int>(predicate(THRUST_NS_QUALIFIER::raw_reference_cast(d_in[index]))) << item;
+    }
+    if (matches != 0)
+    {
+      const auto index = tile_offset + threadIdx.x + (::__ffs(static_cast<int>(matches)) - 1) * ThreadsPerBlock;
+      ::atomicMin(&temp_storage.block_result, index);
+      return true;
+    }
+    return false;
+  }
+
   _CCCL_DEVICE_API _CCCL_FORCEINLINE bool ConsumeTile(OffsetT tile_offset, ::cuda::std::false_type /*CAN_VECTORIZE*/)
   {
+    if constexpr (BatchAdjacent && ItemsPerThread <= 32)
+    {
+      if (num_items - tile_offset >= tile_size)
+      {
+        return consume_full_adjacent_tile(tile_offset);
+      }
+    }
+
     for (int i = 0; i < ItemsPerThread; ++i)
     {
       const auto index = tile_offset + threadIdx.x + (i * blockDim.x);
@@ -159,7 +202,11 @@ struct agent_t
     {
       temp_storage.block_result = num_items;
     }
-    __syncthreads();
+    // The barrier after the global minimum load also publishes block_result.
+    if constexpr (!BatchAdjacent)
+    {
+      __syncthreads();
+    }
 
     // use a grid strided loop
     OffsetT grid_stride = static_cast<OffsetT>(tile_size) * static_cast<OffsetT>(gridDim.x);
