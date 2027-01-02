@@ -1,5 +1,14 @@
 cccl_get_c2h()
 
+find_program(
+  CCCL_NVDISASM
+  NAMES nvdisasm
+  HINTS "${CUDAToolkit_BIN_DIR}" "${CUDAToolkit_BIN_DIR}/x64"
+)
+if (CCCL_NVDISASM)
+  add_compile_definitions(TEST_NVDISASM="${CCCL_NVDISASM}")
+endif()
+
 # v2 reuses the same test sources as v1 from c/parallel/test/, compiled with
 # CCCL_C_PARALLEL_V2 defined. The shared source files contain a small number
 # of #ifdef CCCL_C_PARALLEL_V2 branches that select v2's backend (hostjit

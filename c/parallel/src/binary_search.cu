@@ -171,7 +171,7 @@ try
 
 {8}
 struct __align__({7}) storage_t {{
-  char data[{6}];
+  {6};
 }};
 
 {0}
@@ -207,7 +207,7 @@ extern "C" __device__ void binary_search_transform_op(void* state, const void* v
     cccl_type_enum_to_name(d_values.value_type.type),
     op_name,
     output_t,
-    storage_size,
+    make_storage_member(storage_size, storage_alignment),
     storage_alignment,
     jit_template_header_contents,
     comparator_stateful ? "true" : "false",

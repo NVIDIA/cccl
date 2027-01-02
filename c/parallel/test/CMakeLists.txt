@@ -1,5 +1,14 @@
 cccl_get_c2h()
 
+find_program(
+  CCCL_NVDISASM
+  NAMES nvdisasm
+  HINTS "${CUDAToolkit_BIN_DIR}" "${CUDAToolkit_BIN_DIR}/x64"
+)
+if (CCCL_NVDISASM)
+  add_compile_definitions(TEST_NVDISASM="${CCCL_NVDISASM}")
+endif()
+
 function(cccl_c_parallel_add_test target_name_var source)
   get_filename_component(target_name "${source}" NAME_WE)
   string(

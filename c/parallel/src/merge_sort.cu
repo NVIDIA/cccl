@@ -260,10 +260,10 @@ try
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
 struct __align__({1}) storage_t {{
-  char data[{0}];
+  {0};
 }};
 struct __align__({3}) items_storage_t {{
-  char data[{2}];
+  {2};
 }};
 {4}
 {5}
@@ -275,9 +275,9 @@ using namespace cub;
 using namespace cub::detail::merge_sort;
 static_assert(device_merge_sort_policy()(detail::current_tuning_cc()) == {10}, "Host generated and JIT compiled policy mismatch");
 )XXX",
-    input_keys_it.value_type.size, // 0
+    make_storage_member(input_keys_it.value_type.size, input_keys_it.value_type.alignment), // 0
     input_keys_it.value_type.alignment, // 1
-    input_items_it.value_type.size, // 2
+    make_storage_member(input_items_it.value_type.size, input_items_it.value_type.alignment), // 2
     input_items_it.value_type.alignment, // 3
     input_keys_iterator_src, // 4
     input_items_iterator_src, // 5

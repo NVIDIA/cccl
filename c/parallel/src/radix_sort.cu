@@ -275,10 +275,10 @@ try
 #include <cuda_fp16.h>
 
 struct __align__({1}) storage_t {{
-  char data[{0}];
+  {0};
 }};
 struct __align__({3}) values_storage_t {{
-  char data[{2}];
+  {2};
 }};
 {4}
 using device_radix_sort_policy = {5};
@@ -289,9 +289,9 @@ using cub::LookbackDelayPolicy;
 using cub::LookbackDelayAlgorithm;
 static_assert(device_radix_sort_policy()(current_tuning_cc()) == {6}, "Host generated and JIT compiled policy mismatch");
 )XXX",
-    input_keys_it.value_type.size, // 0
+    make_storage_member(input_keys_it.value_type.size, input_keys_it.value_type.alignment), // 0
     input_keys_it.value_type.alignment, // 1
-    input_values_it.value_type.size, // 2
+    make_storage_member(input_values_it.value_type.size, input_values_it.value_type.alignment), // 2
     input_values_it.value_type.alignment, // 3
     op_src, // 4
     policy_hub_expr, // 5
