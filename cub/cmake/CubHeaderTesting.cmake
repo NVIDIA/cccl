@@ -9,13 +9,21 @@ if (NOT CUB_ENABLE_LAUNCH_NO_LAUNCHER)
   return()
 endif()
 
+file(
+  GLOB_RECURSE cub_headers
+  RELATIVE "${CUB_SOURCE_DIR}"
+  CONFIGURE_DEPENDS
+  "${CUB_SOURCE_DIR}/cub/*.cuh"
+)
+cccl_shard_list(cub_headers)
+
 function(cub_add_header_test label definitions)
   set(headertest_target cub.headers.${label})
 
   cccl_generate_header_tests(
     ${headertest_target}
     cub
-    GLOBS "cub/*.cuh"
+    HEADERS ${cub_headers}
     PER_HEADER_DEFINES
       DEFINE
       CCCL_DISABLE_CUB_UMBRELLA_HEADER_WARNING

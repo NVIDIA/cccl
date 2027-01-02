@@ -57,6 +57,8 @@ if (
   list(FILTER test_srcs EXCLUDE REGEX "test_nvtx*")
 endif()
 
+cccl_shard_list(test_srcs)
+
 ## _cub_is_catch2_test
 #
 # If the test_src contains the substring "catch2_test_", `result_var` will

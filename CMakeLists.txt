@@ -111,6 +111,7 @@ if (CCCL_TOPLEVEL_PROJECT)
   include(cmake/CCCLEnsureMetaTargets.cmake)
   include(cmake/CCCLGenerateHeaderTests.cmake)
   include(cmake/CCCLGetDependencies.cmake)
+  include(cmake/CCCLShards.cmake)
   include(cmake/CCCLTestParams.cmake)
   include(cmake/CCCLAddTidyTarget.cmake)
 
@@ -158,6 +159,10 @@ endif()
 
 if (CCCL_ENABLE_NVBENCH_HELPER)
   add_subdirectory(nvbench_helper)
+endif()
+
+if (CCCL_TOPLEVEL_PROJECT)
+  cccl_check_shards_used()
 endif()
 
 # Must stay at the end of this file.

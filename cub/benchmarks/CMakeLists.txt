@@ -162,6 +162,7 @@ function(add_bench_dir bench_dir)
 endfunction()
 
 get_recursive_subdirs(subdirs)
+cccl_shard_list(subdirs)
 
 foreach (subdir IN LISTS subdirs)
   add_bench_dir("${subdir}")

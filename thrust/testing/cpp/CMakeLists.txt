@@ -5,6 +5,7 @@ file(
   *.cu
   *.cpp
 )
+cccl_shard_list(test_srcs)
 
 foreach (thrust_target IN LISTS THRUST_TARGETS)
   thrust_get_target_property(config_device ${thrust_target} DEVICE)
