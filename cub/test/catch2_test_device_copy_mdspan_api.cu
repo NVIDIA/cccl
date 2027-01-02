@@ -6,6 +6,7 @@
 #include <thrust/device_vector.h>
 #include <thrust/memory.h>
 
+#include <cuda/mdspan>
 #include <cuda/std/mdspan>
 
 #include <cstddef>
@@ -53,4 +54,31 @@ CUB_TEST("DeviceCopy::Copy Mdspan API example", "[copy][mdspan]", CUB_SMALL)
 // example-end copy-mdspan-example-op
   // clang-format on
   REQUIRE(d_input == d_output);
+}
+
+CUB_TEST("DeviceCopy::Copy accepts device and managed mdspans", "[copy][mdspan]", CUB_SMALL)
+{
+  using extents_t = cuda::std::extents<int, 2, 3>;
+  thrust::device_vector<int> input{1, 2, 3, 4, 5, 6};
+  thrust::device_vector<int> output(6, 0);
+  const cuda::device_mdspan<const int, extents_t> src(thrust::raw_pointer_cast(input.data()), extents_t{});
+  const cuda::device_mdspan<int, extents_t> dst(thrust::raw_pointer_cast(output.data()), extents_t{});
+
+  SECTION("device to device")
+  {
+    REQUIRE_CUDART(cub::DeviceCopy::Copy(src, dst));
+  }
+  SECTION("device to managed to plain")
+  {
+    int* ptr = nullptr;
+    REQUIRE_CUDART(cudaMallocManaged(&ptr, 6 * sizeof(int)));
+    const cuda::managed_mdspan<int, extents_t> tmp(ptr, extents_t{});
+    const cuda::std::mdspan<int, extents_t> plain(dst.data_handle(), extents_t{});
+    size_t bytes = 1;
+    thrust::device_vector<char> storage(bytes);
+    REQUIRE_CUDART(cub::DeviceCopy::Copy(thrust::raw_pointer_cast(storage.data()), bytes, src, tmp));
+    REQUIRE_CUDART(cub::DeviceCopy::Copy(tmp, plain));
+    REQUIRE_CUDART(cudaFree(ptr));
+  }
+  REQUIRE(input == output);
 }
