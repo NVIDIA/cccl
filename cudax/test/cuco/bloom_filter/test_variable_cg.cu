@@ -30,7 +30,6 @@
 
 #include <c2h/vector.h>
 using cuda::std::int32_t;
-using cuda::std::uint32_t;
 using cuda::std::uint64_t;
 
 using size_type = int32_t;
@@ -94,12 +93,10 @@ struct config_0
 
 using cases_0 = c2h::type_list<
   config_0<int32_t, cuco::bloom_filter_policy<int32_t>>,
-  config_0<
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 1, 1, 1, 1, 1, 1>>,
-  config_0<
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 4, 2, 4, 2>>>;
+  config_0<int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 1, 1, 1, 1, 1, 1>>,
+  config_0<int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 4, 2, 4, 2>>>;
 
 C2H_TEST("bloom_filter device ref scalar add and contains", "[bloom_filter]", cases_0)
 {
@@ -155,34 +152,28 @@ struct config_1
 };
 
 using cases_1 = c2h::type_list<
-  config_1<
-    1,
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 4, 2, 4, 2>>,
-  config_1<
-    2,
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 4, 2, 4, 2>>,
-  config_1<
-    8,
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 4, 2, 4, 2>>,
-  config_1<
-    16,
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 4, 2, 4, 2>>,
-  config_1<
-    32,
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 4, 2, 4, 2>>,
-  config_1<
-    4,
-    int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 4, 2, 4, 2>>,
+  config_1<1,
+           int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 4, 2, 4, 2>>,
+  config_1<2,
+           int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 4, 2, 4, 2>>,
+  config_1<8,
+           int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 4, 2, 4, 2>>,
+  config_1<16,
+           int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 4, 2, 4, 2>>,
+  config_1<32,
+           int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 4, 2, 4, 2>>,
+  config_1<4,
+           int32_t,
+           cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 4, 2, 4, 2>>,
   config_1<
     8,
     int32_t,
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 8, 1, 8, 1>>>;
+    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 8, 1, 8, 1>>>;
 
 C2H_TEST("bloom_filter device ref CG contains is reduced across the group", "[bloom_filter]", cases_1)
 {

@@ -5,7 +5,7 @@
 // across (ContainsH, ContainsV) layout permutations, equivalence between dynamic vs static
 // block count, and invariance under the ConditionalAdd / EarlyExitContains policy knobs
 // (both are optimizations that must not change results) -- all for fixed
-// (Hash, Word, WordsPerBlock, PatternBits, keys).
+// (Hash, WordBytes, WordsPerBlock, PatternBits, keys).
 
 #include <thrust/equal.h>
 #include <thrust/execution_policy.h>
@@ -27,7 +27,6 @@
 
 #include <c2h/vector.h>
 using cuda::std::int32_t;
-using cuda::std::uint32_t;
 using cuda::std::uint64_t;
 
 namespace cuco = cuda::experimental::cuco;
@@ -39,16 +38,11 @@ struct config_0
 };
 
 using cases_0 = c2h::type_list<
-  config_0<
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 1, 8, 1, 8>>,
-  config_0<
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 2, 4, 1, 8>>,
-  config_0<
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 4, 2, 1, 8>>,
-  config_0<
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 2, 2, 1, 8>>,
-  config_0<
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 4, 1, 1, 8>>>;
+  config_0<cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 1, 8, 1, 8>>,
+  config_0<cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 2, 4, 1, 8>>,
+  config_0<cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 4, 2, 1, 8>>,
+  config_0<cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 2, 2, 1, 8>>,
+  config_0<cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 4, 1, 1, 8>>>;
 
 C2H_TEST("bloom_filter: bitset is invariant under (AddH, AddV) layout permutations", "[bloom_filter]", cases_0)
 {
@@ -88,16 +82,11 @@ struct config_1
 };
 
 using cases_1 = c2h::type_list<
-  config_1<
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 8, 1, 8, 1>>,
-  config_1<
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 8, 1, 2, 4>>,
-  config_1<
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 8, 1, 4, 2>>,
-  config_1<
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 8, 1, 2, 2>>,
-  config_1<
-    cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 8, 1, 1, 4>>>;
+  config_1<cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 8, 1, 8, 1>>,
+  config_1<cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 8, 1, 2, 4>>,
+  config_1<cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 8, 1, 4, 2>>,
+  config_1<cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 8, 1, 2, 2>>,
+  config_1<cuco::bloom_filter_policy<int32_t, cuda::hash<int32_t, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 8, 1, 1, 4>>>;
 
 C2H_TEST("bloom_filter: contains results are invariant under (ContainsH, ContainsV) permutations",
          "[bloom_filter]",
@@ -182,7 +171,7 @@ C2H_TEST("bloom_filter: bitset is invariant under ConditionalAdd", "[bloom_filte
     cuda::thread_scope_device,
     cuco::bloom_filter_policy<Key,
                               cuda::hash<Key, cuda::hash_algorithm::xxhash_64>,
-                              uint32_t,
+                              4,
                               8,
                               8,
                               8,
@@ -222,14 +211,14 @@ C2H_TEST("bloom_filter: contains results are invariant under EarlyExitContains",
     Key,
     cuda::std::dynamic_extent,
     cuda::thread_scope_device,
-    cuco::bloom_filter_policy<Key, cuda::hash<Key, cuda::hash_algorithm::xxhash_64>, uint32_t, 8, 8, 8, 1, 8, 1>>;
+    cuco::bloom_filter_policy<Key, cuda::hash<Key, cuda::hash_algorithm::xxhash_64>, 4, 8, 8, 8, 1, 8, 1>>;
   using filter_on_t = cuco::bloom_filter<
     Key,
     cuda::std::dynamic_extent,
     cuda::thread_scope_device,
     cuco::bloom_filter_policy<Key,
                               cuda::hash<Key, cuda::hash_algorithm::xxhash_64>,
-                              uint32_t,
+                              4,
                               8,
                               8,
                               8,

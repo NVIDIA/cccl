@@ -19,9 +19,9 @@
 #include <cuda/iterator>
 #include <cuda/memory_resource>
 #include <cuda/std/atomic>
+#include <cuda/std/climits>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
-#include <cuda/std/limits>
 #include <cuda/std/span>
 #include <cuda/stream>
 
@@ -36,7 +36,7 @@ namespace bench = cudax::cuco::benchmark;
 
 // A benchmark evaluating `cudax::cuco::bloom_filter::contains_async` performance.
 template <typename Key,
-          typename Word,
+          nvbench::int32_t WordBytes,
           nvbench::int32_t BlockBits,
           nvbench::int32_t PatternBits,
           nvbench::int32_t HorizontalLayout,
@@ -44,13 +44,14 @@ template <typename Key,
 void bloom_filter_contains(
   nvbench::state& state,
   nvbench::type_list<Key,
-                     Word,
+                     nvbench::enum_type<WordBytes>,
                      nvbench::enum_type<BlockBits>,
                      nvbench::enum_type<PatternBits>,
                      nvbench::enum_type<HorizontalLayout>,
                      nvbench::enum_type<VerticalLayout>>)
 {
-  constexpr auto words_per_block       = BlockBits / cuda::std::numeric_limits<Word>::digits;
+  constexpr auto word_bits             = WordBytes * CHAR_BIT;
+  constexpr auto words_per_block       = BlockBits / word_bits;
   constexpr auto pattern_bits_per_word = (words_per_block == 0) ? 0 : PatternBits / words_per_block;
 
   if constexpr (!cuda::is_power_of_two(BlockBits) || words_per_block == 0)
@@ -61,7 +62,7 @@ void bloom_filter_contains(
   {
     state.skip("Invalid vectorization layout");
   }
-  else if constexpr (pattern_bits_per_word <= 0 || pattern_bits_per_word > cuda::std::numeric_limits<Word>::digits
+  else if constexpr (pattern_bits_per_word <= 0 || pattern_bits_per_word > word_bits
                      || pattern_bits_per_word * words_per_block > 64)
   {
     state.skip("Invalid pattern bits per word");
@@ -75,7 +76,7 @@ void bloom_filter_contains(
     using policy_type = cudax::cuco::bloom_filter_policy<
       Key,
       cuda::hash<Key, cuda::hash_algorithm::xxhash_64>,
-      Word,
+      WordBytes,
       words_per_block,
       PatternBits,
       add_horizontal_layout,
@@ -89,7 +90,7 @@ void bloom_filter_contains(
     const auto filter_size_mb = state.get_int64("FilterSizeMB");
 
     const auto num_blocks = static_cast<cuda::std::size_t>(filter_size_mb) * 1024 * 1024
-                          / (sizeof(typename filter_type::word_type) * filter_type::words_per_block);
+                          / (policy_type::word_bytes * policy_type::words_per_block);
 
     if (num_blocks > policy_type::max_filter_blocks)
     {
@@ -134,7 +135,7 @@ void bloom_filter_contains(
 
     state.add_element_count(num_keys);
     state.add_global_memory_reads<char>(
-      num_keys * static_cast<cuda::std::int64_t>((words_per_block * sizeof(Word)) + sizeof(Key)));
+      num_keys * static_cast<cuda::std::int64_t>((words_per_block * WordBytes) + sizeof(Key)));
     state.add_global_memory_writes<char>(num_keys * static_cast<cuda::std::int64_t>(sizeof(bool)));
 
     state.exec([&](nvbench::launch& launch) {
@@ -148,13 +149,13 @@ NVBENCH_BENCH_TYPES(
   bloom_filter_contains,
   NVBENCH_TYPE_AXES(
     nvbench::type_list<bench::defaults::bloom_filter_key_type>,
-    nvbench::type_list<nvbench::uint32_t>, // Word
+    nvbench::enum_type_list<4>, // WordBytes
     nvbench::enum_type_list<256>, // BlockBits
     nvbench::enum_type_list<8>, // PatternBits
     nvbench::enum_type_list<1>, // HorizontalLayout
     nvbench::enum_type_list<8> // VerticalLayout
     ))
   .set_name("bloom_filter_contains_unique_size")
-  .set_type_axes_names({"Key", "Word", "BlockBits", "PatternBits", "HorizontalLayout", "VerticalLayout"})
+  .set_type_axes_names({"Key", "WordBytes", "BlockBits", "PatternBits", "HorizontalLayout", "VerticalLayout"})
   .add_int64_axis("NumInputs", {bench::defaults::bloom_filter_n})
   .add_int64_axis("FilterSizeMB", bench::defaults::bloom_filter_size_mb_range_cache);
