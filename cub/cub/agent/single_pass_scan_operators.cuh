@@ -979,6 +979,11 @@ struct ScanTileState<T, false>
     {
       value = d_tile_inclusive[TILE_STATUS_PADDING + tile_idx];
     }
+    else
+    {
+      // padding: the scan operator is also called for these lanes
+      value = T{};
+    }
     //_CCCL_IKET_RANGE_POP();
   }
 
