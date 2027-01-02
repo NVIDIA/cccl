@@ -25,6 +25,7 @@
 #include <cuda/std/__concepts/invocable.h>
 #include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__fwd/optional.h>
+#include <cuda/std/__iterator/wrap_iter.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__optional/bad_optional_access.h>
 #include <cuda/std/__optional/nullopt.h>
@@ -101,7 +102,9 @@ class optional : private __optional_move_assign_base<_Tp>
   friend class optional;
 
 public:
-  using value_type = _Tp;
+  using value_type     = _Tp;
+  using iterator       = __wrap_iter<_Tp*>;
+  using const_iterator = __wrap_iter<const _Tp*>;
 
 private:
   // Disable the reference extension using this static assert.
@@ -297,6 +300,31 @@ public:
         __opt.reset();
       }
     }
+  }
+
+  // [optional.iterators]
+  //! @brief Returns an iterator to the contained value, or the end iterator when disengaged.
+  [[nodiscard]] _CCCL_API constexpr iterator begin() noexcept
+  {
+    return iterator{get_ptr()};
+  }
+
+  //! @brief Returns a const iterator to the contained value, or the end iterator when disengaged.
+  [[nodiscard]] _CCCL_API constexpr const_iterator begin() const noexcept
+  {
+    return const_iterator{get_ptr()};
+  }
+
+  //! @brief Returns the past-the-end iterator.
+  [[nodiscard]] _CCCL_API constexpr iterator end() noexcept
+  {
+    return begin() + has_value();
+  }
+
+  //! @brief Returns the past-the-end const iterator.
+  [[nodiscard]] _CCCL_API constexpr const_iterator end() const noexcept
+  {
+    return begin() + has_value();
   }
 
   _CCCL_API constexpr add_pointer_t<value_type const> operator->() const

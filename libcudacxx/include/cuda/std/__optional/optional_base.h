@@ -22,7 +22,10 @@
 #endif // no system header
 
 #include <cuda/std/__functional/invoke.h>
+#include <cuda/std/__fwd/optional.h>
 #include <cuda/std/__memory/construct_at.h>
+#include <cuda/std/__ranges/enable_borrowed_range.h>
+#include <cuda/std/__ranges/enable_view.h>
 #include <cuda/std/__tuple_dir/sfinae_helpers.h>
 #include <cuda/std/__type_traits/is_copy_assignable.h>
 #include <cuda/std/__type_traits/is_copy_constructible.h>
@@ -432,6 +435,16 @@ struct __optional_move_assign_base<_Tp, __smf_availability::__deleted> : __optio
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+_CCCL_BEGIN_NAMESPACE_CUDA_STD_RANGES
+
+template <class _Tp>
+inline constexpr bool enable_view<optional<_Tp>> = true;
+
+template <class _Tp>
+inline constexpr bool enable_borrowed_range<optional<_Tp&>> = true;
+
+_CCCL_END_NAMESPACE_CUDA_STD_RANGES
 
 _CCCL_DIAG_POP
 
