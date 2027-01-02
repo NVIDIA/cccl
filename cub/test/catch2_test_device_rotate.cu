@@ -285,16 +285,17 @@ struct index_to_item_op
   }
 };
 
-// Item `i` of the large sequence after rotating it
+// Item `i` of the range `[first, first + num_items)` of the large sequence after rotating that range
 struct index_to_rotated_item_op
 {
+  std::int64_t first;
   std::int64_t num_items;
   std::int64_t middle;
 
   __host__ __device__ auto operator()(std::int64_t i) const -> std::uint8_t
   {
     const std::int64_t remaining = num_items - middle;
-    return index_to_item_op{}(i < remaining ? i + middle : i - remaining);
+    return index_to_item_op{}(first + (i < remaining ? i + middle : i - remaining));
   }
 };
 
@@ -303,21 +304,54 @@ CUB_TEST("DeviceRotate::Rotate works for large number of items",
          CUB_LARGE)
 try
 {
-  // slightly more items than a 32-bit offset can address
-  const std::int64_t num_items = (std::int64_t{1} << 32) + 1'000'003;
-  const std::int64_t middle    = GENERATE_COPY(
-    values<std::int64_t>({1, 1'000'003, (std::int64_t{1} << 31) + 12'345, std::int64_t{1} << 32, num_items - 1}));
-  CAPTURE(num_items, middle);
+  // sizes around the largest 32-bit offset, and twice that
+  constexpr std::int64_t uint32_max = 0xffffffff;
+  const std::int64_t num_items =
+    GENERATE_COPY(values({uint32_max - 1, uint32_max, uint32_max + 1, uint32_max + 1'000'004, 2 * uint32_max}));
+  const std::int64_t middle =
+    GENERATE_COPY(values<std::int64_t>({1, 1'000'003, (std::int64_t{1} << 31) + 12'345, num_items / 2, num_items - 1}));
+  // items before the range, which shift its alignment
+  const std::int64_t num_items_before = GENERATE(0, 1);
+  CAPTURE(num_items, middle, num_items_before);
 
   const auto items = cuda::make_transform_iterator(cuda::make_counting_iterator(std::int64_t{0}), index_to_item_op{});
-  c2h::device_vector<std::uint8_t> d_data(items, items + num_items);
+  c2h::device_vector<std::uint8_t> d_data(items, items + num_items_before + num_items);
 
-  rotate(thrust::raw_pointer_cast(d_data.data()), num_items, middle);
+  rotate(thrust::raw_pointer_cast(d_data.data()) + num_items_before, num_items, middle);
 
   const auto expected = cuda::make_transform_iterator(
-    cuda::make_counting_iterator(std::int64_t{0}), index_to_rotated_item_op{num_items, middle});
-  const bool all_equal = thrust::equal(c2h::device_policy, d_data.cbegin(), d_data.cend(), expected);
+    cuda::make_counting_iterator(std::int64_t{0}), index_to_rotated_item_op{num_items_before, num_items, middle});
+  const bool all_equal = thrust::equal(c2h::device_policy, d_data.cbegin() + num_items_before, d_data.cend(), expected);
   REQUIRE(all_equal);
+  const bool items_before_untouched =
+    thrust::equal(c2h::device_policy, d_data.cbegin(), d_data.cbegin() + num_items_before, items);
+  REQUIRE(items_before_untouched);
+}
+catch (...)
+{
+  c2h::skip_if_allocation_failure();
+}
+
+CUB_TEST("DeviceRotate::Rotate works for random sizes of every order of magnitude",
+         "[rotate][device][skip-cs-racecheck][skip-cs-initcheck][skip-cs-synccheck]",
+         CUB_LARGE,
+         c2h::type_list<std::uint8_t, std::uint64_t>)
+try
+{
+  using value_t = c2h::get<0, TestType>;
+
+  // up to 1 GiB of items
+  constexpr std::int64_t max_num_items = (std::int64_t{1} << 30) / sizeof(value_t);
+  const int order_of_magnitude         = GENERATE(range(1, 9));
+  std::int64_t min_num_items           = 1;
+  for (int i = 0; i < order_of_magnitude; ++i)
+  {
+    min_num_items *= 10;
+  }
+  const std::int64_t num_items =
+    GENERATE_COPY(take(2, random(min_num_items, std::min(10 * min_num_items, max_num_items))));
+  const std::int64_t middle = GENERATE_COPY(take(2, random(std::int64_t{0}, num_items)));
+  test_rotate<value_t>(num_items, middle);
 }
 catch (...)
 {
