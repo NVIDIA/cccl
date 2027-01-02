@@ -773,6 +773,69 @@ TEST_CASE("TestUniformRealDistributionSaveRestore", "[random]")
   test_distribution_save_restore<double_dist>();
 }
 
+// A generator that always returns its largest value. Converting that value to float rounds it up to the
+// denominator used by uniform_real_distribution, which used to make the distribution return its upper bound.
+template <typename T, T Min, T Max>
+struct always_max_engine
+{
+  using result_type = T;
+
+  _CCCL_HOST_DEVICE static constexpr result_type min()
+  {
+    return Min;
+  }
+
+  _CCCL_HOST_DEVICE static constexpr result_type max()
+  {
+    return Max;
+  }
+
+  _CCCL_HOST_DEVICE result_type operator()()
+  {
+    return Max;
+  }
+};
+
+template <typename Engine>
+struct ValidateUniformRealDistributionHalfOpen
+{
+  _CCCL_HOST_DEVICE bool operator()() const
+  {
+    Engine e;
+    thrust::random::uniform_real_distribution<float> unit(0.0f, 1.0f);
+    thrust::random::uniform_real_distribution<float> wide(2.0f, 5.0f);
+
+    const float x = unit(e);
+    const float y = wide(e);
+
+    return x >= 0.0f && x < 1.0f && y >= 2.0f && y < 5.0f;
+  }
+};
+
+template <typename Engine>
+void validate_uniform_real_distribution_half_open()
+{
+  // test host
+  thrust::host_vector<bool> h(1);
+  thrust::generate(h.begin(), h.end(), ValidateUniformRealDistributionHalfOpen<Engine>());
+
+  REQUIRE(h[0]);
+
+  // test device
+  thrust::device_vector<bool> d(1);
+  thrust::generate(d.begin(), d.end(), ValidateUniformRealDistributionHalfOpen<Engine>());
+
+  REQUIRE(d[0]);
+}
+
+TEST_CASE("TestUniformRealDistributionHalfOpen", "[random]")
+{
+  // the range of thrust::minstd_rand
+  validate_uniform_real_distribution_half_open<always_max_engine<std::uint32_t, 1u, 2147483646u>>();
+  // a full 32 bit range, like thrust::taus88 or cuda::std::philox4x32
+  validate_uniform_real_distribution_half_open<always_max_engine<std::uint32_t, 0u, 0xFFFFFFFFu>>();
+}
+
 TEST_CASE("TestNormalDistributionMin", "[random]")
 {
   using float_dist  = thrust::random::normal_distribution<float>;
