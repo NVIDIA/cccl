@@ -6,8 +6,7 @@
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/util_device.cuh>
-
-#include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/devices>
 #include <cuda/std/algorithm>
@@ -50,11 +49,11 @@ inline CUB_RUNTIME_FUNCTION stream_registry_factory_state_t* get_stream_registry
   return ptr;
 }
 
-struct kernel_launcher_t : thrust::cuda_cub::detail::triple_chevron
+struct kernel_launcher_t : _CUB::detail::triple_chevron
 {
   CUB_RUNTIME_FUNCTION kernel_launcher_t(
     dim3 grid, dim3 block, size_t shared_mem = 0, cudaStream_t stream = nullptr, bool dependent_launch = false)
-      : thrust::cuda_cub::detail::triple_chevron(grid, block, shared_mem, stream, dependent_launch)
+      : _CUB::detail::triple_chevron(grid, block, shared_mem, stream, dependent_launch)
   {}
 
   template <class K, class... Args>
@@ -71,7 +70,7 @@ struct kernel_launcher_t : thrust::cuda_cub::detail::triple_chevron
                      }
                    }
                  }));
-    return thrust::cuda_cub::detail::triple_chevron::doit(kernel, args...);
+    return _CUB::detail::triple_chevron::doit(kernel, args...);
   }
 };
 
