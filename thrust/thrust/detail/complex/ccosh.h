@@ -110,7 +110,7 @@ _CCCL_HOST_DEVICE_API inline thrust::complex<double> ccosh(const thrust::complex
     {
       /* x < 1455: scale to avoid overflow */
       thrust::complex<double> z_ = ldexp_cexp(thrust::complex<double>(::cuda::std::fabs(x), y), -1);
-      z_.imag(::cuda::std::copysign(z_.imag(), x));
+      z_.imag(z_.imag() * ::cuda::std::copysign(1.0, x));
       return z_;
     }
 
