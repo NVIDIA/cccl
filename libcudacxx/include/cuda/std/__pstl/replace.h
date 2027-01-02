@@ -84,7 +84,7 @@ struct __replace_copy_value<_OutputIterator, _InputValue, _Tp, _OutputValue, fal
 template <class _OutputValue, class _Pred, class _Tp>
 struct __replace_copy_select
 {
-  _Pred __pred_;
+  mutable _Pred __pred_; // the predicate may only be callable as a non-const object
   _Tp __new_value_;
 
   template <class _Up>
