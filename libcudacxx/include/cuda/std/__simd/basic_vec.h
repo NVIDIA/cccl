@@ -40,6 +40,7 @@
 #include <cuda/std/__simd/permute_dynamic.h>
 #include <cuda/std/__simd/specializations/fixed_size_cast.h>
 #include <cuda/std/__simd/specializations/fixed_size_float_vec.h> // IWYU pragma: keep
+#include <cuda/std/__simd/specializations/fixed_size_fp16_vec.h> // IWYU pragma: keep
 #include <cuda/std/__simd/specializations/fixed_size_integral_vec.h> // IWYU pragma: keep
 #include <cuda/std/__simd/specializations/fixed_size_vec.h> // IWYU pragma: keep
 #include <cuda/std/__simd/type_traits.h>
@@ -63,7 +64,8 @@ template <typename _ValueType, typename _Up, bool = __is_complex_vectorizable_v<
 inline constexpr bool __is_complex_real_type_v = false;
 
 template <typename _ValueType, typename _Up>
-inline constexpr bool __is_complex_real_type_v<_ValueType, _Up, true> = is_same_v<_Up, typename _ValueType::value_type>;
+inline constexpr bool __is_complex_real_type_v<_ValueType, _Up, true> =
+  is_same_v<_Up, __simd_complex_value_type_t<_ValueType>>;
 
 template <typename _Tp>
 inline constexpr bool __is_cccl_complex_v = __is_cuda_std_complex_v<_Tp> || ::cuda::__is_cuda_complex_v<_Tp>;
@@ -826,6 +828,18 @@ public:
   __simd_fma_impl(const basic_vec& __x, const basic_vec& __y, const basic_vec& __z) noexcept
   {
     return basic_vec{_Impl::__fma(__x.__s_, __y.__s_, __z.__s_), __storage_tag};
+  }
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr basic_vec
+  __simd_fmin_impl(const basic_vec& __lhs, const basic_vec& __rhs) noexcept
+  {
+    return basic_vec{_Impl::__fmin(__lhs.__s_, __rhs.__s_), __storage_tag};
+  }
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr basic_vec
+  __simd_fmax_impl(const basic_vec& __lhs, const basic_vec& __rhs) noexcept
+  {
+    return basic_vec{_Impl::__fmax(__lhs.__s_, __rhs.__s_), __storage_tag};
   }
 
   // [simd.cond], basic_vec exposition-only conditional operators

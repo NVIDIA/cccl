@@ -51,12 +51,12 @@ struct __deduced_vec
 template <typename _Tp>
 struct __deduced_vec<_Tp, void_t<decltype(::cuda::std::declval<const _Tp&>() + ::cuda::std::declval<const _Tp&>())>>
 {
-  using type = decltype(::cuda::std::declval<const _Tp&>() + ::cuda::std::declval<const _Tp&>());
+  using type _CCCL_NODEBUG = decltype(::cuda::std::declval<const _Tp&>() + ::cuda::std::declval<const _Tp&>());
 };
 
 // using deduced-vec-t, exposition only
 template <typename _Tp>
-using __deduced_vec_t = typename __deduced_vec<_Tp>::type;
+using __deduced_vec_t _CCCL_NODEBUG = typename __deduced_vec<_Tp>::type;
 
 // concept simd-floating-point, exposition only
 template <typename _Tp>
@@ -70,6 +70,9 @@ template <typename _Tp>
 _CCCL_CONCEPT __is_simd_math_floating_point_v = _CCCL_REQUIRES_EXPR(
   (_Tp))(typename(__deduced_vec_t<_Tp>), requires(__is_simd_floating_point_v<__deduced_vec_t<_Tp>>));
 
+template <typename _Vp>
+using __simd_math_value_t _CCCL_NODEBUG = typename _Vp::value_type;
+
 //----------------------------------------------------------------------------------------------------------------------
 // unary macros
 
@@ -78,7 +81,7 @@ _CCCL_CONCEPT __is_simd_math_floating_point_v = _CCCL_REQUIRES_EXPR(
   template <typename _Result, typename _Vp>                                                 \
   struct __simd_##_NAME##_generator                                                         \
   {                                                                                         \
-    using __result_t = typename _Result::value_type;                                        \
+    using __result_t _CCCL_NODEBUG = __simd_math_value_t<_Result>;                          \
                                                                                             \
     const _Vp& __x_;                                                                        \
                                                                                             \
@@ -153,7 +156,7 @@ struct __simd_math_first_vec_impl;
 template <typename _Arg, typename... _Args>
 struct __simd_math_first_vec_impl<true, _Arg, _Args...>
 {
-  using type = __deduced_vec_t<_Arg>;
+  using type _CCCL_NODEBUG = __deduced_vec_t<_Arg>;
 };
 
 template <typename _Arg, typename... _Args>
@@ -169,7 +172,7 @@ struct __simd_math_first_vec<_Arg, _Args...>
 template <typename _Result, typename... _Args>
 struct __simd_math_result_impl
 {
-  using type = _Result;
+  using type _CCCL_NODEBUG = _Result;
 };
 
 // Accumulate the result type
@@ -209,7 +212,7 @@ struct __simd_math_result<void_t<typename __simd_math_first_vec<_Args...>::type>
 {};
 
 template <typename... _Args>
-using __simd_math_result_t = typename __simd_math_result<void, _Args...>::type;
+using __simd_math_result_t _CCCL_NODEBUG = typename __simd_math_result<void, _Args...>::type;
 
 // Check if the argument is a vector argument and the same as the result type
 template <typename _Arg, typename _Result, typename = void>
@@ -223,7 +226,7 @@ inline constexpr bool __is_simd_math_same_vec_arg_v<_Arg, _Result, void_t<__dedu
 // types must convert implicitly
 template <typename _Arg, typename _Result, typename _Vp>
 inline constexpr bool __is_simd_math_arg_v =
-  is_same_v<_Arg, _Vp> || is_same_v<remove_cvref_t<_Arg>, typename _Result::value_type>
+  is_same_v<_Arg, _Vp> || is_same_v<remove_cvref_t<_Arg>, __simd_math_value_t<_Result>>
   || is_convertible_v<const _Arg&, _Result>;
 
 template <typename _Result, typename _Vp, typename... _Args>
@@ -243,7 +246,7 @@ inline constexpr bool __is_simd_math_v =
   template <typename _Result, typename _Vp0, typename _Vp1>                                   \
   struct __simd_##_GENERATOR##_generator                                                      \
   {                                                                                           \
-    using __result_t = typename _Result::value_type;                                          \
+    using __result_t _CCCL_NODEBUG = __simd_math_value_t<_Result>;                            \
                                                                                               \
     const _Vp0& __x_;                                                                         \
     const _Vp1& __y_;                                                                         \
@@ -260,7 +263,7 @@ inline constexpr bool __is_simd_math_v =
   _CCCL_REQUIRES(__is_simd_math_v<__simd_math_result_t<_Vp0, _Vp1>, _Vp0, _Vp1>)                              \
   [[nodiscard]] _CCCL_HOST_DEVICE_API _CONSTEXPR auto _NAME(const _Vp0& __x, const _Vp1& __y) noexcept        \
   {                                                                                                           \
-    using __result_t = __simd_math_result_t<_Vp0, _Vp1>;                                                      \
+    using __result_t _CCCL_NODEBUG = __simd_math_result_t<_Vp0, _Vp1>;                                        \
     const __result_t __x_vec{__x};                                                                            \
     const __result_t __y_vec{__y};                                                                            \
     return __result_t{__simd_##_GENERATOR##_generator<__result_t, __result_t, __result_t>{__x_vec, __y_vec}}; \
@@ -273,7 +276,7 @@ inline constexpr bool __is_simd_math_v =
   template <typename _Result, typename _Vp0, typename _Vp1, typename _Vp2>                                      \
   struct __simd_##_GENERATOR##_generator                                                                        \
   {                                                                                                             \
-    using __result_t = typename _Result::value_type;                                                            \
+    using __result_t _CCCL_NODEBUG = __simd_math_value_t<_Result>;                                              \
                                                                                                                 \
     const _Vp0& __x_;                                                                                           \
     const _Vp1& __y_;                                                                                           \
@@ -291,7 +294,7 @@ inline constexpr bool __is_simd_math_v =
   _CCCL_REQUIRES(__is_simd_math_v<__simd_math_result_t<_Vp0, _Vp1, _Vp2>, _Vp0, _Vp1, _Vp2>)                            \
   [[nodiscard]] _CCCL_HOST_DEVICE_API _CONSTEXPR auto _NAME(const _Vp0& __x, const _Vp1& __y, const _Vp2& __z) noexcept \
   {                                                                                                                     \
-    using __result_t = __simd_math_result_t<_Vp0, _Vp1, _Vp2>;                                                          \
+    using __result_t _CCCL_NODEBUG = __simd_math_result_t<_Vp0, _Vp1, _Vp2>;                                            \
     const __result_t __x_vec{__x};                                                                                      \
     const __result_t __y_vec{__y};                                                                                      \
     const __result_t __z_vec{__z};                                                                                      \

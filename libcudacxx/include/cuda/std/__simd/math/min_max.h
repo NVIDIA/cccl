@@ -22,7 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__cmath/fdim.h>
-#include <cuda/std/__cmath/min_max.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__simd/math/common.h>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -30,12 +30,23 @@
 _CCCL_BEGIN_NAMESPACE_CUDA_STD_SIMD
 
 _CCCL_SIMD_MATH_BINARY_GENERATOR(fdim, fdim);
-_CCCL_SIMD_MATH_BINARY_GENERATOR(fmax, fmax);
-_CCCL_SIMD_MATH_BINARY_GENERATOR(fmin, fmin);
-
 _CCCL_SIMD_MATH_BINARY_FUNCTION(fdim, fdim, )
-_CCCL_SIMD_MATH_BINARY_FUNCTION(fmax, fmax, constexpr)
-_CCCL_SIMD_MATH_BINARY_FUNCTION(fmin, fmin, constexpr)
+
+_CCCL_TEMPLATE(typename _Vp0, typename _Vp1)
+_CCCL_REQUIRES(__is_simd_math_v<__simd_math_result_t<_Vp0, _Vp1>, _Vp0, _Vp1>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto fmin(const _Vp0& __x, const _Vp1& __y) noexcept
+{
+  using _Result = __simd_math_result_t<_Vp0, _Vp1>;
+  return __simd_fmin_impl(_Result{__x}, _Result{__y}); // NOLINT(cccl-avoid-adl)
+}
+
+_CCCL_TEMPLATE(typename _Vp0, typename _Vp1)
+_CCCL_REQUIRES(__is_simd_math_v<__simd_math_result_t<_Vp0, _Vp1>, _Vp0, _Vp1>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto fmax(const _Vp0& __x, const _Vp1& __y) noexcept
+{
+  using _Result = __simd_math_result_t<_Vp0, _Vp1>;
+  return __simd_fmax_impl(_Result{__x}, _Result{__y}); // NOLINT(cccl-avoid-adl)
+}
 
 _CCCL_END_NAMESPACE_CUDA_STD_SIMD
 

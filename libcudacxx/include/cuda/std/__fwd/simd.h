@@ -51,6 +51,7 @@ enum class __simd_operations_kind
 {
   __default,
   __fixed_size_float,
+  __fixed_size_fp16,
   __fixed_size_integral,
 };
 
