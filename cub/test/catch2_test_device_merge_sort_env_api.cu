@@ -5,13 +5,17 @@
 
 #include <cub/device/device_merge_sort.cuh>
 
+#include <thrust/copy.h>
 #include <thrust/device_vector.h>
+#include <thrust/fill.h>
 
 #include <cuda/devices>
+#include <cuda/execution.shared_memory_carveout.h>
 #include <cuda/std/functional>
 #include <cuda/stream>
 
 #include <iostream>
+#include <vector>
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
@@ -256,3 +260,314 @@ CUB_TEST("cub::DeviceMergeSort::SortPairs accepts a custom policy selector", "[m
 }
 
 #endif // _CCCL_STD_VER >= 2020
+
+#if _CCCL_CTK_AT_LEAST(12, 5)
+
+CUB_TEST("DeviceMergeSort shared memory carveout regression", "[merge_sort][env][carveout]", CUB_SMALL)
+{
+  constexpr int n = 8192;
+
+  std::vector<int> ascending(n);
+  std::vector<int> descending(n);
+
+  for (int i = 0; i < n; ++i)
+  {
+    ascending[i]  = i;
+    descending[i] = n - i - 1;
+  }
+
+  const thrust::device_vector<int> expected_keys(ascending.begin(), ascending.end());
+
+  const thrust::device_vector<int> expected_values(descending.begin(), descending.end());
+
+  const auto initial_keys   = expected_values;
+  const auto initial_values = expected_keys;
+
+  thrust::device_vector<int> keys(n);
+  thrust::device_vector<int> values(n);
+  thrust::device_vector<int> keys_out(n);
+  thrust::device_vector<int> values_out(n);
+
+  auto* k  = keys.data().get();
+  auto* v  = values.data().get();
+  auto* ko = keys_out.data().get();
+  auto* vo = values_out.data().get();
+
+  const cuda::std::less<int> comp{};
+
+  cudaFuncCache initial_config{};
+  REQUIRE(cudaSuccess == cudaDeviceGetCacheConfig(&initial_config));
+
+  for (int carveout : {-1, 0, 50, 100})
+  {
+    CAPTURE(carveout);
+
+    auto property = cuda::execution::shared_memory_carveout(carveout);
+
+    using env_t = cuda::std::execution::env<decltype(property)>;
+
+    const env_t env{property};
+
+    auto check = [&](auto operation, bool copy, bool pairs) {
+      for (bool explicit_storage : {false, true})
+      {
+        CAPTURE(explicit_storage, copy, pairs);
+
+        thrust::copy(initial_keys.begin(), initial_keys.end(), keys.begin());
+        thrust::copy(initial_values.begin(), initial_values.end(), values.begin());
+
+        thrust::fill(keys_out.begin(), keys_out.end(), -1);
+        thrust::fill(values_out.begin(), values_out.end(), -1);
+
+        if (explicit_storage)
+        {
+          size_t bytes = 0;
+
+          REQUIRE(cudaSuccess == operation(nullptr, bytes));
+
+          thrust::device_vector<unsigned char> storage(bytes);
+
+          REQUIRE(cudaSuccess == operation(storage.data().get(), bytes));
+
+          REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+        }
+        else
+        {
+          REQUIRE(cudaSuccess == operation());
+          REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+        }
+
+        REQUIRE((copy ? keys_out : keys) == expected_keys);
+
+        if (pairs)
+        {
+          REQUIRE((copy ? values_out : values) == expected_values);
+        }
+
+        if (copy)
+        {
+          REQUIRE(keys == initial_keys);
+          REQUIRE(values == initial_values);
+        }
+      }
+    };
+
+    check(
+      [&](auto&&... storage) {
+        return cub::DeviceMergeSort::SortKeys(storage..., k, n, comp, env);
+      },
+      false,
+      false);
+
+    check(
+      [&](auto&&... storage) {
+        return cub::DeviceMergeSort::SortPairs(storage..., k, v, n, comp, env);
+      },
+      false,
+      true);
+
+    check(
+      [&](auto&&... storage) {
+        return cub::DeviceMergeSort::StableSortKeys(storage..., k, n, comp, env);
+      },
+      false,
+      false);
+
+    check(
+      [&](auto&&... storage) {
+        return cub::DeviceMergeSort::StableSortPairs(storage..., k, v, n, comp, env);
+      },
+      false,
+      true);
+
+    check(
+      [&](auto&&... storage) {
+        return cub::DeviceMergeSort::SortKeysCopy(storage..., k, ko, n, comp, env);
+      },
+      true,
+      false);
+
+    check(
+      [&](auto&&... storage) {
+        return cub::DeviceMergeSort::SortPairsCopy(storage..., k, v, ko, vo, n, comp, env);
+      },
+      true,
+      true);
+
+    check(
+      [&](auto&&... storage) {
+        return cub::DeviceMergeSort::StableSortKeysCopy(storage..., k, ko, n, comp, env);
+      },
+      true,
+      false);
+  }
+
+  cudaFuncCache final_config{};
+
+  REQUIRE(cudaSuccess == cudaDeviceGetCacheConfig(&final_config));
+  REQUIRE(initial_config == final_config);
+}
+
+CUB_TEST("DeviceMergeSort rejects invalid shared memory carveout", "[merge_sort][env][carveout]", CUB_SMALL)
+{
+  thrust::device_vector<int> keys{8, 6, 7, 5, 3, 0, 9};
+
+  for (int carveout : {-2, 101})
+  {
+    CAPTURE(carveout);
+
+    auto property = cuda::execution::shared_memory_carveout(carveout);
+
+    using env_t = cuda::std::execution::env<decltype(property)>;
+
+    const env_t env{property};
+
+    REQUIRE(
+      cudaErrorInvalidValue
+      == cub::DeviceMergeSort::SortKeys(keys.data().get(), static_cast<int>(keys.size()), cuda::std::less<int>{}, env));
+  }
+}
+
+CUB_TEST("DeviceMergeSort preserves stability with shared memory carveout", "[merge_sort][env][carveout]", CUB_SMALL)
+{
+  constexpr int n      = 8192;
+  constexpr int groups = 4;
+
+  std::vector<int> input_keys(n);
+  std::vector<int> input_values(n);
+  std::vector<int> sorted_keys(n);
+  std::vector<int> sorted_values(n);
+
+  for (int i = 0; i < n; ++i)
+  {
+    input_keys[i]   = i % groups;
+    input_values[i] = i;
+
+    sorted_keys[i]   = i / (n / groups);
+    sorted_values[i] = (i % (n / groups)) * groups + sorted_keys[i];
+  }
+
+  const thrust::device_vector<int> initial_keys(input_keys.begin(), input_keys.end());
+
+  const thrust::device_vector<int> initial_values(input_values.begin(), input_values.end());
+
+  const thrust::device_vector<int> expected_keys(sorted_keys.begin(), sorted_keys.end());
+
+  const thrust::device_vector<int> expected_values(sorted_values.begin(), sorted_values.end());
+
+  const cuda::stream stream{cuda::devices[0]};
+
+  for (int carveout : {0, 100})
+  {
+    CAPTURE(carveout);
+
+    auto keys   = initial_keys;
+    auto values = initial_values;
+
+    using stream_prop_t = cuda::std::execution::prop<cuda::get_stream_t, cuda::stream_ref>;
+
+    auto stream_prop = stream_prop_t{cuda::get_stream_t{}, cuda::stream_ref{stream}};
+
+    auto carveout_prop = cuda::execution::shared_memory_carveout(carveout);
+
+    using env_t = cuda::std::execution::env<decltype(stream_prop), decltype(carveout_prop)>;
+
+    const env_t env{stream_prop, carveout_prop};
+
+    REQUIRE(
+      cudaSuccess
+      == cub::DeviceMergeSort::StableSortPairs(keys.data().get(), values.data().get(), n, cuda::std::less<int>{}, env));
+
+    stream.sync();
+
+    REQUIRE(keys == expected_keys);
+    REQUIRE(values == expected_values);
+  }
+}
+
+#  if _CCCL_CTK_AT_LEAST(13, 2)
+
+CUB_TEST("DeviceMergeSort propagates shared memory carveout to graph nodes", "[merge_sort][env][carveout]", CUB_SMALL)
+{
+  constexpr int n = 65536;
+
+  thrust::device_vector<int> keys(n);
+
+  cudaStream_t stream{};
+  REQUIRE(cudaSuccess == cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking));
+
+  for (int carveout : {50, 100})
+  {
+    CAPTURE(carveout);
+
+    using stream_prop_t = cuda::std::execution::prop<cuda::get_stream_t, cuda::stream_ref>;
+
+    auto stream_prop = stream_prop_t{cuda::get_stream_t{}, cuda::stream_ref{stream}};
+
+    auto carveout_prop = cuda::execution::shared_memory_carveout(carveout);
+
+    using env_t = cuda::std::execution::env<decltype(stream_prop), decltype(carveout_prop)>;
+
+    const env_t env{stream_prop, carveout_prop};
+
+    size_t bytes = 0;
+
+    REQUIRE(
+      cudaSuccess == cub::DeviceMergeSort::SortKeys(nullptr, bytes, keys.data().get(), n, cuda::std::less<int>{}, env));
+
+    thrust::device_vector<unsigned char> storage(bytes);
+
+    REQUIRE(cudaSuccess == cudaStreamSynchronize(stream));
+
+    cudaGraph_t graph{};
+
+    REQUIRE(cudaSuccess == cudaStreamBeginCapture(stream, cudaStreamCaptureModeThreadLocal));
+
+    REQUIRE(cudaSuccess
+            == cub::DeviceMergeSort::SortKeys(
+              storage.data().get(), bytes, keys.data().get(), n, cuda::std::less<int>{}, env));
+
+    REQUIRE(cudaSuccess == cudaStreamEndCapture(stream, &graph));
+
+    size_t count = 0;
+
+    REQUIRE(cudaSuccess == cudaGraphGetNodes(graph, nullptr, &count));
+
+    std::vector<cudaGraphNode_t> nodes(count);
+
+    REQUIRE(cudaSuccess == cudaGraphGetNodes(graph, nodes.data(), &count));
+
+    int kernel_count = 0;
+
+    for (auto node : nodes)
+    {
+      cudaGraphNodeType type{};
+
+      REQUIRE(cudaSuccess == cudaGraphNodeGetType(node, &type));
+
+      if (type != cudaGraphNodeTypeKernel)
+      {
+        continue;
+      }
+
+      ++kernel_count;
+
+      cudaKernelNodeAttrValue value{};
+
+      REQUIRE(cudaSuccess
+              == cudaGraphKernelNodeGetAttribute(node, cudaKernelNodeAttributePreferredSharedMemoryCarveout, &value));
+
+      REQUIRE(value.sharedMemCarveout == static_cast<unsigned int>(carveout));
+    }
+
+    REQUIRE(kernel_count > 0);
+
+    REQUIRE(cudaSuccess == cudaGraphDestroy(graph));
+  }
+
+  REQUIRE(cudaSuccess == cudaStreamDestroy(stream));
+}
+
+#  endif // _CCCL_CTK_AT_LEAST(13, 2)
+
+#endif // _CCCL_CTK_AT_LEAST(12, 5)

@@ -69,12 +69,13 @@ struct TripleChevronFactory
     dim3 block,
     ::cuda::std::size_t shared_mem,
     ::cudaStream_t stream,
-    bool dependent_launch = false,
-    dim3 cluster_dim      = dim3{0, 0, 0}) const
+    bool dependent_launch      = false,
+    dim3 cluster_dim           = dim3{0, 0, 0},
+    int shared_memory_carveout = -1) const
   {
     __assert_pdl_allowed(dependent_launch);
     return THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron(
-      grid, block, shared_mem, stream, dependent_launch, cluster_dim);
+      grid, block, shared_mem, stream, dependent_launch, cluster_dim, shared_memory_carveout);
   }
 
   template <class T = void>
@@ -167,6 +168,21 @@ struct TripleChevronFactory
   _CCCL_HIDE_FROM_ABI CUB_RUNTIME_FUNCTION ::cudaError_t set_max_dynamic_smem_size_for(Kernel kernel_ptr, int smem_size)
   {
     return CubDebug(::cudaFuncSetAttribute(kernel_ptr, cudaFuncAttributeMaxDynamicSharedMemorySize, smem_size));
+  }
+};
+
+struct carveout_launcher_factory : TripleChevronFactory
+{
+  int carveout;
+
+  CUB_RUNTIME_FUNCTION explicit carveout_launcher_factory(int value)
+      : carveout(value)
+  {}
+
+  CUB_RUNTIME_FUNCTION auto
+  operator()(dim3 grid, dim3 block, size_t shared_mem, cudaStream_t stream, bool dependent_launch = false) const
+  {
+    return TripleChevronFactory{}(grid, block, shared_mem, stream, dependent_launch, dim3{0, 0, 0}, carveout);
   }
 };
 

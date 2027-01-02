@@ -8,10 +8,12 @@
 #include <thrust/device_vector.h>
 
 #include <cuda/devices>
+#include <cuda/execution.shared_memory_carveout.h>
 #include <cuda/std/functional>
 #include <cuda/stream>
 
 #include <iostream>
+#include <vector>
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
@@ -141,3 +143,315 @@ CUB_TEST("cub::DeviceMerge::MergeKeys accepts a custom policy selector", "[merge
 }
 
 #endif // _CCCL_STD_VER >= 2020
+
+#if _CCCL_CTK_AT_LEAST(12, 5)
+CUB_TEST("DeviceMerge supports shared memory carveout", "[merge][env]", CUB_SMALL)
+{
+  const int carveout          = GENERATE(-1, 0, 50, 100);
+  const bool explicit_storage = GENERATE(false, true);
+  const bool pairs            = GENERATE(false, true);
+
+  CAPTURE(carveout, explicit_storage, pairs);
+
+  const thrust::device_vector<int> keys1{0, 2, 4, 6};
+  const thrust::device_vector<int> keys2{1, 3, 5, 7};
+  const thrust::device_vector<int> values1{10, 12, 14, 16};
+  const thrust::device_vector<int> values2{11, 13, 15, 17};
+
+  thrust::device_vector<int> result_keys(8, -1);
+  thrust::device_vector<int> result_values(8, -1);
+
+  const thrust::device_vector<int> expected_keys{0, 1, 2, 3, 4, 5, 6, 7};
+  const thrust::device_vector<int> expected_values{10, 11, 12, 13, 14, 15, 16, 17};
+
+  const cuda::stream stream{cuda::devices[0]};
+  const auto stream_prop =
+    cuda::std::execution::prop<cuda::get_stream_t, cuda::stream_ref>{cuda::get_stream_t{}, cuda::stream_ref{stream}};
+  const auto carveout_prop = cuda::execution::shared_memory_carveout(carveout);
+
+  const cuda::std::execution::env<decltype(stream_prop), decltype(carveout_prop)> env{stream_prop, carveout_prop};
+
+  const auto compare = cuda::std::less<>{};
+
+  if (explicit_storage)
+  {
+    size_t bytes = 0;
+
+    auto merge = [&](void* storage) {
+      if (pairs)
+      {
+        return cub::DeviceMerge::MergePairs(
+          storage,
+          bytes,
+          keys1.begin(),
+          values1.begin(),
+          4,
+          keys2.begin(),
+          values2.begin(),
+          4,
+          result_keys.begin(),
+          result_values.begin(),
+          compare,
+          env);
+      }
+
+      return cub::DeviceMerge::MergeKeys(
+        storage, bytes, keys1.begin(), 4, keys2.begin(), 4, result_keys.begin(), compare, env);
+    };
+
+    REQUIRE(merge(nullptr) == cudaSuccess);
+    REQUIRE(bytes > 0);
+
+    thrust::device_vector<unsigned char> storage(bytes);
+
+    REQUIRE(merge(thrust::raw_pointer_cast(storage.data())) == cudaSuccess);
+    stream.sync();
+  }
+  else
+  {
+    if (pairs)
+    {
+      REQUIRE(
+        cub::DeviceMerge::MergePairs(
+          keys1.begin(),
+          values1.begin(),
+          4,
+          keys2.begin(),
+          values2.begin(),
+          4,
+          result_keys.begin(),
+          result_values.begin(),
+          compare,
+          env)
+        == cudaSuccess);
+    }
+    else
+    {
+      REQUIRE(cub::DeviceMerge::MergeKeys(keys1.begin(), 4, keys2.begin(), 4, result_keys.begin(), compare, env)
+              == cudaSuccess);
+    }
+
+    stream.sync();
+  }
+
+  REQUIRE(result_keys == expected_keys);
+
+  if (pairs)
+  {
+    REQUIRE(result_values == expected_values);
+  }
+}
+#endif // _CCCL_CTK_AT_LEAST(12, 5)
+
+#if _CCCL_CTK_AT_LEAST(12, 5)
+CUB_TEST("DeviceMerge rejects invalid shared memory carveout", "[merge][env][carveout]", CUB_SMALL)
+{
+  const int carveout          = GENERATE(-2, 101);
+  const bool pairs            = GENERATE(false, true);
+  const bool explicit_storage = GENERATE(false, true);
+
+  CAPTURE(carveout, pairs, explicit_storage);
+
+  const thrust::device_vector<int> keys1{0, 2, 4, 6};
+  const thrust::device_vector<int> keys2{1, 3, 5, 7};
+
+  thrust::device_vector<int> result_keys(8);
+  thrust::device_vector<int> result_values(8);
+
+  const cuda::stream stream{cuda::devices[0]};
+
+  const auto stream_prop =
+    cuda::std::execution::prop<cuda::get_stream_t, cuda::stream_ref>{cuda::get_stream_t{}, cuda::stream_ref{stream}};
+
+  const auto carveout_prop = cuda::execution::shared_memory_carveout(carveout);
+
+  const cuda::std::execution::env<decltype(stream_prop), decltype(carveout_prop)> env{stream_prop, carveout_prop};
+
+  const auto compare = cuda::std::less<>{};
+
+  cudaError_t error = cudaSuccess;
+
+  if (explicit_storage)
+  {
+    size_t bytes = 0;
+
+    auto merge = [&](void* storage) {
+      if (pairs)
+      {
+        return cub::DeviceMerge::MergePairs(
+          storage,
+          bytes,
+          keys1.begin(),
+          keys1.begin(),
+          4,
+          keys2.begin(),
+          keys2.begin(),
+          4,
+          result_keys.begin(),
+          result_values.begin(),
+          compare,
+          env);
+      }
+
+      return cub::DeviceMerge::MergeKeys(
+        storage, bytes, keys1.begin(), 4, keys2.begin(), 4, result_keys.begin(), compare, env);
+    };
+
+    REQUIRE(merge(nullptr) == cudaSuccess);
+    REQUIRE(bytes > 0);
+
+    thrust::device_vector<unsigned char> storage(bytes);
+
+    error = merge(thrust::raw_pointer_cast(storage.data()));
+
+    static_cast<void>(cudaGetLastError());
+    stream.sync();
+  }
+  else
+  {
+    if (pairs)
+    {
+      error = cub::DeviceMerge::MergePairs(
+        keys1.begin(),
+        keys1.begin(),
+        4,
+        keys2.begin(),
+        keys2.begin(),
+        4,
+        result_keys.begin(),
+        result_values.begin(),
+        compare,
+        env);
+    }
+    else
+    {
+      error = cub::DeviceMerge::MergeKeys(keys1.begin(), 4, keys2.begin(), 4, result_keys.begin(), compare, env);
+    }
+
+    static_cast<void>(cudaGetLastError());
+    stream.sync();
+  }
+
+  REQUIRE(error == cudaErrorInvalidValue);
+}
+
+#  if _CCCL_CTK_AT_LEAST(13, 2)
+CUB_TEST("DeviceMerge propagates shared memory carveout to graph nodes", "[merge][env][carveout]", CUB_SMALL)
+{
+  const int carveout = GENERATE(50, 100);
+  const bool pairs   = GENERATE(false, true);
+
+  CAPTURE(carveout, pairs);
+
+  const thrust::device_vector<int> keys1{0, 2, 4, 6};
+  const thrust::device_vector<int> keys2{1, 3, 5, 7};
+
+  thrust::device_vector<int> result_keys(8);
+  thrust::device_vector<int> result_values(8);
+
+  const thrust::device_vector<int> expected{0, 1, 2, 3, 4, 5, 6, 7};
+
+  cudaStream_t stream{};
+  REQUIRE(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking) == cudaSuccess);
+
+  const auto stream_prop =
+    cuda::std::execution::prop<cuda::get_stream_t, cuda::stream_ref>{cuda::get_stream_t{}, cuda::stream_ref{stream}};
+
+  const auto carveout_prop = cuda::execution::shared_memory_carveout(carveout);
+
+  const cuda::std::execution::env<decltype(stream_prop), decltype(carveout_prop)> env{stream_prop, carveout_prop};
+
+  const auto compare = cuda::std::less<>{};
+
+  size_t bytes = 0;
+
+  auto merge = [&](void* storage) {
+    if (pairs)
+    {
+      return cub::DeviceMerge::MergePairs(
+        storage,
+        bytes,
+        keys1.begin(),
+        keys1.begin(),
+        4,
+        keys2.begin(),
+        keys2.begin(),
+        4,
+        result_keys.begin(),
+        result_values.begin(),
+        compare,
+        env);
+    }
+
+    return cub::DeviceMerge::MergeKeys(
+      storage, bytes, keys1.begin(), 4, keys2.begin(), 4, result_keys.begin(), compare, env);
+  };
+
+  REQUIRE(merge(nullptr) == cudaSuccess);
+  REQUIRE(bytes > 0);
+
+  thrust::device_vector<unsigned char> storage(bytes);
+
+  REQUIRE(cudaDeviceSynchronize() == cudaSuccess);
+
+  REQUIRE(cudaStreamBeginCapture(stream, cudaStreamCaptureModeThreadLocal) == cudaSuccess);
+
+  const auto merge_error = merge(thrust::raw_pointer_cast(storage.data()));
+
+  cudaGraph_t graph{};
+  const auto capture_error = cudaStreamEndCapture(stream, &graph);
+
+  REQUIRE(merge_error == cudaSuccess);
+  REQUIRE(capture_error == cudaSuccess);
+
+  size_t node_count = 0;
+  REQUIRE(cudaGraphGetNodes(graph, nullptr, &node_count) == cudaSuccess);
+
+  std::vector<cudaGraphNode_t> nodes(node_count);
+
+  REQUIRE(cudaGraphGetNodes(graph, nodes.data(), &node_count) == cudaSuccess);
+
+  size_t kernel_count   = 0;
+  bool attributes_match = true;
+
+  for (auto node : nodes)
+  {
+    cudaGraphNodeType type{};
+    REQUIRE(cudaGraphNodeGetType(node, &type) == cudaSuccess);
+
+    if (type == cudaGraphNodeTypeKernel)
+    {
+      ++kernel_count;
+
+      cudaKernelNodeAttrValue value{};
+
+      REQUIRE(cudaGraphKernelNodeGetAttribute(node, cudaKernelNodeAttributePreferredSharedMemoryCarveout, &value)
+              == cudaSuccess);
+
+      CAPTURE(value.sharedMemCarveout);
+
+      attributes_match = attributes_match && value.sharedMemCarveout == static_cast<unsigned int>(carveout);
+    }
+  }
+
+  cudaGraphExec_t executable{};
+
+  REQUIRE(cudaGraphInstantiate(&executable, graph, 0) == cudaSuccess);
+  REQUIRE(cudaGraphLaunch(executable, stream) == cudaSuccess);
+  REQUIRE(cudaStreamSynchronize(stream) == cudaSuccess);
+
+  REQUIRE(cudaGraphExecDestroy(executable) == cudaSuccess);
+  REQUIRE(cudaGraphDestroy(graph) == cudaSuccess);
+  REQUIRE(cudaStreamDestroy(stream) == cudaSuccess);
+
+  REQUIRE(kernel_count > 0);
+  REQUIRE(attributes_match);
+  REQUIRE(result_keys == expected);
+
+  if (pairs)
+  {
+    REQUIRE(result_values == expected);
+  }
+}
+#  endif // _CCCL_CTK_AT_LEAST(13, 2)
+#endif // _CCCL_CTK_AT_LEAST(12, 5)
