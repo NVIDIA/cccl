@@ -41,7 +41,9 @@
 #include <cuda/std/__cmath/abs.h>
 #include <cuda/std/__cmath/hypot.h>
 #include <cuda/std/__cmath/inverse_trigonometric_functions.h>
+#include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__cmath/logarithms.h>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/cstdint>
 #include <cuda/std/numbers>
 
@@ -85,6 +87,10 @@ _CCCL_HOST_DEVICE_API inline complex<double> clog(const complex<double>& z)
   /* Handle NaNs using the general formula to mix them right. */
   if (x != x || y != y)
   {
+    if (::cuda::std::isinf(x) || ::cuda::std::isinf(y))
+    {
+      return (complex<double>(::cuda::std::numeric_limits<double>::infinity(), ::cuda::std::atan2(y, x)));
+    }
     return (complex<double>(::cuda::std::log(norm(z)), ::cuda::std::atan2(y, x)));
   }
 

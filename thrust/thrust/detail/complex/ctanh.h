@@ -144,11 +144,18 @@ _CCCL_HOST_DEVICE_API inline complex<double> ctanh(const complex<double>& z)
   }
 
   /*
-   * ctanh(x + i NAN) = NaN + i NaN
-   * ctanh(x +- i Inf) = NaN + i NaN
+   * ctanh(+-0 + i NaN) = +-0 + i NaN (C11 DR471)
+   * ctanh(+-0 +- i Inf) = +-0 + i NaN (C11 DR471)
+   * ctanh(x + i NaN) = NaN + i NaN      for nonzero finite x
+   * ctanh(x +- i Inf) = NaN + i NaN     for nonzero finite x
    */
   if (!::cuda::std::isfinite(y))
   {
+    // Test magnitude bits rather than `x == 0.0` so subnormals stay distinct from signed zero.
+    if (ix == 0 && lx == 0)
+    {
+      return (complex<double>(x, y - y));
+    }
     return (complex<double>(y - y, y - y));
   }
 
