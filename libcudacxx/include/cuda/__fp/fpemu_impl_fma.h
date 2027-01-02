@@ -189,15 +189,548 @@ __internal_fp64emu_fma_unpacked(__fpbits64_unpacked __a, __fpbits64_unpacked __b
   return __r;
 } // __internal_fp64emu_fma_unpacked
 
+#if _CCCL_CUDA_COMPILATION()
+
+// Some code bases define `noinline` as a macro, which would break _CCCL_NOINLINE.
+#  ifdef noinline
+#    pragma push_macro("noinline")
+#    undef noinline
+#    define _LIBCUDACXX_POP_MACRO_noinline
+#  endif // noinline
+
+struct __fp64emu_fma96_res
+{
+  int64_t __sum;
+  uint32_t __frac2;
+  uint32_t __pmid;
+  uint32_t __plow;
+  int32_t __e_max;
+  uint32_t __amt;
+  uint32_t __n;
+  bool __swap;
+  bool __neg;
+};
+
+//! @brief Lean device-side 96-bit signed FMA fast step for packed binary64.
+//!        Computes the exact 128-bit product {p, pmid, plow} via 4 wide 32x32 multiplies
+//!        and forms the 96-bit aligned sum {sum, frac2}. Sets ec_eff = p_exp when c == 0
+//!        so c == 0 stays on the fast n == 0 path, retains {pmid, plow} so boundary cases
+//!        with n < 32 (exact results, c == 0, scaled additions, exact midpoint ties)
+//!        resolve inline, and retains {sum, frac2, plow, e_max} so deep cancellations
+//!        (amt >= 21, which mathematically force !swap && 2 <= n <= 6) normalize without
+//!        recomputing a*b.
+_CCCL_DEVICE_API _CCCL_FORCEINLINE __fp64emu_fma96_res __internal_fp64emu_fma96_dev(
+  int64_t __am, int32_t __ea, int64_t __bm, int32_t __eb, int64_t __cm, int32_t __ec) noexcept
+{
+  // Exact 128-bit signed product am * bm = p * 2^64 + pmid * 2^32 + plow via 4 wide 32x32 muls.
+  const auto __a0 = static_cast<int32_t>(__am);
+  const int32_t __a1 =
+    static_cast<int32_t>(static_cast<uint64_t>(__am) >> 32) + static_cast<int32_t>(static_cast<uint32_t>(__am) >> 31);
+  const auto __b0 = static_cast<int32_t>(__bm);
+  const int32_t __b1 =
+    static_cast<int32_t>(static_cast<uint64_t>(__bm) >> 32) + static_cast<int32_t>(static_cast<uint32_t>(__bm) >> 31);
+  const int64_t __low64 = static_cast<int64_t>(__a0) * static_cast<int64_t>(__b0);
+  const int64_t __mid =
+    static_cast<int64_t>(static_cast<int32_t>(__low64 >> 32))
+    + (static_cast<int64_t>(__a1) * static_cast<int64_t>(__b0))
+    + (static_cast<int64_t>(__a0) * static_cast<int64_t>(__b1));
+  const int64_t __p =
+    static_cast<int64_t>(static_cast<int32_t>(__mid >> 32)) + (static_cast<int64_t>(__a1) * static_cast<int64_t>(__b1));
+  const uint32_t __pmid = static_cast<uint32_t>(__mid);
+  const uint32_t __plow = static_cast<uint32_t>(__low64);
+
+  const int32_t __p_exp  = __ea + __eb - 1019;
+  const int32_t __ec_eff = (__cm == 0) ? __p_exp : __ec;
+  const int32_t __diff   = __p_exp - __ec_eff;
+  const bool __swap      = (__diff < 0);
+  const uint32_t __n     = static_cast<uint32_t>(__swap ? -__diff : __diff);
+  const int64_t __small  = __swap ? __p : __cm;
+  int64_t __sum          = __swap ? __cm : __p;
+
+  const auto __small_lo   = static_cast<uint32_t>(__small);
+  const auto __small_hi   = static_cast<int32_t>(static_cast<uint64_t>(__small) >> 32);
+  const int64_t __aligned = (__n >= 64u) ? (__small >> 63) : (__small >> __n);
+  const uint32_t __frac =
+    (__n < 64u)
+      ? ((__n < 32u) ? ::__funnelshift_r(0u, __small_lo, __n)
+                     : ::__funnelshift_r(__small_lo, static_cast<uint32_t>(__small_hi), __n - 32u))
+      : ((__n < 96u) ? static_cast<uint32_t>(__small_hi >> (__n - 64u)) : static_cast<uint32_t>(__small >> 63));
+  const uint32_t __mid_sh = (__swap && (__n >= 32u)) ? 0u : (__pmid >> (__swap ? __n : 0u));
+  const uint32_t __frac2  = __frac + __mid_sh;
+  const int64_t __carry   = (__frac2 < __frac) ? int64_t{1} : int64_t{0};
+  __sum                   = __sum + __aligned + __carry;
+
+  const int32_t __e_max   = __swap ? __ec_eff : __p_exp;
+  const auto __hi         = static_cast<int32_t>(static_cast<uint64_t>(__sum) >> 32);
+  const uint32_t __hi_xor = static_cast<uint32_t>(__hi ^ (__hi >> 31));
+  const uint32_t __amt    = static_cast<uint32_t>(::cuda::std::countl_zero(__hi_xor));
+  return {__sum, __frac2, __pmid, __plow, __e_max, __amt, __n, __swap, (__hi < 0)};
+} // __internal_fp64emu_fma96_dev
+
+//! @brief Out-of-line exact-cancellation normalizer + packer for packed FMA on device.
+//!        Handles partial/deep cancellations (amt >= 21) and subnormal/overflow results
+//!        directly so input operands do not stay live across the call.
+template <__fpemu_rounding _Rm>
+_CCCL_DEVICE_API _CCCL_NOINLINE __fpbits64 __internal_fp64emu_fma_norm_cancel_packed_dev(
+  int64_t __sum, uint32_t __frac2, uint32_t __plow, int32_t __e_max) noexcept
+{
+  const uint64_t __lo64 = (static_cast<uint64_t>(__frac2) << 32) | static_cast<uint64_t>(__plow);
+  if ((__sum == 0) && (__lo64 == 0ULL))
+  {
+    // Both a and b are nonzero normal inputs, so exact cancellation means a*b and c have
+    // opposite signs: IEEE-754 returns -0.0 under rd and +0.0 otherwise.
+    return (__fpbits64) ((_Rm == __fpemu_rounding::rd) ? _CCCL_FPEMU_SIGN_64 : 0ULL);
+  }
+
+  const bool __neg      = (__sum < 0);
+  const uint64_t __mask = __neg ? ~0ULL : 0ULL;
+  const uint64_t __u_lo = (__lo64 ^ __mask) + static_cast<uint64_t>(__neg);
+  const uint64_t __u_hi = (static_cast<uint64_t>(__sum) ^ __mask) + static_cast<uint64_t>(__neg && (__u_lo == 0ULL));
+
+  uint64_t __mant{};
+  int32_t __exp_out{};
+  if (__u_hi != 0ULL)
+  {
+    // amt >= 21 guarantees |sum| < 2^43, so clz64(u_hi) >= 21 and sh = lz - 2 is in [19, 61].
+    const uint32_t __sh = static_cast<uint32_t>(::cuda::std::countl_zero(__u_hi)) - 2u;
+    __mant              = (__u_hi << __sh) | (__u_lo >> (64u - __sh)) | static_cast<uint64_t>((__u_lo << __sh) != 0ULL);
+    __exp_out           = __e_max - static_cast<int32_t>(__sh) + 1;
+  }
+  else
+  {
+    const uint32_t __lz  = static_cast<uint32_t>(::cuda::std::countl_zero(__u_lo));
+    const uint32_t __rsh = 2u - __lz;
+    __mant    = (__lz < 2u) ? ((__u_lo >> __rsh) | static_cast<uint64_t>((__u_lo & ((1ULL << __rsh) - 1ULL)) != 0ULL))
+                            : (__u_lo << (__lz - 2u));
+    __exp_out = __e_max - 61 - static_cast<int32_t>(__lz);
+  }
+
+  if (static_cast<uint32_t>(__exp_out - 1) < 2045u)
+  {
+    const uint64_t __q0 = __mant >> 9;
+    const uint32_t __rb = static_cast<uint32_t>(__mant & 0x1FFULL);
+    const uint64_t __inc =
+      (_Rm == __fpemu_rounding::rn)
+        ? (((__rb + static_cast<uint32_t>(__q0 & 1ULL)) > 0x100u) ? 1ULL : 0ULL)
+        : ((_Rm == __fpemu_rounding::ru)
+             ? ((!__neg && (__rb != 0u)) ? 1ULL : 0ULL)
+             : ((_Rm == __fpemu_rounding::rd) ? ((__neg && (__rb != 0u)) ? 1ULL : 0ULL) : 0ULL));
+    const uint64_t __sign_bit = __neg ? _CCCL_FPEMU_SIGN_64 : 0ULL;
+    return (
+      __fpbits64) (__sign_bit + (static_cast<uint64_t>(static_cast<uint32_t>(__exp_out - 1)) << 52) + __q0 + __inc);
+  }
+  __fpbits64_unpacked __r{};
+  __r.sign     = __neg ? (1u << 31) : 0u;
+  __r.exponent = static_cast<uint32_t>(__exp_out);
+  __r.mantissa = __mant;
+  return ::cuda::__internal_fp64emu_pack<_Rm>(__r);
+} // __internal_fp64emu_fma_norm_cancel_packed_dev
+
+//! @brief Fast exact 128-bit signed FMA core for finite packed inputs (a != 0, b != 0) on device.
+//!        Uses 4 wide 32x32 multiplies and native 64-bit arithmetic (no __fpemu_uint128).
+_CCCL_DEVICE_API _CCCL_FORCEINLINE __fpbits64_unpacked __internal_fp64emu_fma_exact128_finite_dev(
+  int64_t __am,
+  int32_t __ea,
+  int64_t __bm,
+  int32_t __eb,
+  int64_t __cm,
+  int32_t __ec,
+  uint32_t __sign_ab,
+  uint32_t __sign_c) noexcept
+{
+  const auto __a0 = static_cast<int32_t>(__am);
+  const int32_t __a1 =
+    static_cast<int32_t>(static_cast<uint64_t>(__am) >> 32) + static_cast<int32_t>(static_cast<uint32_t>(__am) >> 31);
+  const auto __b0 = static_cast<int32_t>(__bm);
+  const int32_t __b1 =
+    static_cast<int32_t>(static_cast<uint64_t>(__bm) >> 32) + static_cast<int32_t>(static_cast<uint32_t>(__bm) >> 31);
+  const int64_t __low64 = static_cast<int64_t>(__a0) * static_cast<int64_t>(__b0);
+  const int64_t __mid =
+    static_cast<int64_t>(static_cast<int32_t>(__low64 >> 32))
+    + (static_cast<int64_t>(__a1) * static_cast<int64_t>(__b0))
+    + (static_cast<int64_t>(__a0) * static_cast<int64_t>(__b1));
+  const int64_t __p =
+    static_cast<int64_t>(static_cast<int32_t>(__mid >> 32)) + (static_cast<int64_t>(__a1) * static_cast<int64_t>(__b1));
+  const uint64_t __p_lo64 =
+    (static_cast<uint64_t>(static_cast<uint32_t>(__mid)) << 32) | static_cast<uint64_t>(static_cast<uint32_t>(__low64));
+
+  const int32_t __p_exp  = __ea + __eb - 1019;
+  const int32_t __ec_eff = (__cm == 0) ? (__p_exp - 128) : __ec;
+  const int32_t __diff   = __p_exp - __ec_eff;
+  const bool __swap      = (__diff < 0);
+  const uint32_t __n     = static_cast<uint32_t>(__swap ? -__diff : __diff);
+  const int32_t __e_max  = __swap ? __ec_eff : __p_exp;
+
+  int64_t __hi64{};
+  uint64_t __lo64{};
+  bool __sticky = false;
+
+  if (!__swap)
+  {
+    int64_t __c_hi{};
+    uint64_t __c_lo{};
+    if (__n == 0u)
+    {
+      __c_hi = __cm;
+      __c_lo = 0ULL;
+    }
+    else if (__n < 64u)
+    {
+      __c_hi = __cm >> __n;
+      __c_lo = static_cast<uint64_t>(__cm) << (64u - __n);
+    }
+    else if (__n < 128u)
+    {
+      const uint32_t __k = __n - 64u;
+      __c_hi             = __cm >> 63;
+      __c_lo             = static_cast<uint64_t>(__cm >> __k);
+      __sticky           = (__k != 0u) && ((static_cast<uint64_t>(__cm) << (64u - __k)) != 0ULL);
+    }
+    else
+    {
+      __c_hi   = __cm >> 63;
+      __c_lo   = static_cast<uint64_t>(__cm >> 63);
+      __sticky = (__cm != 0);
+    }
+    __lo64                = __p_lo64 + __c_lo;
+    const int64_t __carry = (__lo64 < __p_lo64) ? int64_t{1} : int64_t{0};
+    __hi64                = __p + __c_hi + __carry;
+  }
+  else
+  {
+    if (__n < 64u)
+    {
+      __hi64   = __cm + (__p >> __n);
+      __lo64   = (static_cast<uint64_t>(__p) << (64u - __n)) | (__p_lo64 >> __n);
+      __sticky = (__p_lo64 << (64u - __n)) != 0ULL;
+    }
+    else if (__n < 128u)
+    {
+      const uint32_t __k = __n - 64u;
+      __hi64             = __cm + (__p >> 63);
+      __lo64             = static_cast<uint64_t>(__p >> __k);
+      __sticky           = (__p_lo64 != 0ULL) || ((__k != 0u) && ((static_cast<uint64_t>(__p) << (64u - __k)) != 0ULL));
+    }
+    else
+    {
+      __hi64   = __cm + (__p >> 63);
+      __lo64   = static_cast<uint64_t>(__p >> 63);
+      __sticky = true;
+    }
+  }
+
+  __fpbits64_unpacked __r{};
+  if (__hi64 == 0 && __lo64 == 0ULL && !__sticky)
+  {
+    __r.sign     = __sign_ab & __sign_c;
+    __r.exponent = static_cast<uint32_t>(-2037);
+    __r.mantissa = 0ULL;
+    return __r;
+  }
+
+  const bool __neg = (__hi64 < 0);
+  uint64_t __u_hi  = static_cast<uint64_t>(__hi64);
+  uint64_t __u_lo  = __lo64;
+  if (__neg)
+  {
+    if (__sticky)
+    {
+      __u_hi = ~__u_hi;
+      __u_lo = ~__u_lo;
+    }
+    else
+    {
+      __u_lo = 0ULL - __u_lo;
+      __u_hi = ~__u_hi + ((__u_lo == 0ULL) ? 1ULL : 0ULL);
+    }
+  }
+
+  uint64_t __mant{};
+  int32_t __exp_out{};
+  if (__u_hi != 0ULL)
+  {
+    const uint32_t __lz = static_cast<uint32_t>(::cuda::std::countl_zero(__u_hi));
+    const uint32_t __sh = __lz - 2u;
+    if (__sh == 0u)
+    {
+      __mant = __u_hi | static_cast<uint64_t>((__u_lo != 0ULL) || __sticky);
+    }
+    else
+    {
+      __mant = (__u_hi << __sh) | (__u_lo >> (64u - __sh))
+             | static_cast<uint64_t>(((__u_lo << __sh) != 0ULL) || __sticky);
+    }
+    __exp_out = __e_max - static_cast<int32_t>(__sh) + 1;
+  }
+  else
+  {
+    const uint32_t __lz = static_cast<uint32_t>(::cuda::std::countl_zero(__u_lo));
+    if (__lz < 2u)
+    {
+      const uint32_t __rsh = 2u - __lz;
+      __mant = (__u_lo >> __rsh) | static_cast<uint64_t>(((__u_lo & ((1ULL << __rsh) - 1ULL)) != 0ULL) || __sticky);
+    }
+    else
+    {
+      __mant = (__u_lo << (__lz - 2u)) | static_cast<uint64_t>(__sticky);
+    }
+    __exp_out = __e_max - 61 - static_cast<int32_t>(__lz);
+  }
+
+  __r.sign     = __neg ? (1u << 31) : 0u;
+  __r.exponent = static_cast<uint32_t>(__exp_out);
+  __r.mantissa = __mant;
+  return __r;
+} // __internal_fp64emu_fma_exact128_finite_dev
+
+//! @brief Single out-of-line cold fallback for packed FMA on device (specials, subnormals,
+//!        overflow, and rare n >= 32 boundary cases). Keeps hot-path register pressure low.
+template <__fpemu_rounding _Rm>
+_CCCL_DEVICE_API _CCCL_NOINLINE __fpbits64
+__internal_fp64emu_fma_packed_cold_dev(__fpbits64 __x, __fpbits64 __y, __fpbits64 __z) noexcept
+{
+  const uint64_t __ux      = static_cast<uint64_t>(__x);
+  const uint64_t __uy      = static_cast<uint64_t>(__y);
+  const uint64_t __uz      = static_cast<uint64_t>(__z);
+  int32_t __ea             = static_cast<int32_t>((__ux >> 52) & 0x7FFULL);
+  int32_t __eb             = static_cast<int32_t>((__uy >> 52) & 0x7FFULL);
+  int32_t __ec             = static_cast<int32_t>((__uz >> 52) & 0x7FFULL);
+  const uint64_t __ma      = __ux & _CCCL_FPEMU_MANT_64;
+  const uint64_t __mb      = __uy & _CCCL_FPEMU_MANT_64;
+  const uint64_t __mc      = __uz & _CCCL_FPEMU_MANT_64;
+  const uint32_t __sign_ab = static_cast<uint32_t>(((__ux ^ __uy) >> 32) & 0x80000000ULL);
+  const uint32_t __sign_c  = static_cast<uint32_t>((__uz >> 32) & 0x80000000ULL);
+
+  const bool __special_in = (__ea == 0x7FF) || (__eb == 0x7FF) || (__ec == 0x7FF) || ((__ea == 0) && (__ma == 0ULL))
+                         || ((__eb == 0) && (__mb == 0ULL));
+  if (__special_in)
+  {
+    const bool __nan_a  = (__ea == 0x7FF) && (__ma != 0ULL);
+    const bool __nan_b  = (__eb == 0x7FF) && (__mb != 0ULL);
+    const bool __nan_c  = (__ec == 0x7FF) && (__mc != 0ULL);
+    const bool __inf_a  = (__ea == 0x7FF) && (__ma == 0ULL);
+    const bool __inf_b  = (__eb == 0x7FF) && (__mb == 0ULL);
+    const bool __inf_c  = (__ec == 0x7FF) && (__mc == 0ULL);
+    const bool __zero_a = (__ea == 0) && (__ma == 0ULL);
+    const bool __zero_b = (__eb == 0) && (__mb == 0ULL);
+    const bool __zero_c = (__ec == 0) && (__mc == 0ULL);
+    if (__nan_a || __nan_b || __nan_c || (__inf_a && __zero_b) || (__inf_b && __zero_a)
+        || ((__inf_a || __inf_b) && __inf_c && (__sign_ab != __sign_c)))
+    {
+      return (__fpbits64) _CCCL_FPEMU_DEFNAN_64;
+    }
+    if (__inf_a || __inf_b)
+    {
+      return (__fpbits64) ((static_cast<uint64_t>(__sign_ab) << 32) | _CCCL_FPEMU_INF_64);
+    }
+    if (__inf_c)
+    {
+      return (__fpbits64) ((static_cast<uint64_t>(__sign_c) << 32) | _CCCL_FPEMU_INF_64);
+    }
+    if (__zero_c)
+    {
+      if constexpr (_Rm == __fpemu_rounding::rd)
+      {
+        return (__fpbits64) (static_cast<uint64_t>(__sign_ab | __sign_c) << 32);
+      }
+      return (__fpbits64) (static_cast<uint64_t>(__sign_ab & __sign_c) << 32);
+    }
+    return __z;
+  }
+
+  uint64_t __am_u{};
+  uint64_t __bm_u{};
+  uint64_t __cm_u{};
+  if (__ea == 0)
+  {
+    const int __lz = ::cuda::std::countl_zero(__ma);
+    __ea           = 12 - __lz;
+    __am_u         = __ma << (__lz - 3);
+  }
+  else
+  {
+    __am_u = (__ma | _CCCL_FPEMU_HIDDEN_64) << 8;
+  }
+  if (__eb == 0)
+  {
+    const int __lz = ::cuda::std::countl_zero(__mb);
+    __eb           = 12 - __lz;
+    __bm_u         = __mb << (__lz - 3);
+  }
+  else
+  {
+    __bm_u = (__mb | _CCCL_FPEMU_HIDDEN_64) << 8;
+  }
+  if (__ec == 0)
+  {
+    if (__mc == 0ULL)
+    {
+      __cm_u = 0ULL;
+    }
+    else
+    {
+      const int __lz = ::cuda::std::countl_zero(__mc);
+      __ec           = 12 - __lz;
+      __cm_u         = __mc << (__lz - 3);
+    }
+  }
+  else
+  {
+    __cm_u = (__mc | _CCCL_FPEMU_HIDDEN_64) << 8;
+  }
+
+  const int64_t __am = (__sign_ab != 0u) ? -static_cast<int64_t>(__am_u) : static_cast<int64_t>(__am_u);
+  const int64_t __bm = static_cast<int64_t>(__bm_u);
+  const int64_t __cm = (__sign_c != 0u) ? -static_cast<int64_t>(__cm_u) : static_cast<int64_t>(__cm_u);
+
+  if constexpr (_Rm == __fpemu_rounding::rd)
+  {
+    __fpbits64_unpacked __r =
+      ::cuda::__internal_fp64emu_fma_exact128_finite_dev(__am, __ea, __bm, __eb, __cm, __ec, __sign_ab, __sign_c);
+    // Exact cancellation (a*b + c == 0 with opposite effective signs) must yield -0 under rd.
+    if ((__r.mantissa == 0ULL) && (__sign_ab != __sign_c))
+    {
+      __r.sign = 1u << 31;
+    }
+    return ::cuda::__internal_fp64emu_pack<_Rm>(__r);
+  }
+  else
+  {
+    const __fpbits64_unpacked __r =
+      ::cuda::__internal_fp64emu_fma_exact128_finite_dev(__am, __ea, __bm, __eb, __cm, __ec, __sign_ab, __sign_c);
+    return ::cuda::__internal_fp64emu_pack<_Rm>(__r);
+  }
+} // __internal_fp64emu_fma_packed_cold_dev
+
+#  ifdef _LIBCUDACXX_POP_MACRO_noinline
+#    undef _LIBCUDACXX_POP_MACRO_noinline
+#    pragma pop_macro("noinline")
+#  endif // _LIBCUDACXX_POP_MACRO_noinline
+
+#endif // _CCCL_CUDA_COMPILATION()
+
 template <__fpemu_rounding _Rm = __fpemu_rounding::def, fpemu_accuracy _Acc = fpemu_accuracy::def>
 _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_fma(__fpbits64 __x, __fpbits64 __y, __fpbits64 __z) noexcept
 {
   // Forced parameters for the fused multiply-add operation
-  constexpr fpemu_accuracy __acc_forced = fpemu_accuracy::_CCCL_FPEMU_FMA_METHOD;
-  constexpr fpemu_accuracy __acc_used   = (__acc_forced != fpemu_accuracy::unset) ? __acc_forced : _Acc;
+  constexpr fpemu_accuracy __acc_forced                = fpemu_accuracy::_CCCL_FPEMU_FMA_METHOD;
+  [[maybe_unused]] constexpr fpemu_accuracy __acc_used = (__acc_forced != fpemu_accuracy::unset) ? __acc_forced : _Acc;
 
-  {
-    {
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE,
+    ({
+      const uint64_t __ux = static_cast<uint64_t>(__x);
+      const uint64_t __uy = static_cast<uint64_t>(__y);
+      const uint64_t __uz = static_cast<uint64_t>(__z);
+      const int32_t __ea  = static_cast<int32_t>((__ux >> 52) & 0x7FFULL);
+      const int32_t __eb  = static_cast<int32_t>((__uy >> 52) & 0x7FFULL);
+      const int32_t __ec  = static_cast<int32_t>((__uz >> 52) & 0x7FFULL);
+      const bool __c_zero = ((__uz << 1) == 0ULL);
+      const bool __normal = (static_cast<uint32_t>(__ea - 1) < 2046u) && (static_cast<uint32_t>(__eb - 1) < 2046u)
+                         && (__c_zero || (static_cast<uint32_t>(__ec - 1) < 2046u));
+      if (__normal)
+      {
+        const uint64_t __am_u = ((__ux & _CCCL_FPEMU_MANT_64) | _CCCL_FPEMU_HIDDEN_64) << 8;
+        const uint64_t __bm_u = ((__uy & _CCCL_FPEMU_MANT_64) | _CCCL_FPEMU_HIDDEN_64) << 8;
+        const uint64_t __cm_u = __c_zero ? 0ULL : (((__uz & _CCCL_FPEMU_MANT_64) | _CCCL_FPEMU_HIDDEN_64) << 8);
+        const bool __neg_ab   = ((__ux ^ __uy) >> 63) != 0ULL;
+        const bool __neg_c    = (__uz >> 63) != 0ULL;
+        const int64_t __am    = __neg_ab ? -static_cast<int64_t>(__am_u) : static_cast<int64_t>(__am_u);
+        const int64_t __bm    = static_cast<int64_t>(__bm_u);
+        const int64_t __cm    = __neg_c ? -static_cast<int64_t>(__cm_u) : static_cast<int64_t>(__cm_u);
+
+        const __fp64emu_fma96_res __res = ::cuda::__internal_fp64emu_fma96_dev(__am, __ea, __bm, __eb, __cm, __ec);
+
+        if (__res.__amt < 21u)
+        {
+          const uint32_t __s  = __res.__amt - 2u;
+          const int32_t __exp = __res.__e_max - static_cast<int32_t>(__s) + 1;
+          if (static_cast<uint32_t>(__exp - 1) < 2045u)
+          {
+            const auto __hi        = static_cast<uint32_t>(static_cast<uint64_t>(__res.__sum) >> 32);
+            const auto __lo        = static_cast<uint32_t>(__res.__sum);
+            const uint32_t __m_lo  = ::__funnelshift_l(__res.__frac2, __lo, __s);
+            const uint32_t __m_hi  = ::__funnelshift_l(__lo, __hi, __s);
+            const uint64_t __m     = (static_cast<uint64_t>(__m_hi) << 32) | static_cast<uint64_t>(__m_lo);
+            const uint32_t __guard = ::__funnelshift_l(__res.__frac2, __lo, __res.__amt + 10u);
+            bool __boundary{};
+            if constexpr (_Rm == __fpemu_rounding::rn)
+            {
+              __boundary = ((((__guard + 1u) ^ 0x00100000u) & 0x001FFFFEu) == 0u);
+            }
+            else
+            {
+              const bool __known_inexact = __res.__swap && (__res.__n >= 64u);
+              __boundary                 = !__known_inexact && (((__guard + 1u) & 0x000FFFFEu) == 0u);
+            }
+            if (!__boundary)
+            {
+              // Fast path: guard window rules out any rounding boundary (and in rn, exact
+              // integers also round identically via ~m + round_bit).
+              const uint64_t __mag = __res.__neg ? ~__m : __m;
+              const uint64_t __q0  = __mag >> 9;
+              const uint64_t __inc =
+                (_Rm == __fpemu_rounding::rn)
+                  ? ((__mag >> 8) & 1ULL)
+                  : ((_Rm == __fpemu_rounding::ru)
+                       ? ((!__res.__neg) ? 1ULL : 0ULL)
+                       : ((_Rm == __fpemu_rounding::rd) ? (__res.__neg ? 1ULL : 0ULL) : 0ULL));
+              const uint64_t __sign_bit = __res.__neg ? _CCCL_FPEMU_SIGN_64 : 0ULL;
+              return (__fpbits64) (__sign_bit + (static_cast<uint64_t>(static_cast<uint32_t>(__exp - 1)) << 52) + __q0
+                                   + __inc);
+            }
+            if (__res.__n < 32u)
+            {
+              // Inline exact resolution for n < 32 (small integers, c == 0, scaled additions,
+              // exact midpoint ties): no bits of c fall below frac2, so tail is exact.
+              const bool __tail_nz =
+                (__res.__plow != 0u) || (__res.__swap && (::__funnelshift_r(0u, __res.__pmid, __res.__n) != 0u));
+              const bool __below_m_nz = ((__res.__frac2 << __s) != 0u) || __tail_nz;
+              const uint64_t __mag    = __res.__neg ? (__below_m_nz ? ~__m : (0ULL - __m)) : __m;
+              const uint64_t __q0     = __mag >> 9;
+              const uint32_t __rb     = static_cast<uint32_t>(__mag & 0x1FFULL) | static_cast<uint32_t>(__below_m_nz);
+              const uint64_t __inc =
+                (_Rm == __fpemu_rounding::rn)
+                  ? (((__rb + static_cast<uint32_t>(__q0 & 1ULL)) > 0x100u) ? 1ULL : 0ULL)
+                  : ((_Rm == __fpemu_rounding::ru)
+                       ? ((!__res.__neg && (__rb != 0u)) ? 1ULL : 0ULL)
+                       : ((_Rm == __fpemu_rounding::rd) ? ((__res.__neg && (__rb != 0u)) ? 1ULL : 0ULL) : 0ULL));
+              const uint64_t __sign_bit = __res.__neg ? _CCCL_FPEMU_SIGN_64 : 0ULL;
+              return (__fpbits64) (__sign_bit + (static_cast<uint64_t>(static_cast<uint32_t>(__exp - 1)) << 52) + __q0
+                                   + __inc);
+            }
+          }
+        }
+        else
+        {
+          // Deep cancellation (!swap && 2 <= n <= 6): normalize exact {sum, frac2, plow} out-of-line.
+          return ::cuda::__internal_fp64emu_fma_norm_cancel_packed_dev<_Rm>(
+            __res.__sum, __res.__frac2, __res.__plow, __res.__e_max);
+        }
+      }
+      else
+      {
+        // Exact zero product with a finite other operand: resolve inline without taking the
+        // out-of-line cold call, returning c (when non-NaN and nonzero) or an IEEE-signed zero.
+        const uint32_t __xhi = static_cast<uint32_t>(__ux >> 32);
+        const uint32_t __yhi = static_cast<uint32_t>(__uy >> 32);
+        const bool __a_zero  = (((__xhi & 0x7FFFFFFFu) | static_cast<uint32_t>(__ux)) == 0u);
+        const bool __b_zero  = (((__yhi & 0x7FFFFFFFu) | static_cast<uint32_t>(__uy)) == 0u);
+        if ((__a_zero || __b_zero) && (((__xhi | __yhi) & 0x7FFFFFFFu) < 0x7FF00000u))
+        {
+          const uint32_t __zhi = static_cast<uint32_t>(__uz >> 32);
+          const uint32_t __zlo = static_cast<uint32_t>(__uz);
+          if (((__zhi & 0x7FFFFFFFu) + static_cast<uint32_t>(__zlo != 0u)) <= 0x7FF00000u)
+          {
+            const uint32_t __s0 = (_Rm == __fpemu_rounding::rd) ? (((__xhi ^ __yhi) | __zhi) & 0x80000000u)
+                                                                : (((__xhi ^ __yhi) & __zhi) & 0x80000000u);
+            return __c_zero ? (__fpbits64) (static_cast<uint64_t>(__s0) << 32) : __z;
+          }
+        }
+      }
+      return ::cuda::__internal_fp64emu_fma_packed_cold_dev<_Rm>(__x, __y, __z);
+    }),
+    ({
       // FMA = pack(fma_unpacked(unpack(x), unpack(y), unpack(z))). The fma_unpacked
       // core selects accurate/def/fast internally; the universal full-range
       // unpack/pack are the shared prologue/epilogue (def/fast are full-range here).
@@ -218,7 +751,7 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_fma(__fpbits64 __x, 
         const bool __exact_zero     = (__r.mantissa == 0) && ((__result << 1) == 0);
         if (__opposite_signs && __exact_zero)
         {
-          __fpbits64_unpacked __zneg;
+          __fpbits64_unpacked __zneg{};
           __zneg.sign     = 1U << 31;
           __zneg.exponent = 0;
           __zneg.mantissa = 0;
@@ -226,8 +759,7 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_fma(__fpbits64 __x, 
         }
       }
       return __result;
-    }
-  }
+    }))
 } // __internal_fp64emu_fma
 
 // ============================================================================
