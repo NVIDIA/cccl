@@ -457,10 +457,10 @@ public:
 
   bool was_erased = false;
 
-  // Get the index of the first available instance_id
-  instance_id_t find_unused_instance_id(const data_place& dplace)
+  // Reserve the first available instance ID at or after first.
+  instance_id_t find_unused_instance_id(const data_place& dplace, size_t first = 0)
   {
-    for (auto i : each(used_instances.size()))
+    for (auto i : each(first, used_instances.size()))
     {
       if (!used_instances[i].get_used())
       {
@@ -1495,6 +1495,13 @@ public:
               reserved::status_to_string(instance_i.get_msir()).c_str());
 #endif
 
+      // A released slot retains its old place. It must be reserved again
+      // before it can be used as temporary storage.
+      if (!instance_i.get_used())
+      {
+        continue;
+      }
+
       // We exclude the target instance id because we want to reduce to this id, not from this id
       if (i != instance_id && instance_i.get_msir() == reserved::msir_state_id::reduction)
       {
@@ -1640,8 +1647,11 @@ public:
       }
       else
       {
-        // There was no available instance, so we allocate a new one, and assign a new instance id
-        copy_instance_id = find_unused_instance_id(target_dplace);
+        // Ordinary accesses pick the first used instance at the requested
+        // place. A temporary in an earlier reclaimed slot would hide the
+        // target after reconstruction, even though the temporary is invalid.
+        copy_instance_id =
+          pimpl->find_unused_instance_id(target_memory_node, static_cast<size_t>(target_instance_id) + 1);
         // fprintf(stderr, "RESERVE ID %d on node %d\n", copy_instance_id, n);
 
 #ifdef REDUCTION_DEBUG
