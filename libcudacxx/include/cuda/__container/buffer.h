@@ -53,8 +53,13 @@
 #  include <cuda/std/__ranges/concepts.h>
 #  include <cuda/std/__ranges/size.h>
 #  include <cuda/std/__ranges/unwrap_end.h>
+#  include <cuda/std/__type_traits/conditional.h>
 #  include <cuda/std/__type_traits/decay.h>
 #  include <cuda/std/__type_traits/is_one_of.h>
+#  include <cuda/std/__type_traits/is_same.h>
+#  include <cuda/std/__type_traits/is_volatile.h>
+#  include <cuda/std/__type_traits/remove_const.h>
+#  include <cuda/std/__type_traits/remove_cv.h>
 #  include <cuda/std/__utility/forward.h>
 #  include <cuda/std/__utility/move.h>
 #  include <cuda/std/cstddef>
@@ -86,6 +91,24 @@ _CCCL_BEGIN_NAMESPACE_ABI_VER4_BUMP
 template <class _Tp, class... _Properties>
 class buffer;
 _CCCL_END_NAMESPACE_ABI_VER4_BUMP
+
+struct __deduced_buffer_value_type
+{};
+
+template <class _SourceTp, class _Tp>
+using __make_buffer_value_type_t _CCCL_NODEBUG = ::cuda::std::
+  conditional_t<::cuda::std::is_same_v<_Tp, __deduced_buffer_value_type>, ::cuda::std::remove_const_t<_SourceTp>, _Tp>;
+
+template <class _SourceTp, class _Tp>
+inline constexpr bool __is_compatible_buffer_copy_type_v =
+  !::cuda::std::is_volatile_v<_SourceTp> && ::cuda::std::is_same_v<::cuda::std::remove_const_t<_SourceTp>, _Tp>;
+
+template <class _Range, class _Tp>
+inline constexpr bool __is_buffer_of_v = false;
+
+template <class _SourceTp, class... _Properties, class _Tp>
+inline constexpr bool __is_buffer_of_v<buffer<_SourceTp, _Properties...>, _Tp> =
+  ::cuda::std::is_same_v<::cuda::std::remove_cv_t<_SourceTp>, ::cuda::std::remove_cv_t<_Tp>>;
 
 template <class _Tp, class... _Properties>
 [[nodiscard]] _CCCL_HOST_API ::cuda::buffer<_Tp, _Properties...>
@@ -1092,20 +1115,22 @@ _CCCL_END_NAMESPACE_ARCH_DEPENDENT
 
 // Require at least one explicit property on the source, so it doesn't look applicable for initializer list inputs
 #  ifndef _CCCL_DOXYGEN_INVOKED // doxygen conflates these with the documented default-property overloads
-_CCCL_TEMPLATE(class _Tp,
-               class _FirstProperty,
-               class... _RestProperties,
-               class _Resource,
-               class _FirstSourceProperty,
-               class... _RestSourceProperties,
-               class _Env = ::cuda::std::execution::env<>)
+_CCCL_TEMPLATE(
+  class _Tp,
+  class _FirstProperty,
+  class... _RestProperties,
+  class _Resource,
+  class _SourceTp,
+  class _FirstSourceProperty,
+  class... _RestSourceProperties,
+  class _Env = ::cuda::std::execution::env<>)
 _CCCL_REQUIRES(
   ::cuda::mr::synchronous_resource_with<::cuda::std::decay_t<_Resource>, _FirstProperty, _RestProperties...> _CCCL_AND
-    __buffer_compatible_env<_Env>)
+    __buffer_compatible_env<_Env> _CCCL_AND __is_compatible_buffer_copy_type_v<_SourceTp, _Tp>)
 [[nodiscard]] _CCCL_HOST_API buffer<_Tp, _FirstProperty, _RestProperties...> make_buffer(
   stream_ref __stream,
   _Resource&& __mr,
-  const buffer<_Tp, _FirstSourceProperty, _RestSourceProperties...>& __source,
+  const buffer<_SourceTp, _FirstSourceProperty, _RestSourceProperties...>& __source,
   const _Env& __env = {})
 {
   buffer<_Tp, _FirstProperty, _RestProperties...> __res{
@@ -1134,21 +1159,25 @@ template <class _Tp,
   const buffer<_Tp, _FirstSourceProperty, _RestSourceProperties...>& __source,
   const _Env& __env = {});
 #  else // ^^^ _CCCL_DOXYGEN_INVOKED ^^^ / vvv !_CCCL_DOXYGEN_INVOKED vvv
-_CCCL_TEMPLATE(class _Tp,
+_CCCL_TEMPLATE(class _Tp = __deduced_buffer_value_type,
                class _Resource,
+               class _SourceTp,
                class _FirstSourceProperty,
                class... _RestSourceProperties,
                class _Env = ::cuda::std::execution::env<>)
 _CCCL_REQUIRES(::cuda::mr::synchronous_resource<::cuda::std::decay_t<_Resource>>
-                 _CCCL_AND ::cuda::mr::__has_default_queries<::cuda::std::decay_t<_Resource>>)
+                 _CCCL_AND ::cuda::mr::__has_default_queries<::cuda::std::decay_t<_Resource>> _CCCL_AND
+                   __is_compatible_buffer_copy_type_v<_SourceTp, __make_buffer_value_type_t<_SourceTp, _Tp>>)
 [[nodiscard]] _CCCL_HOST_API auto make_buffer(
   stream_ref __stream,
   _Resource&& __mr,
-  const buffer<_Tp, _FirstSourceProperty, _RestSourceProperties...>& __source,
+  const buffer<_SourceTp, _FirstSourceProperty, _RestSourceProperties...>& __source,
   const _Env& __env = {})
 {
-  using __buffer_type = __buffer_type_for_props<_Tp, typename ::cuda::std::decay_t<_Resource>::default_queries>;
-  auto __res          = __buffer_type{__stream, ::cuda::std::forward<_Resource>(__mr), __source.size(), no_init, __env};
+  using __value_type = __make_buffer_value_type_t<_SourceTp, _Tp>;
+  using __buffer_type =
+    __buffer_type_for_props<__value_type, typename ::cuda::std::decay_t<_Resource>::default_queries>;
+  auto __res = __buffer_type{__stream, ::cuda::std::forward<_Resource>(__mr), __source.size(), no_init, __env};
 
   ::cuda::__copy_cross_buffers(__stream, __res, __source);
 
@@ -1387,7 +1416,8 @@ _CCCL_TEMPLATE(class _Tp,
 _CCCL_REQUIRES(
   ::cuda::mr::synchronous_resource_with<::cuda::std::decay_t<_Resource>, _FirstProperty, _RestProperties...> _CCCL_AND
     __buffer_compatible_env<_Env> _CCCL_AND ::cuda::std::ranges::forward_range<_Range> _CCCL_AND(
-      !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>))
+      !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>
+      && !::cuda::__is_buffer_of_v<::cuda::std::decay_t<_Range>, _Tp>))
 [[nodiscard]] _CCCL_HOST_API buffer<_Tp, _FirstProperty, _RestProperties...>
 make_buffer(stream_ref __stream, _Resource&& __mr, _Range&& __range, const _Env& __env = {})
 {
@@ -1410,7 +1440,8 @@ _CCCL_TEMPLATE(class _Tp, class _Resource, class _Range, class _Env = ::cuda::st
 _CCCL_REQUIRES(::cuda::mr::synchronous_resource<::cuda::std::decay_t<_Resource>>
                  _CCCL_AND ::cuda::mr::__has_default_queries<::cuda::std::decay_t<_Resource>>
                    _CCCL_AND ::cuda::std::ranges::forward_range<_Range> _CCCL_AND(
-                     !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>))
+                     !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>
+                     && !::cuda::__is_buffer_of_v<::cuda::std::decay_t<_Range>, _Tp>))
 [[nodiscard]] _CCCL_HOST_API auto
 make_buffer(stream_ref __stream, _Resource&& __mr, _Range&& __range, const _Env& __env = {})
 {
