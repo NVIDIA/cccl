@@ -123,6 +123,46 @@ template <typename _Tp, ::cuda::std::size_t _Np>
   return __result_u;
 }
 
+template <typename _Tp, ::cuda::std::size_t _Np>
+[[nodiscard]] _CCCL_DEVICE_API ::cuda::std::simd::__array_u32_t<_Np> __vsub_sat_16bit_x2(
+  const ::cuda::std::simd::__array_u32_t<_Np>& __lhs_u, const ::cuda::std::simd::__array_u32_t<_Np>& __rhs_u) noexcept
+{
+  ::cuda::std::simd::__array_u32_t<_Np> __result_u;
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (::cuda::std::size_t __i = 0; __i < _Np; ++__i)
+  {
+    if constexpr (::cuda::std::is_unsigned_v<_Tp>)
+    {
+      __result_u[__i] = ::cuda::simd::__vsub_sat_u16x2(__lhs_u[__i], __rhs_u[__i]);
+    }
+    else
+    {
+      __result_u[__i] = ::cuda::simd::__vsub_sat_s16x2(__lhs_u[__i], __rhs_u[__i]);
+    }
+  }
+  return __result_u;
+}
+
+template <typename _Tp, ::cuda::std::size_t _Np>
+[[nodiscard]] _CCCL_DEVICE_API ::cuda::std::simd::__array_u32_t<_Np> __vsub_sat_8bit_x4(
+  const ::cuda::std::simd::__array_u32_t<_Np>& __lhs_u, const ::cuda::std::simd::__array_u32_t<_Np>& __rhs_u) noexcept
+{
+  ::cuda::std::simd::__array_u32_t<_Np> __result_u;
+  _CCCL_PRAGMA_UNROLL_FULL()
+  for (::cuda::std::size_t __i = 0; __i < _Np; ++__i)
+  {
+    if constexpr (::cuda::std::is_unsigned_v<_Tp>)
+    {
+      __result_u[__i] = ::cuda::simd::__vsub_sat_u8x4(__lhs_u[__i], __rhs_u[__i]);
+    }
+    else
+    {
+      __result_u[__i] = ::cuda::simd::__vsub_sat_s8x4(__lhs_u[__i], __rhs_u[__i]);
+    }
+  }
+  return __result_u;
+}
+
 #  if _CCCL_HAS_SIMD_IDOT()
 
 template <typename _Tp, typename _Up, typename _AccumT, ::cuda::std::size_t _Np>

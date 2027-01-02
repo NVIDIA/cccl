@@ -57,7 +57,7 @@ The implementation exploits CUDA SIMD instructions for the following element typ
      - Two or more elements packed into 32-bit words
    * - Integer conversions to 8 or 16 bits
      - Narrow 16-bit lanes to 8 bits, or lanes of 32 bits or more to 16 bits
-     - ``prmt.b32`` packs the low byte or halfword from each lane
+     - ``prmt.b32`` packs the low byte or 16-bit value from each lane
      - The destination vector contains at least 32 bits of lane data.
    * - Integer conversions from 8 or 16 bits
      - Widen signed lanes to a wider integer, or unsigned lanes to 16 or 32 bits
@@ -113,7 +113,7 @@ The table lists representative PTX instructions for functions in ``<cuda/simd>``
      - Conditions
    * - :ref:`saturating_add <libcudacxx-extended-api-simd-saturating-add>`
      - 8-bit or 16-bit integers
-     - Add four byte pairs or two halfword pairs with saturation
+     - Add four byte pairs or two 16-bit pairs with saturation
      - ``add.sat.u8x4``
      - ``SM107f`` or ``SM120f``
    * - :ref:`saturating_add <libcudacxx-extended-api-simd-saturating-add>`
@@ -128,9 +128,29 @@ The table lists representative PTX instructions for functions in ``<cuda/simd>``
      - Three instructions on ``SM90`` and ``SM100``
    * - :ref:`saturating_add <libcudacxx-extended-api-simd-saturating-add>`
      - Signed 16-bit integers
-     - Use ``__vaddss2`` to add two halfword pairs with signed saturation
+     - Use ``__vaddss2`` to add two 16-bit pairs with signed saturation
      -
      - Six instructions on ``SM90`` and ``SM100``
+   * - :ref:`saturating_sub <libcudacxx-extended-api-simd-saturating-sub>`
+     - Signed or unsigned 8-bit integers
+     - Subtract four byte pairs with saturation.
+     - ``sub.sat.s8x4`` or ``sub.sat.u8x4``
+     - One machine instruction on ``SM107f`` and ``SM120f``.
+   * - :ref:`saturating_sub <libcudacxx-extended-api-simd-saturating-sub>`
+     - Signed 16-bit integers
+     - Complement the first operand, add with saturation, then complement the result.
+     - ``not.b32``, ``add.sat.s16x2``, ``not.b32``
+     - Three machine instructions on ``SM107f`` and ``SM120f``.
+   * - :ref:`saturating_sub <libcudacxx-extended-api-simd-saturating-sub>`
+     - Unsigned 16-bit integers
+     - Compute ``a - min(a, b)`` in each lane.
+     - ``min.u16x2``, ``neg.s16``, ``add.s16x2``
+     - Two machine instructions on ``SM90``, ``SM100``, ``SM107f``, and ``SM120f``.
+   * - :ref:`saturating_sub <libcudacxx-extended-api-simd-saturating-sub>`
+     - Signed 16-bit integers
+     - Use ``__vsubss2`` to subtract two 16-bit pairs with signed saturation.
+     -
+     - Six machine instructions on ``SM90`` and ``SM100``.
    * - :ref:`dot <libcudacxx-extended-api-simd-dot>`
      - 8-bit × 8-bit integers
      - Add four products to a 32-bit accumulator.
