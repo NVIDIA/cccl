@@ -141,21 +141,28 @@ _CCCL_HOST_DEVICE_API bool __atomic_compare_exchange_weak_dispatch(
     __success,
     __failure,
     _Sco{});
-  auto const __actual   = ::cuda::std::__atomic_small_from_32<_Tp>(__temp_expected);
-  constexpr auto __mask = static_cast<decltype(__temp_expected)>((1u << (8 * sizeof(_Tp))) - 1);
-  if (!__ret)
+  if (__ret)
   {
-    if (0 == ::cuda::std::__atomic_memcmp(::cuda::std::addressof(__actual), __expected, sizeof(_Tp)))
+    return true;
+  }
+  auto const __actual = ::cuda::std::__atomic_small_from_32<_Tp>(__temp_expected);
+  if (0 == ::cuda::std::__atomic_memcmp(::cuda::std::addressof(__actual), __expected, sizeof(_Tp)))
+  {
+    // The stored word holds the expected value, but its bits above _Tp are not the extension of that value: a
+    // wrapping fetch_add or fetch_sub leaves them as the carry or borrow left them. Exchange against the stored word.
+    if (::cuda::std::__atomic_compare_exchange_weak_dispatch(
+          ::cuda::std::addressof(__a->__a_value),
+          ::cuda::std::addressof(__temp_expected),
+          ::cuda::std::__atomic_small_to_32(__value),
+          __success,
+          __failure,
+          _Sco{}))
     {
-      ::cuda::std::__atomic_fetch_and_dispatch(
-        ::cuda::std::addressof(__a->__a_value), __mask, memory_order_relaxed, _Sco{});
-    }
-    else
-    {
-      *__expected = __actual;
+      return true;
     }
   }
-  return __ret;
+  *__expected = ::cuda::std::__atomic_small_from_32<_Tp>(__temp_expected);
+  return false;
 }
 
 template <typename _Sto, typename _Up, typename _Sco, __atomic_storage_is_small<_Sto> = 0>
@@ -267,30 +274,24 @@ _CCCL_HOST_DEVICE_API auto __atomic_fetch_max_dispatch(_Sto* __a, _Up __val, mem
   using _Tp                                             = __atomic_underlying_t<_Sto>;
   constexpr bool __is_supported_extended_floating_point = __is_extended_floating_point_v<_Tp> && sizeof(_Tp) == 2;
   static_assert(is_integral_v<_Tp> || __is_supported_extended_floating_point);
-  if constexpr (__is_supported_extended_floating_point)
+  // Compare as _Tp: a wrapping fetch_add or fetch_sub can leave bits above _Tp in the 32-bit storage, so the 32-bit
+  // operation on the stored word would not compare the values
+  auto __expected =
+    ::cuda::std::__atomic_load_dispatch(::cuda::std::addressof(__a->__a_value), memory_order_relaxed, _Sco{});
+  while (true)
   {
-    auto __expected =
-      ::cuda::std::__atomic_load_dispatch(::cuda::std::addressof(__a->__a_value), memory_order_relaxed, _Sco{});
-    while (true)
+    const auto __old     = ::cuda::std::__atomic_small_from_32<_Tp>(__expected);
+    const auto __desired = ::cuda::std::__cuda_atomic_less(__old, _Tp(__val)) ? _Tp(__val) : __old;
+    if (::cuda::std::__atomic_compare_exchange_strong_dispatch(
+          ::cuda::std::addressof(__a->__a_value),
+          ::cuda::std::addressof(__expected),
+          ::cuda::std::__atomic_small_to_32(__desired),
+          __order,
+          __order,
+          _Sco{}))
     {
-      const auto __old     = ::cuda::std::__atomic_small_from_32<_Tp>(__expected);
-      const auto __desired = ::cuda::std::__cuda_atomic_less(__old, _Tp(__val)) ? _Tp(__val) : __old;
-      if (::cuda::std::__atomic_compare_exchange_strong_dispatch(
-            ::cuda::std::addressof(__a->__a_value),
-            ::cuda::std::addressof(__expected),
-            ::cuda::std::__atomic_small_to_32(__desired),
-            __order,
-            __order,
-            _Sco{}))
-      {
-        return __old;
-      }
+      return __old;
     }
-  }
-  else
-  {
-    return ::cuda::std::__atomic_small_from_32<_Tp>(::cuda::std::__atomic_fetch_max_dispatch(
-      ::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__val), __order, _Sco{}));
   }
 }
 
@@ -301,30 +302,24 @@ _CCCL_HOST_DEVICE_API auto __atomic_fetch_min_dispatch(_Sto* __a, _Up __val, mem
   using _Tp                                             = __atomic_underlying_t<_Sto>;
   constexpr bool __is_supported_extended_floating_point = __is_extended_floating_point_v<_Tp> && sizeof(_Tp) == 2;
   static_assert(is_integral_v<_Tp> || __is_supported_extended_floating_point);
-  if constexpr (__is_supported_extended_floating_point)
+  // Compare as _Tp: a wrapping fetch_add or fetch_sub can leave bits above _Tp in the 32-bit storage, so the 32-bit
+  // operation on the stored word would not compare the values
+  auto __expected =
+    ::cuda::std::__atomic_load_dispatch(::cuda::std::addressof(__a->__a_value), memory_order_relaxed, _Sco{});
+  while (true)
   {
-    auto __expected =
-      ::cuda::std::__atomic_load_dispatch(::cuda::std::addressof(__a->__a_value), memory_order_relaxed, _Sco{});
-    while (true)
+    const auto __old     = ::cuda::std::__atomic_small_from_32<_Tp>(__expected);
+    const auto __desired = ::cuda::std::__cuda_atomic_less(_Tp(__val), __old) ? _Tp(__val) : __old;
+    if (::cuda::std::__atomic_compare_exchange_strong_dispatch(
+          ::cuda::std::addressof(__a->__a_value),
+          ::cuda::std::addressof(__expected),
+          ::cuda::std::__atomic_small_to_32(__desired),
+          __order,
+          __order,
+          _Sco{}))
     {
-      const auto __old     = ::cuda::std::__atomic_small_from_32<_Tp>(__expected);
-      const auto __desired = ::cuda::std::__cuda_atomic_less(_Tp(__val), __old) ? _Tp(__val) : __old;
-      if (::cuda::std::__atomic_compare_exchange_strong_dispatch(
-            ::cuda::std::addressof(__a->__a_value),
-            ::cuda::std::addressof(__expected),
-            ::cuda::std::__atomic_small_to_32(__desired),
-            __order,
-            __order,
-            _Sco{}))
-      {
-        return __old;
-      }
+      return __old;
     }
-  }
-  else
-  {
-    return ::cuda::std::__atomic_small_from_32<_Tp>(::cuda::std::__atomic_fetch_min_dispatch(
-      ::cuda::std::addressof(__a->__a_value), ::cuda::std::__atomic_small_to_32(__val), __order, _Sco{}));
   }
 }
 
