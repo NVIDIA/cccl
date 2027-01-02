@@ -12,8 +12,7 @@ from cutlass import Float32, Int32
 import cuda.coop.cutlass as coop
 
 block = coop.this_block()
-warp = coop.this_warp()
-logical = warp.group_by(8)
+logical = coop.this_warp().group_by(8)
 mapped = block.group_by(2)
 scalar = Int32(1)
 values = coop.ThreadData(items_per_thread=2, dtype=np.int32)
@@ -39,9 +38,22 @@ def callback(left: Int32, right: Int32) -> Int32:
     return left
 
 
-coop.topk_min_keys(warp, values, k=1)  # expected-error: [arg-type]
-coop.topk_max_pairs(
+coop.topk_min_keys(mapped, values, k=1)  # expected-error: [arg-type]
+coop.topk_min_keys(
     logical,  # expected-error: [arg-type]
+    values,
+    k=1,
+    temp_storage=coop.TempStorage(),
+)
+coop.topk_max_pairs(
+    block,  # expected-error: [arg-type]
+    values,
+    values,
+    k=1,
+    max_k=8,
+)
+coop.topk_max_pairs(
+    coop.this_thread(),  # expected-error: [arg-type]
     values,
     values,
     k=1,
