@@ -123,7 +123,7 @@ template <typename PolicySelector, typename ScanTileState, typename AccumT>
 _CCCL_KERNEL_ATTRIBUTES
 __launch_bounds__(128) void DeviceScanBatchInitKernel(ScanTileState tile_state, scan_batch_state<AccumT>* batch_state)
 {
-  constexpr int tiles_per_batch = _CUB::detail::current_policy<PolicySelector>().lookback.tiles_per_batch;
+  constexpr int tiles_per_batch = _CUB::detail::current_policy<PolicySelector>().lookback.deferred_tiles_per_batch;
   static_assert(tiles_per_batch > 0, "Lookback scan batch size must be positive");
   _CCCL_PDL_GRID_DEPENDENCY_SYNC();
   _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
@@ -458,7 +458,7 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
   const KernelNumItemsT kernel_num_items)
 {
   constexpr ScanLookbackPolicy policy = _CUB::detail::current_policy<PolicySelector>().lookback;
-  constexpr int tiles_per_batch       = policy.tiles_per_batch;
+  constexpr int tiles_per_batch       = policy.deferred_tiles_per_batch;
   static_assert(tiles_per_batch > 0, "Lookback scan batch size must be positive");
   using delay_constructor =
     delay_constructor_t<policy.lookback_delay.kind, policy.lookback_delay.delay, policy.lookback_delay.l2_write_latency>;

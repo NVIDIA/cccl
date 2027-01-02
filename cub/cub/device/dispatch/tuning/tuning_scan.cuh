@@ -121,7 +121,8 @@ struct ScanLookbackPolicy
   BlockStoreAlgorithm store_algorithm; //!< The @ref BlockStoreAlgorithm used for storing items to global memory
   BlockScanAlgorithm scan_algorithm; //!< The @ref BlockScanAlgorithm used for scanning within a thread block
   LookbackDelayPolicy lookback_delay; //!< The policy configuring the delay used in decoupled lookback
-  int tiles_per_batch = detail::scan::lookback_default_tiles_per_batch; //!< Number of tiles in a deferred scan batch
+  //! Number of tiles in a deferred scan batch
+  int deferred_tiles_per_batch = detail::scan::lookback_default_tiles_per_batch;
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
   operator==(const ScanLookbackPolicy& lhs, const ScanLookbackPolicy& rhs) noexcept
@@ -129,7 +130,7 @@ struct ScanLookbackPolicy
     return lhs.threads_per_block == rhs.threads_per_block && lhs.items_per_thread == rhs.items_per_thread
         && lhs.load_algorithm == rhs.load_algorithm && lhs.load_modifier == rhs.load_modifier
         && lhs.store_algorithm == rhs.store_algorithm && lhs.scan_algorithm == rhs.scan_algorithm
-        && lhs.lookback_delay == rhs.lookback_delay && lhs.tiles_per_batch == rhs.tiles_per_batch;
+        && lhs.lookback_delay == rhs.lookback_delay && lhs.deferred_tiles_per_batch == rhs.deferred_tiles_per_batch;
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
@@ -144,10 +145,11 @@ struct ScanLookbackPolicy
   operator<<(::std::basic_ostream<CharT, Traits>& os, const ScanLookbackPolicy& p)
   {
     return os
-        << "ScanLookbackPolicy { .threads_per_block = " << p.threads_per_block << ", .items_per_thread = "
-        << p.items_per_thread << ", .load_algorithm = " << p.load_algorithm << ", .load_modifier = " << p.load_modifier
-        << ", .store_algorithm = " << p.store_algorithm << ", .scan_algorithm = " << p.scan_algorithm
-        << ", .lookback_delay = " << p.lookback_delay << ", .tiles_per_batch = " << p.tiles_per_batch << " }";
+        << "ScanLookbackPolicy { .threads_per_block = " << p.threads_per_block
+        << ", .items_per_thread = " << p.items_per_thread << ", .load_algorithm = " << p.load_algorithm
+        << ", .load_modifier = " << p.load_modifier << ", .store_algorithm = " << p.store_algorithm
+        << ", .scan_algorithm = " << p.scan_algorithm << ", .lookback_delay = " << p.lookback_delay
+        << ", .deferred_tiles_per_batch = " << p.deferred_tiles_per_batch << " }";
   }
 #endif // _CCCL_HOSTED()
 };
@@ -201,9 +203,12 @@ struct ScanLookaheadPolicy
   int block_idx_stages = -1;
 
   __smem_access __smem_load = __smem_access::items; // Internal for now: How input is loaded from shared memory
-  int tiles_per_batch = detail::scan::lookahead_default_tiles_per_batch; //!< Number of tiles in a deferred scan batch
-  int num_buffers     = 2; //!< Number of reusable deferred scan buffers (at least two)
-  int completed_tiles_per_flush = 8; //!< Number of tiles a block finishes before updating the batch completion count
+  //! Number of tiles in a deferred scan batch
+  int deferred_tiles_per_batch = detail::scan::lookahead_default_tiles_per_batch;
+  //! Number of reusable deferred scan buffers (at least two)
+  int deferred_num_buffers = 2;
+  //! Number of tiles a block finishes before updating the batch completion count
+  int deferred_completed_tiles_per_flush = 8;
 
   _CCCL_HOST_DEVICE_API constexpr int tile_size() const noexcept
   {
@@ -216,8 +221,9 @@ struct ScanLookaheadPolicy
     return lhs.reduce_and_scan_warps == rhs.reduce_and_scan_warps && lhs.items_per_thread == rhs.items_per_thread
         && lhs.lookahead_items_per_thread == rhs.lookahead_items_per_thread
         && lhs.lookahead_stages == rhs.lookahead_stages && lhs.block_idx_stages == rhs.block_idx_stages
-        && lhs.__smem_load == rhs.__smem_load && lhs.tiles_per_batch == rhs.tiles_per_batch
-        && lhs.num_buffers == rhs.num_buffers && lhs.completed_tiles_per_flush == rhs.completed_tiles_per_flush;
+        && lhs.__smem_load == rhs.__smem_load && lhs.deferred_tiles_per_batch == rhs.deferred_tiles_per_batch
+        && lhs.deferred_num_buffers == rhs.deferred_num_buffers
+        && lhs.deferred_completed_tiles_per_flush == rhs.deferred_completed_tiles_per_flush;
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
@@ -235,8 +241,9 @@ struct ScanLookaheadPolicy
         << "ScanLookaheadPolicy { .reduce_and_scan_warps = " << p.reduce_and_scan_warps << ", .items_per_thread = "
         << p.items_per_thread << ", .lookahead_items_per_thread = " << p.lookahead_items_per_thread
         << ", .lookahead_stages = " << p.lookahead_stages << ", .block_idx_stages = " << p.block_idx_stages
-        << ", .__smem_load = " << p.__smem_load << ", .tiles_per_batch = " << p.tiles_per_batch << ", .num_buffers = "
-        << p.num_buffers << ", .completed_tiles_per_flush = " << p.completed_tiles_per_flush << " }";
+        << ", .__smem_load = " << p.__smem_load << ", .deferred_tiles_per_batch = " << p.deferred_tiles_per_batch
+        << ", .deferred_num_buffers = " << p.deferred_num_buffers
+        << ", .deferred_completed_tiles_per_flush = " << p.deferred_completed_tiles_per_flush << " }";
   }
 #endif // _CCCL_HOSTED()
 };
@@ -817,7 +824,7 @@ _CCCL_HOST_DEVICE_API constexpr auto make_mem_scaled_lookback_scan_policy(
   BlockStoreAlgorithm store_algorithm,
   BlockScanAlgorithm scan_algorithm,
   LookbackDelayPolicy delay_constructor = {LookbackDelayAlgorithm::fixed_delay, 350, 450},
-  int tiles_per_batch                   = lookback_default_tiles_per_batch) -> ScanPolicy
+  int deferred_tiles_per_batch          = lookback_default_tiles_per_batch) -> ScanPolicy
 {
   const auto scaled =
     _CUB::detail::scale_mem_bound(nominal_4b_threads_per_block, nominal_4b_items_per_thread, compute_t_size);
@@ -831,7 +838,7 @@ _CCCL_HOST_DEVICE_API constexpr auto make_mem_scaled_lookback_scan_policy(
       store_algorithm,
       scan_algorithm,
       delay_constructor,
-      tiles_per_batch},
+      deferred_tiles_per_batch},
     ScanLookaheadPolicy{}};
 }
 

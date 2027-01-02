@@ -88,43 +88,43 @@ struct small_batch_policy_selector
   {
     using selector_t =
       cub::detail::scan::policy_selector_from_types<const InputT*, OutputT*, AccumT, uint64_t, ScanOpT>;
-    auto policy                       = selector_t{}(cc);
-    policy.algorithm                  = cub::ScanAlgorithm::lookback;
-    policy.lookback.threads_per_block = 128;
-    policy.lookback.items_per_thread  = 1;
-    policy.lookback.tiles_per_batch   = TilesPerBatch;
+    auto policy                              = selector_t{}(cc);
+    policy.algorithm                         = cub::ScanAlgorithm::lookback;
+    policy.lookback.threads_per_block        = 128;
+    policy.lookback.items_per_thread         = 1;
+    policy.lookback.deferred_tiles_per_batch = TilesPerBatch;
     return policy;
   }
 };
 
-template <typename InputT,
-          typename OutputT,
-          typename AccumT,
-          typename ScanOpT,
-          int TilesPerBatch          = cub::detail::scan::lookahead_default_tiles_per_batch,
+// A policy transformer that keeps lookahead where CUB selects it by default, which it does for a deferred problem size
+// on SM90+, but with small tiles and the given batch tuning. It makes the look-back policy small as well.
+template <int TilesPerBatch          = cub::detail::scan::lookahead_default_tiles_per_batch,
           int NumBuffers             = 2,
           int CompletedTilesPerFlush = 8>
-struct lookahead_preferred_policy_selector
+struct lookahead_preferred_policy_transformer
 {
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability cc) const -> cub::ScanPolicy
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::ScanPolicy policy) const
+    -> cub::ScanPolicy
   {
-    auto policy = small_batch_policy_selector<InputT, OutputT, AccumT, ScanOpT>{}(cc);
-    using selector_t =
-      cub::detail::scan::policy_selector_from_types<const InputT*, OutputT*, AccumT, uint64_t, ScanOpT, false, true>;
-    if (selector_t{}(cc).algorithm == cub::ScanAlgorithm::lookahead)
+    policy.lookback.threads_per_block = 128;
+    policy.lookback.items_per_thread  = 1;
+    if (policy.algorithm == cub::ScanAlgorithm::lookahead)
     {
-      policy.algorithm                           = cub::ScanAlgorithm::lookahead;
-      policy.lookahead                           = cub::ScanLookaheadPolicy{1, 4, 1};
-      policy.lookahead.tiles_per_batch           = TilesPerBatch;
-      policy.lookahead.num_buffers               = NumBuffers;
-      policy.lookahead.completed_tiles_per_flush = CompletedTilesPerFlush;
+      policy.lookahead                                    = cub::ScanLookaheadPolicy{1, 4, 1};
+      policy.lookahead.deferred_tiles_per_batch           = TilesPerBatch;
+      policy.lookahead.deferred_num_buffers               = NumBuffers;
+      policy.lookahead.deferred_completed_tiles_per_flush = CompletedTilesPerFlush;
     }
     return policy;
   }
 };
 
-using lookahead_preferred_int_policy =
-  lookahead_preferred_policy_selector<scan_value_t, scan_value_t, scan_value_t, cuda::std::plus<>>;
+// The policy selector that CUB uses by default to scan values of type T with a deferred problem size.
+template <typename T, typename ScanOpT>
+using default_deferred_policy_selector =
+  cub::detail::scan::policy_selector_from_types<const T*, T*, T, uint64_t, ScanOpT, false, true>;
+
 using default_deferred_int_policy = cub::detail::scan::
   policy_selector_from_types<const scan_value_t*, scan_value_t*, scan_value_t, uint32_t, cuda::std::plus<>, false, true>;
 using default_immediate_int_policy = cub::detail::scan::
@@ -150,22 +150,27 @@ static_assert(default_deferred_int_policy{}(cuda::compute_capability{10, 0}).alg
               == default_immediate_int_policy{}(cuda::compute_capability{10, 0}).algorithm);
 static_assert(default_immediate_int_policy{}(cuda::compute_capability{9, 0}).algorithm == cub::ScanAlgorithm::lookback);
 static_assert(default_deferred_int_policy{}(cuda::compute_capability{8, 9}).algorithm == cub::ScanAlgorithm::lookback);
-static_assert(default_deferred_int_policy{}(cuda::compute_capability{10, 0}).lookback.tiles_per_batch == 65536);
-static_assert(default_immediate_int_policy{}(cuda::compute_capability{10, 0}).lookback.tiles_per_batch == 65536);
+static_assert(default_deferred_int_policy{}(cuda::compute_capability{10, 0}).lookback.deferred_tiles_per_batch
+              == 65536);
+static_assert(default_immediate_int_policy{}(cuda::compute_capability{10, 0}).lookback.deferred_tiles_per_batch
+              == 65536);
 static_assert(default_stable_deferred_float_policy{}(cuda::compute_capability{9, 0}).algorithm
               == default_stable_immediate_float_policy{}(cuda::compute_capability{9, 0}).algorithm);
 static_assert(default_stable_deferred_float_policy{}(cuda::compute_capability{10, 0}).algorithm
               == default_stable_immediate_float_policy{}(cuda::compute_capability{10, 0}).algorithm);
 
-// DeviceScan runs the policy that PolicySelector returns for the PTX version this device executes, so on pre-SM90
-// devices or toolchains without lookahead it silently runs look-back. Lookahead tests call this to skip visibly
-// instead, and size their inputs from the returned policy.
-template <typename PolicySelector = lookahead_preferred_int_policy>
+// DeviceScan runs the policy that PolicyTransformer makes from the default policy for the PTX version this device
+// executes, so on pre-SM90 devices or toolchains without lookahead it silently runs look-back. Lookahead tests call
+// this to skip visibly instead, and size their inputs from the returned policy. CUB has no public query for the default
+// policy of a call, so this names the default policy selector of a scan of T with ScanOpT.
+template <typename PolicyTransformer = lookahead_preferred_policy_transformer<>,
+          typename T                 = scan_value_t,
+          typename ScanOpT           = cuda::std::plus<>>
 static cub::ScanLookaheadPolicy lookahead_policy_or_skip()
 {
   cuda::compute_capability cc{};
   REQUIRE(cudaSuccess == cub::detail::ptx_compute_cap(cc));
-  const cub::ScanPolicy policy = PolicySelector{}(cc);
+  const cub::ScanPolicy policy = PolicyTransformer{}(cc, default_deferred_policy_selector<T, ScanOpT>{}(cc));
   if (policy.algorithm != cub::ScanAlgorithm::lookahead)
   {
     SKIP("DeviceScan selects look-back instead of lookahead for SM"
@@ -471,34 +476,29 @@ CUB_TEST("DeviceScan with a deferred size accepts a custom lookback policy", "[d
   }
 }
 
-using lookahead_batch_configs = c2h::type_list<
-  lookahead_preferred_policy_selector<scan_value_t, scan_value_t, scan_value_t, cuda::std::plus<>, 1, 2, 8>,
-  lookahead_preferred_policy_selector<scan_value_t, scan_value_t, scan_value_t, cuda::std::plus<>, 17, 3, 1>,
-  lookahead_preferred_policy_selector<scan_value_t, scan_value_t, scan_value_t, cuda::std::plus<>, 2049, 3, 8>,
-  lookahead_preferred_policy_selector<scan_value_t, scan_value_t, scan_value_t, cuda::std::plus<>, 33, 4, 128>>;
+using lookahead_batch_configs =
+  c2h::type_list<lookahead_preferred_policy_transformer<1, 2, 8>,
+                 lookahead_preferred_policy_transformer<17, 3, 1>,
+                 lookahead_preferred_policy_transformer<2049, 3, 8>,
+                 lookahead_preferred_policy_transformer<33, 4, 128>>;
 
+// Runs the two-phase exclusive scan with an initial value of 7 and the tuning of a policy transformer. The environment
+// is built here, so the launch helper only has to pass the transformer.
 struct tuned_exclusive_scan_t
 {
-  template <typename InputIteratorT, typename OutputIteratorT, typename NumItemsT, typename PolicySelector>
-  CUB_RUNTIME_FUNCTION cudaError_t operator()(
+  template <typename InputIteratorT, typename OutputIteratorT, typename NumItemsT, typename PolicyTransformer>
+  _CCCL_CDP_API cudaError_t operator()(
     uint8_t* storage,
     size_t& storage_bytes,
     InputIteratorT input,
     OutputIteratorT output,
     NumItemsT num_items,
-    PolicySelector policy_selector,
+    PolicyTransformer policy_transformer,
     cudaStream_t stream = nullptr) const
   {
-    return cub::detail::scan::dispatch(
-      storage,
-      storage_bytes,
-      input,
-      output,
-      cuda::std::plus<>{},
-      cub::detail::InputValue<scan_value_t>{7},
-      num_items,
-      stream,
-      policy_selector);
+    const auto env = cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(policy_transformer)};
+    return cub::DeviceScan::ExclusiveScan(
+      storage, storage_bytes, input, output, cuda::std::plus<>{}, scan_value_t{7}, num_items, env);
   }
 };
 
@@ -507,12 +507,12 @@ CUB_TEST("DeviceScan honors lookahead batch tuning across buffer reuse",
          CUB_SMALL,
          lookahead_batch_configs)
 {
-  using policy_selector_t         = c2h::get<0, TestType>;
+  using policy_transformer_t      = c2h::get<0, TestType>;
   using large_count_t             = int64_t;
-  const auto policy               = lookahead_policy_or_skip<policy_selector_t>();
-  const large_count_t batch_items = large_count_t{policy.tiles_per_batch} * policy.tile_size();
-  const large_count_t ring_items  = policy.num_buffers * batch_items;
-  const large_count_t max_items   = (2 * policy.num_buffers + 1) * batch_items + 17;
+  const auto policy               = lookahead_policy_or_skip<policy_transformer_t>();
+  const large_count_t batch_items = large_count_t{policy.deferred_tiles_per_batch} * policy.tile_size();
+  const large_count_t ring_items  = policy.deferred_num_buffers * batch_items;
+  const large_count_t max_items   = (2 * policy.deferred_num_buffers + 1) * batch_items + 17;
   // Exact boundaries of the first batch and of the first ring wrap, then a count that wraps the ring more than twice.
   const large_count_t num_items = GENERATE_COPY(
     large_count_t{0},
@@ -524,7 +524,8 @@ CUB_TEST("DeviceScan honors lookahead batch tuning across buffer reuse",
     ring_items,
     ring_items + 1,
     max_items);
-  CAPTURE(num_items, policy.tiles_per_batch, policy.num_buffers, policy.completed_tiles_per_flush);
+  CAPTURE(
+    num_items, policy.deferred_tiles_per_batch, policy.deferred_num_buffers, policy.deferred_completed_tiles_per_flush);
 
   // Tile aggregates of a modulo-7 input repeat every 7 tiles, and no slot-reuse distance of these configs is a multiple
   // of 7, so a stale tile state from a recycled ring slot changes the output.
@@ -539,12 +540,12 @@ CUB_TEST("DeviceScan honors lookahead batch tuning across buffer reuse",
 
   const auto count_ptr = thrust::raw_pointer_cast(device_num_items.data());
   const auto count     = cuda::args::deferred{count_ptr};
-  launch(tuned_exclusive_scan_t{}, input.begin(), output.begin(), count, policy_selector_t{});
+  launch(tuned_exclusive_scan_t{}, input.begin(), output.begin(), count, policy_transformer_t{});
   REQUIRE(output == expected);
 
   const auto bounded_count = cuda::args::deferred{count_ptr, cuda::args::bounds(large_count_t{0}, max_items)};
   thrust::fill(c2h::device_policy, output.begin(), output.end(), scan_value_t{-1});
-  launch(tuned_exclusive_scan_t{}, input.begin(), output.begin(), bounded_count, policy_selector_t{});
+  launch(tuned_exclusive_scan_t{}, input.begin(), output.begin(), bounded_count, policy_transformer_t{});
   REQUIRE(output == expected);
 }
 
@@ -596,7 +597,7 @@ CUB_TEST("DeviceScan with a deferred size preserves a lookahead policy", "[devic
   c2h::device_vector<scan_value_t> output(capacity, scan_value_t{-1});
 
   const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
-  const auto env   = cuda::execution::tune(lookahead_preferred_int_policy{});
+  const auto env   = cuda::execution::tune(lookahead_preferred_policy_transformer<>{});
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, env));
   const c2h::host_vector<scan_value_t> host_output = output;
@@ -622,11 +623,10 @@ CUB_TEST("DeviceScan lookahead reads deferred counts after PDL producers complet
          CUB_SMALL)
 {
   const cub::detail::TripleChevronFactory launcher{};
-  using policy_selector_t =
-    lookahead_preferred_policy_selector<scan_value_t, scan_value_t, scan_value_t, cuda::std::plus<>, 17>;
+  using policy_transformer_t = lookahead_preferred_policy_transformer<17>;
   // Lookahead only runs on SM90+, which PDL needs as well.
-  const auto policy         = lookahead_policy_or_skip<policy_selector_t>();
-  const count_t batch_items = policy.tiles_per_batch * policy.tile_size();
+  const auto policy         = lookahead_policy_or_skip<policy_transformer_t>();
+  const count_t batch_items = policy.deferred_tiles_per_batch * policy.tile_size();
   const count_t capacity    = (5 * batch_items) + 17;
   const bool batched        = GENERATE(false, true);
   const count_t upper_bound = batched ? capacity : batch_items;
@@ -642,7 +642,7 @@ CUB_TEST("DeviceScan lookahead reads deferred counts after PDL producers complet
   size_t storage_bytes = 0;
   REQUIRE(
     cudaSuccess
-    == tuned_exclusive_scan_t{}(nullptr, storage_bytes, input.begin(), output.begin(), count, policy_selector_t{}));
+    == tuned_exclusive_scan_t{}(nullptr, storage_bytes, input.begin(), output.begin(), count, policy_transformer_t{}));
   c2h::device_vector<uint8_t> storage(storage_bytes, thrust::no_init);
   REQUIRE(cudaSuccess == launcher(1, 1, 0, nullptr, true).doit(publish_scan_count_pdl, count_ptr, num_items));
   REQUIRE(
@@ -653,7 +653,7 @@ CUB_TEST("DeviceScan lookahead reads deferred counts after PDL producers complet
       input.begin(),
       output.begin(),
       count,
-      policy_selector_t{}));
+      policy_transformer_t{}));
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
   c2h::host_vector<scan_value_t> expected(capacity + 1, scan_value_t{-1});
@@ -672,7 +672,7 @@ CUB_TEST("DeviceScan bounded lookahead skips initial and stolen tiles beyond the
   const auto policy                = lookahead_policy_or_skip();
   const large_count_t tile_items   = policy.tile_size();
   constexpr large_count_t capacity = 1 << 20;
-  const large_count_t upper_bound  = policy.tiles_per_batch * tile_items;
+  const large_count_t upper_bound  = policy.deferred_tiles_per_batch * tile_items;
   const large_count_t num_items    = GENERATE_COPY(
     large_count_t{0}, large_count_t{1}, tile_items - 1, tile_items, tile_items + 1, (1024 * tile_items) + 17, capacity);
   CAPTURE(num_items);
@@ -683,7 +683,7 @@ CUB_TEST("DeviceScan bounded lookahead skips initial and stolen tiles beyond the
   c2h::device_vector<scan_value_t> output(capacity + 1, scan_value_t{-1});
   const auto count = cuda::args::deferred{
     thrust::raw_pointer_cast(device_num_items.data()), cuda::args::bounds(large_count_t{0}, upper_bound)};
-  const auto env = cuda::execution::tune(lookahead_preferred_int_policy{});
+  const auto env = cuda::execution::tune(lookahead_preferred_policy_transformer<>{});
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, env));
 
@@ -697,8 +697,8 @@ CUB_TEST("DeviceScan bounded lookahead skips initial and stolen tiles beyond the
 }
 
 // The ring tests use batches of 1 and 47 tiles of 128 items, so 64 batches take at most about 385k items and still wrap
-// the two-slot ring 32 times. One-tile batches run the tiles_per_batch == 1 paths. 47-tile batches, which are not a
-// multiple of 32, run both the full and the partial 32-tile lookahead windows on top of an incoming batch prefix.
+// the two-slot ring 32 times. One-tile batches run the deferred_tiles_per_batch == 1 paths. 47-tile batches, which are
+// not a multiple of 32, run both the full and the partial 32-tile lookahead windows on top of an incoming batch prefix.
 using lookahead_ring_tiles_per_batch = c2h::enum_type_list<int, 1, 47>;
 // 64-bit words make the tile state larger than 16 bytes, so lookahead publishes it without a single atomic store.
 using affine_words = c2h::type_list<uint32_t, uint64_t>;
@@ -709,13 +709,12 @@ CUB_TEST("DeviceScan lookahead ring buffers preserve noncommutative order",
          lookahead_ring_tiles_per_batch,
          affine_words)
 {
-  using large_count_t = int64_t;
-  using word_t        = c2h::get<1, TestType>;
-  using value_t       = affine_t<word_t>;
-  using policy_selector_t =
-    lookahead_preferred_policy_selector<value_t, value_t, value_t, compose_affine_t, c2h::get<0, TestType>::value>;
-  const auto policy             = lookahead_policy_or_skip<policy_selector_t>();
-  const large_count_t num_items = 64 * large_count_t{policy.tiles_per_batch} * policy.tile_size() + 17;
+  using large_count_t           = int64_t;
+  using word_t                  = c2h::get<1, TestType>;
+  using value_t                 = affine_t<word_t>;
+  using policy_transformer_t    = lookahead_preferred_policy_transformer<c2h::get<0, TestType>::value>;
+  const auto policy             = lookahead_policy_or_skip<policy_transformer_t, value_t, compose_affine_t>();
+  const large_count_t num_items = 64 * large_count_t{policy.deferred_tiles_per_batch} * policy.tile_size() + 17;
 
   // Odd scales are invertible modulo 2^n, so a wrong batch prefix changes every later output, not just the first few.
   c2h::host_vector<value_t> host_input(num_items, thrust::no_init);
@@ -728,7 +727,7 @@ CUB_TEST("DeviceScan lookahead ring buffers preserve noncommutative order",
   c2h::device_vector<value_t> output(num_items, thrust::no_init);
   c2h::host_vector<value_t> expected(num_items, thrust::no_init);
   const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
-  const auto env   = cuda::execution::tune(policy_selector_t{});
+  const auto env   = cuda::execution::tune(policy_transformer_t{});
 
   compute_inclusive_scan_reference(
     host_input.begin(), host_input.end(), expected.begin(), compose_affine_t{}, value_t{1, 0});
@@ -748,15 +747,10 @@ CUB_TEST("DeviceScan lookahead ring buffers make progress on concurrent streams"
          CUB_SMALL,
          lookahead_ring_tiles_per_batch)
 {
-  using large_count_t = int64_t;
-  using policy_selector_t =
-    lookahead_preferred_policy_selector<scan_value_t,
-                                        scan_value_t,
-                                        scan_value_t,
-                                        cuda::std::plus<>,
-                                        c2h::get<0, TestType>::value>;
-  const auto policy             = lookahead_policy_or_skip<policy_selector_t>();
-  const large_count_t num_items = 64 * large_count_t{policy.tiles_per_batch} * policy.tile_size() + 17;
+  using large_count_t           = int64_t;
+  using policy_transformer_t    = lookahead_preferred_policy_transformer<c2h::get<0, TestType>::value>;
+  const auto policy             = lookahead_policy_or_skip<policy_transformer_t>();
+  const large_count_t num_items = 64 * large_count_t{policy.deferred_tiles_per_batch} * policy.tile_size() + 17;
 
   c2h::device_vector<scan_value_t> input(num_items, thrust::no_init);
   c2h::gen(c2h::modulo_t{7}, input);
@@ -773,7 +767,7 @@ CUB_TEST("DeviceScan lookahead ring buffers make progress on concurrent streams"
   REQUIRE(cudaSuccess == cudaStreamCreate(&first_stream));
   REQUIRE(cudaSuccess == cudaStreamCreate(&second_stream));
 
-  const auto tuning     = cuda::execution::tune(policy_selector_t{});
+  const auto tuning     = cuda::execution::tune(policy_transformer_t{});
   const auto first_env  = cuda::std::execution::env{cuda::stream_ref{first_stream}, tuning};
   const auto second_env = cuda::std::execution::env{cuda::stream_ref{second_stream}, tuning};
 
@@ -793,11 +787,10 @@ CUB_TEST("DeviceScan lookahead ring buffers are bitwise reproducible under run_t
          CUB_SMALL,
          lookahead_ring_tiles_per_batch)
 {
-  using large_count_t = int64_t;
-  using policy_selector_t =
-    lookahead_preferred_policy_selector<float, float, float, cuda::std::plus<>, c2h::get<0, TestType>::value>;
-  const auto policy             = lookahead_policy_or_skip<policy_selector_t>();
-  const large_count_t num_items = 64 * large_count_t{policy.tiles_per_batch} * policy.tile_size() + 17;
+  using large_count_t           = int64_t;
+  using policy_transformer_t    = lookahead_preferred_policy_transformer<c2h::get<0, TestType>::value>;
+  const auto policy             = lookahead_policy_or_skip<policy_transformer_t, float>();
+  const large_count_t num_items = 64 * large_count_t{policy.deferred_tiles_per_batch} * policy.tile_size() + 17;
 
   c2h::device_vector<float> input(static_cast<size_t>(num_items), thrust::no_init);
   const c2h::device_vector<large_count_t> device_num_items(1, num_items);
@@ -805,7 +798,7 @@ CUB_TEST("DeviceScan lookahead ring buffers are bitwise reproducible under run_t
   c2h::device_vector<float> repeat(static_cast<size_t>(num_items), thrust::no_init);
   const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
   const auto env   = cuda::std::execution::env{
-    cuda::execution::require(cuda::execution::determinism::run_to_run), cuda::execution::tune(policy_selector_t{})};
+    cuda::execution::require(cuda::execution::determinism::run_to_run), cuda::execution::tune(policy_transformer_t{})};
 
   // Small integers keep every partial sum exact, so the stable order must match the host reference exactly.
   c2h::gen(c2h::modulo_t{7}, input);
