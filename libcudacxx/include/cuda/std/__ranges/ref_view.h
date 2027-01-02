@@ -30,6 +30,7 @@
 #include <cuda/std/__ranges/data.h>
 #include <cuda/std/__ranges/empty.h>
 #include <cuda/std/__ranges/enable_borrowed_range.h>
+#include <cuda/std/__ranges/reserve_hint.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__ranges/view_interface.h>
 #include <cuda/std/__type_traits/enable_if.h> // IWYU pragma: keep
@@ -97,6 +98,13 @@ public:
   _CCCL_API constexpr auto size() const
   {
     return ::cuda::std::ranges::size(*__range_);
+  }
+
+  _CCCL_TEMPLATE(class _Range2 = _Range)
+  _CCCL_REQUIRES(approximately_sized_range<_Range2>)
+  [[nodiscard]] _CCCL_API constexpr auto reserve_hint() const
+  {
+    return ::cuda::std::ranges::reserve_hint(*__range_);
   }
 
   _CCCL_TEMPLATE(class _Range2 = _Range)

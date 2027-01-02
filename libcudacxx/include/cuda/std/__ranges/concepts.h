@@ -34,6 +34,7 @@
 #include <cuda/std/__ranges/data.h>
 #include <cuda/std/__ranges/enable_borrowed_range.h>
 #include <cuda/std/__ranges/enable_view.h>
+#include <cuda/std/__ranges/reserve_hint.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__type_traits/add_pointer.h>
 #include <cuda/std/__type_traits/enable_if.h> // IWYU pragma: keep
@@ -84,9 +85,14 @@ using range_rvalue_reference_t = iter_rvalue_reference_t<iterator_t<_Rp>>;
 template <range _Rp>
 using range_common_reference_t = iter_common_reference_t<iterator_t<_Rp>>;
 
+// [range.approximately.sized]
+//! @brief A range with an exact or approximate element count.
+template <class _Tp>
+concept approximately_sized_range = range<_Tp> && requires(_Tp& __t) { ::cuda::std::ranges::reserve_hint(__t); };
+
 // [range.sized]
 template <class _Tp>
-concept sized_range = range<_Tp> && requires(_Tp& __t) { ::cuda::std::ranges::size(__t); };
+concept sized_range = approximately_sized_range<_Tp> && requires(_Tp& __t) { ::cuda::std::ranges::size(__t); };
 
 template <sized_range _Rp>
 using range_size_t = decltype(::cuda::std::ranges::size(::cuda::std::declval<_Rp&>()));
@@ -179,10 +185,15 @@ using range_rvalue_reference_t = enable_if_t<range<_Rp>, iter_rvalue_reference_t
 template <class _Rp>
 using range_common_reference_t = enable_if_t<range<_Rp>, iter_common_reference_t<iterator_t<_Rp>>>;
 
+// [range.approximately.sized]
+template <class _Tp>
+_CCCL_CONCEPT approximately_sized_range = _CCCL_REQUIRES_EXPR((_Tp), _Tp& __t)(
+  requires(range<_Tp>), typename(decltype(::cuda::std::ranges::reserve_hint(__t))));
+
 // [range.sized]
 template <class _Tp>
-_CCCL_CONCEPT sized_range =
-  _CCCL_REQUIRES_EXPR((_Tp), _Tp& __t)(requires(range<_Tp>), typename(decltype(::cuda::std::ranges::size(__t))));
+_CCCL_CONCEPT sized_range = _CCCL_REQUIRES_EXPR((_Tp), _Tp& __t)(
+  requires(approximately_sized_range<_Tp>), typename(decltype(::cuda::std::ranges::size(__t))));
 
 template <class _Rp>
 using range_size_t = enable_if_t<sized_range<_Rp>, decltype(::cuda::std::ranges::size(::cuda::std::declval<_Rp&>()))>;
