@@ -476,7 +476,7 @@ private:
 //!
 //! @tparam ValueT
 //!   <b>[optional]</b> Value type (default: cub::NullType, which indicates a keys-only sort).
-//!   Should be default constructible and trivially copyable.
+//!   Should be default constructible and trivially copyable. The keys-only overloads of ``Sort`` require cub::NullType.
 //!
 template <typename KeyT, int ItemsPerThread, int LogicalWarpThreads = detail::warp_threads, typename ValueT = NullType>
 class WarpBitonicSort
@@ -490,6 +490,8 @@ class WarpBitonicSort
 
   using _TempStorage _CCCL_NODEBUG = cub::NullType;
   using NetworkT                   = WarpBitonicSortNetwork<KeyT, ItemsPerThread, LogicalWarpThreads, ValueT>;
+
+  static constexpr bool keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
 
 public:
   using TempStorage = Uninitialized<_TempStorage>;
@@ -510,6 +512,7 @@ public:
   template <typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT (&keys)[ItemsPerThread], CompareOp compare_op) const
   {
+    static_assert(keys_only, "The keys-only overloads of Sort require ValueT to be NullType");
     network.template Sort<CompareOp, false>(keys, nullptr, compare_op);
   }
 
@@ -537,6 +540,7 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Sort(KeyT (&keys)[ItemsPerThread], CompareOp compare_op, int valid_items, KeyT oob_default) const
   {
+    static_assert(keys_only, "The keys-only overloads of Sort require ValueT to be NullType");
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
@@ -565,6 +569,7 @@ public:
   template <typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT (&keys)[ItemsPerThread], CompareOp compare_op, int valid_items) const
   {
+    static_assert(keys_only, "The keys-only overloads of Sort require ValueT to be NullType");
     // Padding keys beyond valid_items ensures no uninitialized data is read.
     // Faster than guarding reads with valid_items check.
     _CCCL_PRAGMA_UNROLL_FULL()
