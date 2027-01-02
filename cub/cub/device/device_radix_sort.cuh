@@ -26,6 +26,7 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/deferred_parameter.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/env_dispatch.cuh>
@@ -155,6 +156,39 @@ inline constexpr bool __can_use_radix_sort =
 //!
 //! @cdp_class{DeviceRadixSort}
 //!
+//! Deferred problem sizes
+//! --------------------------------------------------
+//!
+//! ``SortKeys``, ``SortKeysDescending``, ``SortPairs``, and ``SortPairsDescending`` allow specifying the problem size
+//! from a value that resides in device memory through a single-value ``cuda::args::deferred`` argument. The deferred
+//! source may be a device pointer, a one-element span, or a random-access fancy iterator whose element is a
+//! 32- or 64-bit integer.
+//!
+//! The problem size is read in stream order by the sorting kernels. Work that produces the count in the same stream
+//! is ordered automatically; a producer in another stream requires an event or an equivalent dependency. The source
+//! and its value must remain accessible and unchanged until all sorting kernels complete. The value must be
+//! nonnegative and all input and output ranges must cover ``num_items`` elements. A temporary-storage query does not
+//! dereference the deferred source.
+//!
+//! Sorts with deferred problem sizes are CUDA Graph capturable. The pointed-to count may change between graph
+//! replays without updating or recapturing the graph, as long as it stays within the bounds.
+//!
+//! A deferred problem size currently needs to run the Onesweep algorithm. Default tuning selects Onesweep
+//! automatically. A custom tuning policy must select ``cub::RadixSortAlgorithm::onesweep``; selecting another
+//! algorithm with a deferred problem size is rejected at compile time, for all upper bounds.
+//!
+//! Since the problem size is not available to the host, temporary storage and grid dimensions are derived from the
+//! upper bound of the deferred argument. The upper bound is required: use ``cuda::args::bounds<0, max_num_items>()``
+//! for a compile-time bound, or ``cuda::args::bounds(min_num_items, max_num_items)`` for a run-time bound, whose two
+//! arguments must have the same type. A deferred problem size without bounds is rejected at compile time.
+//!
+//! The temporary storage size and the ``DoubleBuffer`` selectors are the same as for an immediate problem size that is
+//! equal to the upper bound and uses the same algorithm. Query the temporary storage size with the same deferred
+//! argument that the sort uses. If the temporary storage size cannot be represented, ``cudaErrorInvalidValue`` is
+//! returned. The sort may launch more blocks than the actual problem size needs. Extra blocks return without sorting
+//! input, so a tight upper bound keeps their number small. The actual problem size must not exceed the upper bound;
+//! otherwise, the behavior is undefined.
+//!
 //! Performance
 //! --------------------------------------------------
 //!
@@ -188,7 +222,7 @@ private:
   template <SortOrder Order,
             typename KeyT,
             typename ValueT,
-            typename OffsetT,
+            typename NumItemsT,
             typename DecomposerT = detail::identity_decomposer_t,
             typename TuningEnvT  = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t select_tuning_and_dispatch(
@@ -196,7 +230,7 @@ private:
     size_t& temp_storage_bytes,
     DoubleBuffer<KeyT>& d_keys,
     DoubleBuffer<ValueT>& d_values,
-    OffsetT num_items,
+    NumItemsT num_items,
     int begin_bit,
     int end_bit,
     bool is_overwrite_okay,
@@ -205,7 +239,9 @@ private:
     TuningEnvT                          = {},
     const experimental::RunsOn& runs_on = {})
   {
-    using default_policy_selector_t = detail::radix_sort::policy_selector_from_types<KeyT, ValueT, OffsetT>;
+    using offset_t = detail::num_items_offset_t<NumItemsT>;
+    using default_policy_selector_t =
+      detail::radix_sort::policy_selector_from_types<KeyT, ValueT, offset_t, ::cuda::args::__is_deferred_v<NumItemsT>>;
     using policy_selector_t =
       detail::policy_selector_from_tuning_env_t<TuningEnvT, RadixSortPolicy, default_policy_selector_t>;
     return _CUB::detail::radix_sort::dispatch<Order>(
@@ -243,7 +279,6 @@ private:
     int end_bit                         = _CUB::detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}),
     bool is_overwrite_okay              = true)
   {
-    using offset_t                         = detail::choose_offset_t<NumItemsT>;
     static constexpr bool decomposer_check = detail::radix::decomposer_check<KeyT, DecomposerT>;
 
     static_assert(decomposer_check,
@@ -257,7 +292,7 @@ private:
         temp_storage_bytes,
         d_keys,
         d_values,
-        static_cast<offset_t>(num_items),
+        _CUB::detail::make_num_items_dispatch_arg(num_items),
         begin_bit,
         end_bit,
         is_overwrite_okay,
@@ -441,9 +476,6 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
-    // Unsigned integer type for global offsets.
-    using OffsetT = detail::choose_offset_t<NumItemsT>;
-
     // TODO API that doesn't accept decomposer should also contain a static
     //      assert that the key type is fundamental.
 
@@ -467,7 +499,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<OffsetT>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           is_overwrite_okay,
@@ -557,8 +589,8 @@ public:
   template <typename KeyT,
             typename ValueT,
             typename NumItemsT,
-            typename EnvT                                                        = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<::cuda::std::is_integral_v<NumItemsT>, int> = 0>
+            typename EnvT                                                    = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<detail::is_num_items_v<NumItemsT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static cudaError_t SortPairs(
     const KeyT* d_keys_in,
     KeyT* d_keys_out,
@@ -570,8 +602,6 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-
-    using offset_t = detail::choose_offset_t<NumItemsT>;
 
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<KeyT> d_keys(const_cast<KeyT*>(d_keys_in), d_keys_out);
@@ -585,7 +615,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<offset_t>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           false,
@@ -1214,9 +1244,6 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
 
-    // Unsigned integer type for global offsets.
-    using OffsetT = detail::choose_offset_t<NumItemsT>;
-
     constexpr bool is_overwrite_okay = true;
 
     return _CUB::detail::dispatch_with_env_and_runs_on(
@@ -1229,7 +1256,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<OffsetT>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           is_overwrite_okay,
@@ -1312,8 +1339,8 @@ public:
   template <typename KeyT,
             typename ValueT,
             typename NumItemsT,
-            typename EnvT                                                        = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<::cuda::std::is_integral_v<NumItemsT>, int> = 0>
+            typename EnvT                                                    = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<detail::is_num_items_v<NumItemsT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static cudaError_t SortPairs(
     DoubleBuffer<KeyT>& d_keys,
     DoubleBuffer<ValueT>& d_values,
@@ -1324,8 +1351,6 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
 
-    using offset_t = detail::choose_offset_t<NumItemsT>;
-
     return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Ascending>(
@@ -1333,7 +1358,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<offset_t>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           true,
@@ -1906,9 +1931,6 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
 
-    // Unsigned integer type for global offsets.
-    using OffsetT = detail::choose_offset_t<NumItemsT>;
-
     // We cast away const-ness, but will *not* write to these arrays.
     // ``DispatchRadixSort::Dispatch`` will allocate temporary storage and
     // create a new double-buffer internally when the ``is_overwrite_ok`` flag
@@ -1929,7 +1951,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<OffsetT>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           is_overwrite_okay,
@@ -2019,8 +2041,8 @@ public:
   template <typename KeyT,
             typename ValueT,
             typename NumItemsT,
-            typename EnvT                                                        = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<::cuda::std::is_integral_v<NumItemsT>, int> = 0>
+            typename EnvT                                                    = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<detail::is_num_items_v<NumItemsT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static cudaError_t SortPairsDescending(
     const KeyT* d_keys_in,
     KeyT* d_keys_out,
@@ -2032,8 +2054,6 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-
-    using offset_t = detail::choose_offset_t<NumItemsT>;
 
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<KeyT> d_keys(const_cast<KeyT*>(d_keys_in), d_keys_out);
@@ -2047,7 +2067,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<offset_t>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           false,
@@ -2469,9 +2489,6 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
 
-    // Unsigned integer type for global offsets.
-    using OffsetT = detail::choose_offset_t<NumItemsT>;
-
     constexpr bool is_overwrite_okay = true;
 
     return _CUB::detail::dispatch_with_env_and_runs_on(
@@ -2484,7 +2501,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<OffsetT>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           is_overwrite_okay,
@@ -2567,8 +2584,8 @@ public:
   template <typename KeyT,
             typename ValueT,
             typename NumItemsT,
-            typename EnvT                                                        = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<::cuda::std::is_integral_v<NumItemsT>, int> = 0>
+            typename EnvT                                                    = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<detail::is_num_items_v<NumItemsT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static cudaError_t SortPairsDescending(
     DoubleBuffer<KeyT>& d_keys,
     DoubleBuffer<ValueT>& d_values,
@@ -2579,8 +2596,6 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
 
-    using offset_t = detail::choose_offset_t<NumItemsT>;
-
     return _CUB::detail::dispatch_with_env_and_runs_on(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream, const experimental::RunsOn& runs_on) {
         return select_tuning_and_dispatch<SortOrder::Descending>(
@@ -2588,7 +2603,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<offset_t>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           true,
@@ -3262,9 +3277,6 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
 
-    // Unsigned integer type for global offsets.
-    using OffsetT = detail::choose_offset_t<NumItemsT>;
-
     // We cast away const-ness, but will *not* write to these arrays.
     // ``DispatchRadixSort::Dispatch`` will allocate temporary storage and
     // create a new double-buffer internally when the ``is_overwrite_ok`` flag
@@ -3285,7 +3297,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<OffsetT>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           is_overwrite_okay,
@@ -3362,8 +3374,8 @@ public:
   //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   template <typename KeyT,
             typename NumItemsT,
-            typename EnvT                                                        = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<::cuda::std::is_integral_v<NumItemsT>, int> = 0>
+            typename EnvT                                                    = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<detail::is_num_items_v<NumItemsT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static cudaError_t SortKeys(
     const KeyT* d_keys_in,
     KeyT* d_keys_out,
@@ -3373,8 +3385,6 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-
-    using offset_t = detail::choose_offset_t<NumItemsT>;
 
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<KeyT> d_keys(const_cast<KeyT*>(d_keys_in), d_keys_out);
@@ -3387,7 +3397,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<offset_t>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           false,
@@ -3919,9 +3929,6 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
 
-    // Unsigned integer type for global offsets.
-    using OffsetT = detail::choose_offset_t<NumItemsT>;
-
     constexpr bool is_overwrite_okay = true;
 
     // Null value type
@@ -3937,7 +3944,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<OffsetT>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           is_overwrite_okay,
@@ -4018,8 +4025,8 @@ public:
   //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   template <typename KeyT,
             typename NumItemsT,
-            typename EnvT                                                        = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<::cuda::std::is_integral_v<NumItemsT>, int> = 0>
+            typename EnvT                                                    = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<detail::is_num_items_v<NumItemsT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static cudaError_t SortKeys(
     DoubleBuffer<KeyT>& d_keys,
     NumItemsT num_items,
@@ -4028,8 +4035,6 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-
-    using offset_t = detail::choose_offset_t<NumItemsT>;
 
     DoubleBuffer<NullType> d_values;
 
@@ -4040,7 +4045,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<offset_t>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           true,
@@ -4528,9 +4533,6 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
 
-    // Unsigned integer type for global offsets.
-    using OffsetT = detail::choose_offset_t<NumItemsT>;
-
     // We cast away const-ness, but will *not* write to these arrays.
     // ``DispatchRadixSort::Dispatch`` will allocate temporary storage and
     // create a new double-buffer internally when the ``is_overwrite_ok`` flag
@@ -4550,7 +4552,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<OffsetT>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           is_overwrite_okay,
@@ -4627,8 +4629,8 @@ public:
   //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   template <typename KeyT,
             typename NumItemsT,
-            typename EnvT                                                        = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<::cuda::std::is_integral_v<NumItemsT>, int> = 0>
+            typename EnvT                                                    = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<detail::is_num_items_v<NumItemsT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static cudaError_t SortKeysDescending(
     const KeyT* d_keys_in,
     KeyT* d_keys_out,
@@ -4638,8 +4640,6 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-
-    using offset_t = detail::choose_offset_t<NumItemsT>;
 
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
     DoubleBuffer<KeyT> d_keys(const_cast<KeyT*>(d_keys_in), d_keys_out);
@@ -4652,7 +4652,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<offset_t>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           false,
@@ -5029,9 +5029,6 @@ public:
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, GetName());
 
-    // Unsigned integer type for global offsets.
-    using OffsetT = detail::choose_offset_t<NumItemsT>;
-
     constexpr bool is_overwrite_okay = true;
 
     // Null value type
@@ -5047,7 +5044,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<OffsetT>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           is_overwrite_okay,
@@ -5128,8 +5125,8 @@ public:
   //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   template <typename KeyT,
             typename NumItemsT,
-            typename EnvT                                                        = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<::cuda::std::is_integral_v<NumItemsT>, int> = 0>
+            typename EnvT                                                    = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<detail::is_num_items_v<NumItemsT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static cudaError_t SortKeysDescending(
     DoubleBuffer<KeyT>& d_keys,
     NumItemsT num_items,
@@ -5138,8 +5135,6 @@ public:
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE(GetName());
-
-    using offset_t = detail::choose_offset_t<NumItemsT>;
 
     DoubleBuffer<NullType> d_values;
 
@@ -5150,7 +5145,7 @@ public:
           bytes,
           d_keys,
           d_values,
-          static_cast<offset_t>(num_items),
+          _CUB::detail::make_num_items_dispatch_arg(num_items),
           begin_bit,
           end_bit,
           true,

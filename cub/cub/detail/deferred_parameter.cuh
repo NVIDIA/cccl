@@ -50,10 +50,10 @@ _CCCL_HOST_DEVICE_API constexpr void assert_num_items_nonnegative([[maybe_unused
 template <typename NumItemsT>
 [[nodiscard]] CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto num_items_upper_bound(NumItemsT num_items) noexcept
 {
-  using offset_t         = num_items_offset_t<NumItemsT>;
-  const auto upper_bound = ::cuda::args::__highest_(num_items);
-  _CUB::detail::assert_num_items_nonnegative(upper_bound);
-  return static_cast<offset_t>(upper_bound);
+  using offset_t     = num_items_offset_t<NumItemsT>;
+  const auto highest = ::cuda::args::__highest_(num_items);
+  _CUB::detail::assert_num_items_nonnegative(highest);
+  return static_cast<offset_t>(highest);
 }
 
 // Preserve deferred problem sizes for dispatch and canonicalize immediate values to CUB's offset type.
@@ -68,10 +68,10 @@ template <typename NumItemsT>
   }
   else
   {
-    using offset_t   = choose_offset_t<typename args_traits_t::value_type>;
-    const auto value = ::cuda::args::__unwrap(num_items);
-    _CUB::detail::assert_num_items_nonnegative(value);
-    return static_cast<offset_t>(value);
+    using offset_t       = choose_offset_t<typename args_traits_t::value_type>;
+    const auto unwrapped = ::cuda::args::__unwrap(num_items);
+    _CUB::detail::assert_num_items_nonnegative(unwrapped);
+    return static_cast<offset_t>(unwrapped);
   }
 }
 
