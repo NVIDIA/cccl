@@ -843,8 +843,29 @@ _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 [[nodiscard]] _CCCL_API _Tp nextafter(_Tp __x, _Tp __y) noexcept
 {
-  return ::cuda::std::__nvfp16_from_float<_Tp>(
-    ::cuda::std::nextafterf(::cuda::std::__nvfp16_to_float(__x), ::cuda::std::__nvfp16_to_float(__y)));
+  // Stepping in float and rounding back would return __x, so step on the 16-bit encoding
+  using __storage_t _CCCL_NODEBUG = __fp_storage_of_t<_Tp>;
+  constexpr __storage_t __sign    = __fp_sign_mask_of_v<_Tp>;
+  constexpr __storage_t __exp     = __fp_exp_mask_of_v<_Tp>;
+  constexpr __storage_t __quiet   = static_cast<__storage_t>((__exp & -__exp) >> 1);
+
+  const __storage_t __x_bits = ::cuda::std::__fp_get_storage(__x);
+  const __storage_t __y_bits = ::cuda::std::__fp_get_storage(__y);
+  const __storage_t __x_abs  = static_cast<__storage_t>(__x_bits & ~__sign);
+  const __storage_t __y_abs  = static_cast<__storage_t>(__y_bits & ~__sign);
+
+  // A zero steps from the smallest subnormal with the sign of y, which is what stepping away from a zero with the sign
+  // of y gives. If x is then equal to y, they are equal or both zero, and y is returned, which gives nextafter(0, -0)
+  // the sign of y. Otherwise, moving away from zero increments the encoding, which carries from max into infinity, and
+  // moving towards zero decrements it
+  const __storage_t __x_eff = __x_abs == 0 ? static_cast<__storage_t>(__y_bits & __sign) : __x_bits;
+  const bool __away         = ((__x_eff ^ __y_bits) & __sign) == 0 && __y_abs > __x_abs;
+  const int __step          = static_cast<int>(__away) - static_cast<int>(!__away && __x_eff != __y_bits);
+
+  // A sign-masked encoding greater than infinity represents a NaN. The result is that NaN made quiet
+  const __storage_t __nan = static_cast<__storage_t>((__x_abs > __exp ? __x_bits : __y_bits) | __quiet);
+  return ::cuda::std::__fp_from_storage<_Tp>(
+    __x_abs > __exp || __y_abs > __exp ? __nan : static_cast<__storage_t>(__x_eff + __step));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
@@ -994,7 +1015,30 @@ _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 [[nodiscard]] _CCCL_API _Tp nexttoward(_Tp __x, long double __y) noexcept
 {
-  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::nexttowardf(::cuda::std::__nvfp16_to_float(__x), __y));
+  // Stepping in float and rounding back would return __x, so step on the 16-bit encoding. The values of _Tp are exact
+  // in long double, so the comparisons are exact
+  using __storage_t _CCCL_NODEBUG = __fp_storage_of_t<_Tp>;
+  constexpr __storage_t __sign    = __fp_sign_mask_of_v<_Tp>;
+  constexpr __storage_t __exp     = __fp_exp_mask_of_v<_Tp>;
+  constexpr __storage_t __quiet   = static_cast<__storage_t>((__exp & -__exp) >> 1);
+
+  const __storage_t __x_bits = ::cuda::std::__fp_get_storage(__x);
+  const __storage_t __x_abs  = static_cast<__storage_t>(__x_bits & ~__sign);
+  const long double __x_ld   = ::cuda::std::__nvfp16_to_float(__x);
+  const bool __up            = __x_ld < __y;
+  const bool __down          = __x_ld > __y;
+
+  // Moving away from zero increments the encoding, towards zero decrements it. A zero steps to the smallest subnormal
+  // on the side of __y
+  const int __step = (((__x_bits & __sign) != 0) == __down) ? 1 : -1;
+  const __storage_t __stepped =
+    __x_abs == 0 ? static_cast<__storage_t>((__down ? __sign : 0) | 1) : static_cast<__storage_t>(__x_bits + __step);
+
+  // Unordered is a quiet NaN. If __x == __y, __x is returned, except that a zero takes the sign of __y
+  const __storage_t __equal =
+    __x_abs == 0 ? static_cast<__storage_t>(::cuda::std::signbit(__y) ? __sign : 0) : __x_bits;
+  const __storage_t __rest = __x_ld == __y ? __equal : static_cast<__storage_t>(__exp | __quiet);
+  return ::cuda::std::__fp_from_storage<_Tp>(__up || __down ? __stepped : __rest);
 }
 #  endif // _LIBCUDACXX_HAS_NVFP16()
 
