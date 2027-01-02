@@ -19,6 +19,7 @@
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__cmath/exponential_functions.h>
+#include <cuda/std/__cmath/isfinite.h>
 #include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__limits/numeric_limits.h>
@@ -127,6 +128,37 @@ private:
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static uint64_t get_bit_representation(const double& x) noexcept
   {
     return ::cuda::std::bit_cast<uint64_t>(x);
+  }
+
+  /// Whether the accumulator holds a finite value
+  ///
+  /// Non-finite values are only ever stored in the canonical non-finite
+  /// state (see set_non_finite), which keeps the value in primary(0).
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE bool is_finite() const noexcept
+  {
+    return ::cuda::std::isfinite(primary(0));
+  }
+
+  /// Put the accumulator into the canonical state representing the
+  /// non-finite value @p x (+-inf or NaN)
+  ///
+  /// Infinities and NaNs cannot be deposited into the bins. The canonical
+  /// non-finite state stores @p x in primary(0), the bin base values of bin
+  /// index 0 in the remaining primaries and zero carries, so that
+  /// binned_index() returns 0 and conv_to_fp() returns @p x.
+  _CCCL_DEVICE_API void set_non_finite(const ftype x)
+  {
+    primary(0) = x;
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 1; i < Fold; i++)
+    {
+      primary(i) = initialize_bin(i);
+    }
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < Fold; i++)
+    {
+      carry(i) = static_cast<ftype>(0);
+    }
   }
 
   /// Return primary vector value const ref
@@ -317,6 +349,26 @@ private:
   //! larger than the index of @p X
   _CCCL_DEVICE_API void binned_deposit(const ftype X)
   {
+    if (!is_finite())
+    {
+      // The accumulator already holds a non-finite value, which a finite
+      // addend cannot change. Another non-finite addend follows the usual
+      // IEEE rules (e.g. inf + -inf == NaN).
+      if (!::cuda::std::isfinite(X))
+      {
+        set_non_finite(primary(0) + X);
+      }
+      return;
+    }
+    if (!::cuda::std::isfinite(X))
+    {
+      // Infinities and NaNs cannot be deposited into the bins: the
+      // compensation arithmetic below (including the `ql |= 1` bit trick)
+      // would turn them into NaNs.
+      set_non_finite(X);
+      return;
+    }
+
     ftype M;
     ftype x = X;
 
@@ -374,6 +426,13 @@ private:
   //! shifting over to the carry vector
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void binned_renorm()
   {
+    if (!is_finite())
+    {
+      // The canonical non-finite state needs no renormalization; the bit
+      // manipulation below would corrupt the non-finite value in primary(0).
+      return;
+    }
+
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < Fold; i++)
     {
@@ -404,6 +463,17 @@ private:
   //! @param x   Another binned fp of the same type
   _CCCL_DEVICE_API void binned_add(const ReproducibleFloatingAccumulator& x)
   {
+    if (!is_finite() || !x.is_finite())
+    {
+      // At least one side holds a non-finite value: combine the non-finite
+      // values with IEEE rules, treating a finite side as zero (a finite
+      // addend cannot change a non-finite sum).
+      const ftype lhs = is_finite() ? static_cast<ftype>(0) : primary(0);
+      const ftype rhs = x.is_finite() ? static_cast<ftype>(0) : x.primary(0);
+      set_non_finite(lhs + rhs);
+      return;
+    }
+
     const auto X_index = x.binned_index();
     const auto Y_index = this->binned_index();
     const auto shift   = Y_index - X_index;
@@ -548,12 +618,26 @@ private:
   }
 
 public:
-  _CCCL_HIDE_FROM_ABI ReproducibleFloatingAccumulator() = default;
+  _CCCL_HIDE_FROM_ABI _CCCL_DEVICE_API ReproducibleFloatingAccumulator()
+  {
+    zero();
+  }
 
   /// Set the binned fp to zero
+  //!
+  //! The binned representation of zero has every primary set to the bin base
+  //! value of the smallest bin and every carry set to zero. An all-zero bit
+  //! pattern is not a valid binned number: deposits, renormalization,
+  //! accumulator combinations and conversions all assume that primary(i) is
+  //! close to binned_bins(i + binned_index()).
   _CCCL_DEVICE_API void zero() noexcept
   {
-    data = {};
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < Fold; i++)
+    {
+      primary(i) = initialize_bin(max_index + i);
+      carry(i)   = static_cast<ftype>(0);
+    }
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE constexpr int endurance() const noexcept
