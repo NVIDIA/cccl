@@ -5,7 +5,7 @@
 """Emit CuTe extern calls for CUB reduction plans.
 
 Requests bind generated definitions to plan identities and extern signatures.
-Block and warp reductions return a result at group rank zero. Thread sums
+Collective results belong to rank zero or to every lane. Thread sums
 use only the caller's registers. Finalization compiles the queued C++
 definitions and resolves any shared-memory layouts.
 """
@@ -76,6 +76,7 @@ def _make_group_reduce_plan(
     items_per_thread: int,
     op: str | DeviceOperator,
     valid_items: ArgumentBinding | None = None,
+    broadcast: bool = False,
     algorithm: Any = None,
     temp_storage: Any = None,
 ) -> GroupLoweringPlan:
@@ -115,6 +116,7 @@ def _make_group_reduce_plan(
         group,
         GroupReduceSemantics(
             primitive=primitive,
+            broadcast=broadcast,
             cub_algorithm=algorithm,
             storage_ownership=(
                 StorageOwnership.IMPLEMENTATION
@@ -259,6 +261,11 @@ class _CubReduceRequest:
         return self.plan.resolved_group
 
     @property
+    def implementation(self) -> Algorithm:
+        assert isinstance(self.plan.implementation, Algorithm)
+        return self.plan.implementation
+
+    @property
     def operation(self) -> GroupReduceSemantics:
         operation = self.plan.call.operation
         assert isinstance(operation, GroupReduceSemantics)
@@ -290,8 +297,7 @@ class _CubReduceRequest:
 
     @property
     def cpp_type(self) -> str:
-        implementation = self.plan.implementation
-        assert isinstance(implementation, Algorithm)
+        implementation = self.implementation
         arguments = ", ".join(
             _render_cub_template_argument(self, name, value)
             for name, value in implementation.ordered_template_arguments
@@ -310,11 +316,9 @@ class _CubReduceRequest:
 
     @property
     def scratch_requirement_key(self) -> tuple[Any, ...]:
-        implementation = self.plan.implementation
-        assert isinstance(implementation, Algorithm)
         return (
             "cub_reduce_layout",
-            implementation.semantic_key,
+            self.implementation.semantic_key,
             self.storage_instances,
         )
 
@@ -361,7 +365,7 @@ def _render_cub_template_argument(
 
 
 def _render_cub_reduce(request: _CubReduceRequest) -> list[str]:
-    """Render a CUB call with deferred scratch and root-only results.
+    """Render a CUB call with deferred scratch and optional broadcast.
 
     Item scalars come before an optional runtime count in the extern ABI. If
     a runtime count is outside 1 through the group size, the wrapper traps;
@@ -370,13 +374,8 @@ def _render_cub_reduce(request: _CubReduceRequest) -> list[str]:
     warp reductions use no shared memory.
     """
 
-    implementation = request.plan.implementation
-    assert isinstance(implementation, Algorithm)
+    implementation = request.implementation
     type_specification = TYPE_SPECIFICATIONS[request.value_type]
-    template_arguments = ", ".join(
-        _render_cub_template_argument(request, name, value)
-        for name, value in implementation.ordered_template_arguments
-    )
     runtime_valid_items = (
         request.operation.valid_items.kind is BindingKind.RUNTIME
     )
@@ -406,11 +405,15 @@ def _render_cub_reduce(request: _CubReduceRequest) -> list[str]:
         if (
             request.value_type in FLOAT_VALUE_TYPES
             and request.op in ("min", "max")
-            and request.operation.valid_items.kind is not BindingKind.OMITTED
+            and (
+                request.operation.primitive.has_valid_items
+                or implementation.struct_name == "WarpReduceBroadcast"
+            )
         ):
-            # CUB's recognized min/max redux path pads excluded lanes with
-            # infinity. That is not an identity for an all-NaN valid prefix.
-            # A custom functor selects CUB's bounded shuffle reduction.
+            # Keep the ordered shuffle path. Padding a valid prefix with
+            # infinity changes an all-NaN result. With NVRTC, min/max of
+            # opposite signed zeros can depend on operand order (#13361),
+            # so XOR shuffles can disagree across lanes.
             scalar = type_specification.cpp_type
             expression = (
                 f"[] ({scalar} a, {scalar} b) {{ return {expression}(a, b); }}"
@@ -473,16 +476,33 @@ def _render_cub_reduce(request: _CubReduceRequest) -> list[str]:
         assert width is not None
         barrier = f"__syncwarp({(1 << width) - 1}u);"
 
+    broadcast_lines = []
+    if (
+        request.operation.broadcast
+        and implementation.struct_name == "WarpReduce"
+    ):
+        # Include all members, even lanes past valid_items. Other logical
+        # groups in the same warp can be executing a different branch.
+        width = request.group.static_size
+        assert width is not None
+        root = (
+            "0u"
+            if width > 16
+            else f"::cuda::ptx::get_sreg_laneid() / {width}u * {width}u"
+        )
+        broadcast_lines = [
+            f"  const unsigned int root = {root};",
+            f"  const unsigned int mask = {(1 << width) - 1}u << root;",
+            "  result = ::cuda::device::warp_shuffle_idx("
+            "result, root, mask).data;",
+        ]
+
     return [
         (
             f"{type_specification.cpp_type} "
             f"{request.symbol_name}({', '.join(params)}) {{"
         ),
-        (
-            "  using implementation_type = "
-            f"::cub::{implementation.struct_name}<"
-            f"{template_arguments}>;"
-        ),
+        f"  using implementation_type = {request.cpp_type};",
         *(
             [
                 (
@@ -502,6 +522,7 @@ def _render_cub_reduce(request: _CubReduceRequest) -> list[str]:
             f"= implementation_type(storage)."
             f"{implementation.method_name}({', '.join(call_arguments)});"
         ),
+        *broadcast_lines,
         *(
             [f"  if (temp_storage_auto_sync != 0) {{ {barrier} }}"]
             if barrier
@@ -549,6 +570,15 @@ def _scratch_arguments(request: _CubReduceRequest, temp_storage):
 def _register_renderer() -> None:
     """Register CUB reductions and their deferred scratch layouts."""
 
+    headers = (
+        "cuda/functional",
+        "cuda/std/functional",
+        "cub/block/block_reduce.cuh",
+        "cub/warp/warp_reduce.cuh",
+        "cub/warp/warp_reduce_broadcast.cuh",
+        "cuda/warp",
+        "cuda/ptxs/get_sreg.h",
+    )
     _provider_rendering.register_bundle_renderer(
         "cub_group_reduce",
         render=_render_cub_reduce,
@@ -556,16 +586,8 @@ def _register_renderer() -> None:
         include_lines=(
             "#include <cuda/functional>",
             "#include <cuda/std/functional>",
-            "#include <cub/block/block_reduce.cuh>",
-            "#include <cub/warp/warp_reduce.cuh>",
         ),
-        cccl_headers=(
-            (
-                "#include <cub/block/block_reduce.cuh>",
-                "cub/block/block_reduce.cuh",
-            ),
-            ("#include <cub/warp/warp_reduce.cuh>", "cub/warp/warp_reduce.cuh"),
-        ),
+        cccl_headers=tuple((f"#include <{h}>", h) for h in headers),
     )
 
 
@@ -720,6 +742,7 @@ def provider_reduce(
     op: str | DeviceOperator = "sum",
     valid_items: Any = None,
     valid_items_binding: ArgumentBinding | None = None,
+    broadcast: bool = False,
     algorithm: Any = None,
     temp_storage: Any = None,
 ) -> Any:
@@ -760,6 +783,7 @@ def provider_reduce(
             items_per_thread=len(values),
             op=op,
             valid_items=valid_items_binding,
+            broadcast=broadcast,
             algorithm=algorithm,
             temp_storage=temp_storage,
         ).require_supported()

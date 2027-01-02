@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Describe reduction shapes and root-only CUB options.
+"""Describe reduction shapes and result ownership.
 
 Overloads preserve the input element type and separate full-group payloads
 from scalar valid prefixes. Structural callable types admit built-in aliases;
@@ -54,6 +54,7 @@ _NumpyReduceUfuncName: TypeAlias = Literal[
 ]
 
 class _ThreadSumControls(TypedDict, total=False):
+    broadcast: Literal[False]
     valid_items: None
     algorithm: None
     temp_storage: None
@@ -94,6 +95,7 @@ def reduce(
     binary_op: _ReduceOperator | None = None,
     initial_value: None = None,
     valid_items: None = None,
+    broadcast: Literal[False] = False,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
 ) -> Any:
@@ -108,6 +110,7 @@ def reduce(
     binary_op: _ReduceOperator | None = None,
     initial_value: None = None,
     valid_items: None = None,
+    broadcast: bool = False,
     algorithm: None = None,
     temp_storage: None = None,
 ) -> Any:
@@ -122,6 +125,7 @@ def reduce(
     binary_op: _ReduceOperator | None = None,
     initial_value: None = None,
     valid_items: None = None,
+    broadcast: Literal[False] = False,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
 ) -> _ItemT:
@@ -136,6 +140,7 @@ def reduce(
     binary_op: _ReduceOperator | None = None,
     initial_value: None = None,
     valid_items: ValidItems | None = None,
+    broadcast: Literal[False] = False,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
 ) -> _ItemT:
@@ -150,10 +155,11 @@ def reduce(
     binary_op: _ReduceOperator | None = None,
     initial_value: None = None,
     valid_items: None = None,
+    broadcast: bool = False,
     algorithm: None = None,
     temp_storage: None = None,
 ) -> _ItemT:
-    """Return a reduced scalar defined only at group rank zero."""
+    """Return the scalar at rank zero or in every lane with broadcast."""
 
 @overload
 def reduce(
@@ -164,10 +170,11 @@ def reduce(
     binary_op: _ReduceOperator | None = None,
     initial_value: None = None,
     valid_items: ValidItems | None = None,
+    broadcast: bool = False,
     algorithm: None = None,
     temp_storage: None = None,
 ) -> _ItemT:
-    """Return a reduced scalar defined only at group rank zero."""
+    """Return the scalar at rank zero or in every lane with broadcast."""
 
 @overload
 def reduce(
@@ -237,6 +244,7 @@ def sum(
     *,
     initial_value: None = None,
     valid_items: None = None,
+    broadcast: Literal[False] = False,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
 ) -> Any:
@@ -250,6 +258,7 @@ def sum(
     *,
     initial_value: None = None,
     valid_items: None = None,
+    broadcast: bool = False,
     algorithm: None = None,
     temp_storage: None = None,
 ) -> Any:
@@ -263,6 +272,7 @@ def sum(
     *,
     initial_value: None = None,
     valid_items: None = None,
+    broadcast: Literal[False] = False,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
 ) -> _ItemT:
@@ -276,6 +286,7 @@ def sum(
     *,
     initial_value: None = None,
     valid_items: ValidItems | None = None,
+    broadcast: Literal[False] = False,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
 ) -> _ItemT:
@@ -289,10 +300,11 @@ def sum(
     *,
     initial_value: None = None,
     valid_items: None = None,
+    broadcast: bool = False,
     algorithm: None = None,
     temp_storage: None = None,
 ) -> _ItemT:
-    """Return a reduced scalar defined only at group rank zero."""
+    """Return the scalar at rank zero or in every lane with broadcast."""
 
 @overload
 def sum(
@@ -302,10 +314,11 @@ def sum(
     *,
     initial_value: None = None,
     valid_items: ValidItems | None = None,
+    broadcast: bool = False,
     algorithm: None = None,
     temp_storage: None = None,
 ) -> _ItemT:
-    """Return a reduced scalar defined only at group rank zero."""
+    """Return the scalar at rank zero or in every lane with broadcast."""
 
 @overload
 def sum(

@@ -7,12 +7,13 @@ Reduce
 ======
 
 A block or warp reduction combines the values of its threads into one
-result for rank 0. With ``this_thread()``, each caller sums its own items.
+result. With ``this_thread()``, each caller sums its own items.
 :func:`~cuda.coop.cutlass.sum` adds the values, and
 :func:`~cuda.coop.cutlass.reduce` takes the operator as an argument.
 
-The explorer draws eight threads as one block, as two warps of four lanes,
-or as four groups of two lanes.
+The explorer draws eight threads as one block, as two warps of four
+lanes, or as four groups of two lanes. Choose a warp or a group of lanes
+and switch **Result** from **Rank 0** to **All lanes**.
 
 .. coop-visualization:: reduce
 
@@ -41,8 +42,8 @@ Reading the stages
 
 The local row holds one value per thread, combined from that thread's own
 items. The combine row shows partial results inside each group. The last row
-shows the result in the thread with rank 0 of each group. ``?`` marks a
-return value that the kernel must not read.
+shows which threads receive the result. ``?`` marks a return value that the
+kernel must not read.
 
 For a block, the combine row changes with the algorithm. On a block of more
 than 32 threads, ``raking`` has every thread place its value in shared
@@ -84,5 +85,6 @@ block. The first lane of each group holds its group's sum:
    :end-before: # cutlass-logical-warp-reduce-example-end
    :dedent: 8
 
-:ref:`Reduction <coop-cutlass-reduce>` in the API reference covers the
+For a maximum that every lane can use, see ``broadcast=True`` in
+:ref:`Reduction <coop-cutlass-reduce>`. The API reference also covers the
 operators, ``valid_items``, groups of 17 to 31 lanes and ``temp_storage``.

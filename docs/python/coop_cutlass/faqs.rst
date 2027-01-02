@@ -359,7 +359,8 @@ How does Batched Warp Reduction differ from ordinary Reduce?
 ------------------------------------------------------------
 
 ``reduce(group, values)`` combines every item of every thread into one
-result, which the thread with rank 0 in the group holds.
+result. The ``broadcast`` option of :func:`~cuda.coop.cutlass.reduce`
+changes which lanes receive that one result.
 ``reduce_batched(warp, values)`` keeps the items apart: item ``b`` of every
 lane belongs to batch ``b``, and each batch has its own result, so three
 items per lane give three results.
@@ -447,8 +448,9 @@ values here, and assign the item in the loop:
 for ``exclusive_digit_prefix`` of ``radix_rank_keys``.
 
 The loop count or condition must be the same in every thread of the group.
-Every thread receives the aggregate, whereas a ``reduce`` result is defined
-at rank 0 only. The aggregate leaves out ``initial_value``.
+Every thread receives the aggregate. The aggregate leaves out
+``initial_value``. For a warp total alone, see the ``broadcast`` option of
+:func:`~cuda.coop.cutlass.reduce`.
 
 .. _coop-faq-payload-conversion:
 

@@ -222,9 +222,11 @@ scan reads values in blocked order, so a kernel that loads with
 Results
 ^^^^^^^
 
-With ``this_thread()``, each caller holds its own sum. For a block, a warp,
-or a group of lanes, ``reduce`` and ``sum`` leave the result in the thread
-with rank 0. A scan gives each thread its own part of
+With ``this_thread()``, each caller holds its own sum. A collective
+:func:`~cuda.coop.cutlass.reduce` or :func:`~cuda.coop.cutlass.sum`
+gives the result to rank 0 by default. For a warp or group of lanes,
+see ``broadcast`` under :ref:`Reduction <coop-cutlass-reduce>`.
+A scan gives each thread its own part of
 the running result. A sort orders one group's tile, so sorting each block of
 a grid leaves the array as a whole unsorted. Each entry in the
 :doc:`API reference <api>` says where its result is defined.

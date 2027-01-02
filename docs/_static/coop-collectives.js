@@ -56,14 +56,15 @@
 
   function reduce_algorithms(state) {
     if (state.scope !== "block") {
-      return [{ id: "warp", label: "Warp reduction", tag: "CUB · root result" }];
+      return [{ id: "warp", label: "Warp reduction", tag: state.broadcast === "true" ? "CUB · all lanes" : "CUB · root result" }];
     }
     return block_reduce_algorithms;
   }
 
   function build_reduce(state) {
     // Keep every thread visible. A valid prefix limits contributions, not
-    // participation. Only the group root owns the result.
+    // participation or the set of lanes receiving a broadcast.
+    const broadcast = state.broadcast === "true";
     const items = Number(state.items);
     const width = group_width(state.scope);
     const valid = state.valid === "half" ? width / 2 : width;
@@ -94,7 +95,7 @@
       }
     }
     const results = partials.map((_, thread) => {
-      const defined = thread % width === 0;
+      const defined = broadcast || thread % width === 0;
       const value = defined ? totals[Math.floor(thread / width)] : null;
       return token(`result${thread}`, value, "output", thread,
         defined ? `T${thread} receives group aggregate ${value}.` : `T${thread}: no defined result outside group rank zero. Do not read this return value.`,
@@ -103,16 +104,16 @@
     const algorithm = reduce_algorithms(state).find(value => value.id === state.algorithm);
     const notes = [
       "Every member participates, including ranks outside a valid prefix. Only the selected prefix contributes to the aggregate.",
-      "Only rank zero of each group has a defined return value; ? marks every other return.",
+      broadcast ? "Every lane receives its group's aggregate." : "Only rank zero of each group has a defined return value. A ? marks every other return.",
       "The partial-combine rows show an illustrative legal reduction tree, not a CUB instruction trace. Floating-point results can depend on combination order.",
     ];
     return {
-      detail: `${algorithm.label}: ${state.scope.replaceAll("_", " ")} groups combine ${valid * items} values using ${state.operator === "sum" ? "sum" : "maximum"}.`,
+      detail: `${algorithm.label} computes the ${state.operator === "sum" ? "sum" : "maximum"} of ${valid * items} ${valid * items === 1 ? "value" : "values"} per group.`,
       rows: [
         { id: "input", label: "Input registers · blocked items", count: values.length, groups: groups(items) },
         { id: "local", label: "Local fold · one partial per thread", count: threads, groups: groups(1) },
         { id: "combined", label: "Cooperative combine · illustrative partials", count: threads },
-        { id: "output", label: "Return values · ? is undefined", count: threads, groups: groups(1) },
+        { id: "output", label: broadcast ? "Return values · all lanes" : "Return values · ? is undefined", count: threads, groups: groups(1) },
       ],
       phases: [
         { label: "Inputs", description: "Each thread begins with its own values; the input payload is unchanged by reduction.", tokens: initial },
@@ -121,7 +122,7 @@
         { label: "Result ownership", description: notes[1], tokens: results },
       ],
       notes,
-      summary: `Group aggregates: [${totals.join(", ")}]. Only each group's rank zero may use its returned aggregate.`,
+      summary: `Group aggregates: [${totals.join(", ")}].`,
       caption: "Eight teaching threads represent the ownership pattern. Displayed physical warps have four lanes, logical warps two; CUDA physical warps have 32 lanes. Values and prefixes are mathematical examples, not performance measurements.",
     };
   }
@@ -134,6 +135,7 @@
       { id: "operator", label: "Operator", value: "sum", choices: [choice("sum", "Sum"), choice("max", "Maximum")] },
       { id: "items", label: "Items per thread", value: "2", choices: ["1", "2", "4"] },
       { id: "valid", label: "Contributing ranks", value: "full", choices: state => [choice("full", "All group members"), ...(state.items === "1" ? [choice("half", "First half (valid_items)")] : [])] },
+      { id: "broadcast", label: "Result", value: "false", choices: state => [choice("false", "Rank 0"), ...(state.scope === "block" ? [] : [choice("true", "All lanes (broadcast=True)")])] },
     ],
     build: build_reduce,
   });

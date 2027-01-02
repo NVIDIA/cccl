@@ -138,7 +138,10 @@ def test_dynamic_prefix_compile(dtype, warp):
         ("zero", "valid_items.*positive integer"),
         ("too_many", "valid_items.*exceeds group size"),
         ("array_prefix", "valid_items is not supported for array inputs"),
-        ("broadcast", "unexpected keyword.*broadcast"),
+        ("broadcast", "broadcast=True requires a warp"),
+        ("thread_broadcast", "broadcast=True requires a warp"),
+        ("dynamic_broadcast", "broadcast must be a compile-time bool"),
+        ("integer_broadcast", "broadcast must be a compile-time bool"),
         ("thread_op", "this_thread.*supports only sum"),
         ("thread_dtype", "Float32/Int32"),
         ("thread_float16", "Float32/Int32"),
@@ -199,6 +202,12 @@ def test_invalid_controls(case, expected):
             )
         elif cutlass.const_expr(case == "broadcast"):
             coop.sum(group, value, broadcast=True)
+        elif cutlass.const_expr(case == "thread_broadcast"):
+            coop.reduce(coop.this_thread(), value, broadcast=True)
+        elif cutlass.const_expr(case == "dynamic_broadcast"):
+            coop.sum(coop.this_warp(), value, broadcast=group.rank() == 0)
+        elif cutlass.const_expr(case == "integer_broadcast"):
+            coop.reduce(coop.this_warp(), value, broadcast=1)
         elif cutlass.const_expr(case == "thread_op"):
             coop.reduce(coop.this_thread(), value, binary_op="max")
         elif cutlass.const_expr(case == "thread_dtype"):
@@ -396,10 +405,12 @@ def test_warp_payload_forms(items_per_thread, width, form):
             values = payload
         total = coop.sum(group, values)
         largest = coop.reduce(group, values, binary_op="max")
+        shared = coop.sum(group, values, broadcast=True)
+        assert isinstance(shared, cutlass.Int32)
+        observed = cute.make_tensor(memory, cute.make_layout(64))
+        observed[coop.this_block().rank()] = shared
         if group.rank() == 0:
-            cute.make_tensor(memory, cute.make_layout(64))[
-                coop.this_block().rank()
-            ] = total + largest
+            observed[coop.this_block().rank()] = total + largest
 
     @cute.jit
     def launch(memory: cute.Pointer, items_per_thread: cutlass.Constexpr):

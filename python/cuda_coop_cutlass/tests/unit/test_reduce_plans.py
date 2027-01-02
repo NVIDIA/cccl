@@ -4,8 +4,7 @@
 
 """Check Reduce provider selection, result ownership, and failure recovery.
 
-Plans choose CUB block or warp reductions with root-only results and planned
-scratch. Rendered guards and session rollback are checked without a GPU launch.
+Check ownership, scratch, rendered guards and session rollback without a GPU.
 """
 
 import operator
@@ -29,6 +28,7 @@ from cuda.coop.cutlass._planning import (
     GroupLoweringTarget,
     LaunchFactOrigin,
     LaunchFacts,
+    ResultOwnership,
     ResultVisibility,
     StorageOwnership,
     SynchronizationScope,
@@ -85,6 +85,55 @@ def test_full_reduce_uses_cub_and_root_owned_results(group, op):
         else StorageOwnership.NONE
     )
     assert plan.result.visibility is ResultVisibility.GROUP_ROOT
+
+
+@pytest.mark.parametrize(
+    "width,count,native",
+    (
+        (32, ArgumentBinding.omitted(), True),
+        (8, ArgumentBinding.omitted(), True),
+        (8, ArgumentBinding.runtime(), False),
+        (32, ArgumentBinding.static(24), False),
+        (24, ArgumentBinding.omitted(), False),
+    ),
+)
+def test_broadcast_plan(width, count, native):
+    group = this_warp().group_by(width, exhaustive=False)
+    default = _plan(group, valid_items=count)
+    plan = _plan(group, valid_items=count, broadcast=True)
+    assert default == _plan(group, valid_items=count, broadcast=False)
+    assert plan.participation == default.participation
+    assert plan.synchronization == default.synchronization
+    assert plan.temp_storage == default.temp_storage
+    result = plan.result.primary
+    assert result.visibility is ResultVisibility.ALL_MEMBERS
+    assert result.ownership is ResultOwnership.EACH_MEMBER
+    assert result.root_rank is None
+    assert result.dtype is cutlass.Int32
+    assert result.items_per_member == 1
+
+    root = _reduce._CubReduceRequest(default, "sum", cutlass.Int32)
+    all_lanes = _reduce._CubReduceRequest(plan, "sum", cutlass.Int32)
+    assert root.symbol_name != all_lanes.symbol_name
+    common = {"cuda/functional", "cuda/std/functional"}
+    assert set(_rendering.bundle_headers([root])) == common | {
+        "cub/warp/warp_reduce.cuh"
+    }
+    assert set(_rendering.bundle_headers([all_lanes])) == common | set(
+        plan.implementation.includes
+    )
+    assert "warp_reduce_broadcast.cuh" not in _rendering.render_bundle_source(
+        [root]
+    )
+    source = _rendering.render_bundle_source([root, all_lanes])
+    assert ("::cub::WarpReduceBroadcast<" in source) is native
+    assert ("warp_shuffle_idx" in source) is not native
+    assert ("warp_reduce_broadcast.cuh" in source) is native
+
+
+def test_block_broadcast_unsupported():
+    with pytest.raises(NotImplementedError, match="broadcast=True"):
+        _plan(this_block(), broadcast=True)
 
 
 @pytest.mark.parametrize(
