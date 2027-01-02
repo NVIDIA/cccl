@@ -142,6 +142,10 @@ int main(int argc, char** argv)
         A(i, j) = Anew(i, j);
       }
 
+      // Wait for all threads to update A (and to read the error) before the
+      // next iteration reads A and resets the error
+      t.sync();
+
       if (iter % 25 == 0 && t.rank() == 0)
       {
         printf("iter %zu : error %e (tol %e)\n", iter, error, tol);
