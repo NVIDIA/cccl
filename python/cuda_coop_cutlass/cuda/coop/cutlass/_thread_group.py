@@ -52,6 +52,9 @@ that the function does not accept.
    * - ``exchange``
      - ``cub::BlockExchange``
      - ``cub::WarpExchange``
+   * - ``bitonic_sort_keys``, ``bitonic_sort_pairs``
+     -
+     - ``cub::detail::WarpBitonicSort``
    * - ``merge_sort_keys``, ``merge_sort_pairs``
      - ``cub::BlockMergeSort``
      - ``cub::WarpMergeSort``
