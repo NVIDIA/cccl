@@ -94,8 +94,8 @@ struct cross_system_assign_host_path
     thrust::detail::it_value_t<Pointer2> copy_dst;
     const cudaError status =
       trivial_copy_from_device(::cuda::std::addressof(copy_dst), raw_pointer_cast(src), 1, stream(system2));
-    *dst = copy_dst; // may convert type
     throw_on_error(status, "__copy:: D->H: failed");
+    *dst = copy_dst; // may convert type
   }
 
   // host -> device copy executed from host
