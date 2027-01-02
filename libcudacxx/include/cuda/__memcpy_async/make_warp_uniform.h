@@ -22,6 +22,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/cstdint>
 
 #include <nv/target>
@@ -32,19 +33,46 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 
-//! Hints to the compiler to move a value that is identical in all threads of the warp into a uniform register.
+//! Tells the compiler that a value is identical across the warp, so that branches and uniform-only instructions
+//! depending on it need no per-lane handling. Whether the value physically sits in a uniform register is the compiler's
+//! choice.
 //!
+//! @pre The warp must be full, i.e. consist of 32 threads.
 //! @pre All threads of the warp must call this function together and pass the same value.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int __make_warp_uniform(int __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90, (return ::__reduce_min_sync(0xFFFFFFFF, __x);), (return __x;));
+  // SM100, SM103 and SM107 reduce with the coupled CREDUX instruction, which is the fastest way there. The other SM90+
+  // architectures only have the slower, decoupled REDUX. On SM110 and SM120 we let each lane vote on its own bit of the
+  // value instead, which relies on the warp being full: the bits of missing lanes would be lost. On SM90 a broadcast
+  // from lane 0 has the lowest latency when all SMs are busy.
+  NV_DISPATCH_TARGET(
+    NV_PROVIDES_SM_120,
+    (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
+    NV_PROVIDES_SM_110,
+    (return static_cast<int>(::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq())));),
+    NV_PROVIDES_SM_100,
+    (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
+    NV_PROVIDES_SM_90,
+    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
+    NV_ANY_TARGET,
+    (return __x;));
 }
 
 //! @copydoc __make_warp_uniform(int)
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::uint32_t
 __make_warp_uniform(::cuda::std::uint32_t __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90, (return ::__reduce_min_sync(0xFFFFFFFF, __x);), (return __x;));
+  NV_DISPATCH_TARGET(
+    NV_PROVIDES_SM_120,
+    (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
+    NV_PROVIDES_SM_110,
+    (return ::__ballot_sync(0xFFFFFFFF, static_cast<int>(__x & ::cuda::ptx::get_sreg_lanemask_eq()));),
+    NV_PROVIDES_SM_100,
+    (return ::__reduce_min_sync(0xFFFFFFFF, __x);),
+    NV_PROVIDES_SM_90,
+    (return ::__shfl_sync(0xFFFFFFFF, __x, 0);),
+    NV_ANY_TARGET,
+    (return __x;));
 }
 
 //! @copydoc __make_warp_uniform(int)
