@@ -70,25 +70,25 @@ int main(int, char**)
   test<__nv_bfloat16, 128>();
 #endif // _CCCL_HAS_NVBF16
 #if _CCCL_HAS_NVFP8_E4M3()
-  test<__nv_fp8_e4m3, 8>();
+  test<__nv_fp8_e4m3, 9>();
 #endif // _CCCL_HAS_NVFP8_E4M3()
 #if _CCCL_HAS_NVFP8_UE5M3()
   test<__nv_fp8_ue5m3, 17>();
 #endif // _CCCL_HAS_NVFP8_UE5M3()
 #if _CCCL_HAS_NVFP8_E5M2()
-  test<__nv_fp8_e5m2, 15>();
+  test<__nv_fp8_e5m2, 16>();
 #endif // _CCCL_HAS_NVFP8_E5M2()
 #if _CCCL_HAS_NVFP8_E8M0()
-  test<__nv_fp8_e8m0, 127>();
+  test<__nv_fp8_e8m0, 128>();
 #endif // _CCCL_HAS_NVFP8_E8M0()
 #if _CCCL_HAS_NVFP6_E2M3()
-  test<__nv_fp6_e2m3, 2>();
+  test<__nv_fp6_e2m3, 3>();
 #endif // _CCCL_HAS_NVFP6_E2M3()
 #if _CCCL_HAS_NVFP6_E3M2()
-  test<__nv_fp6_e3m2, 4>();
+  test<__nv_fp6_e3m2, 5>();
 #endif // _CCCL_HAS_NVFP6_E3M2()
 #if _CCCL_HAS_NVFP4_E2M1()
-  test<__nv_fp4_e2m1, 2>();
+  test<__nv_fp4_e2m1, 3>();
 #endif // _CCCL_HAS_NVFP4_E2M1()
 #if _CCCL_HAS_FLOAT128()
   test<__float128, 16384>();
