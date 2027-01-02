@@ -50,10 +50,10 @@ namespace cuda::experimental::cuco
 //! @brief Device non-owning reference type for `fixed_capacity_map`.
 //!
 //! This lightweight, trivially-copyable reference is intended to be passed by value to device code
-//! for performing insert and lookup operations on the hash map.
+//! for performing insert, lookup, and erase operations on the hash map.
 //!
-//! @note Concurrent modify and lookup on the same map are not supported: lookups perform non-atomic
-//! loads, so a lookup must not run concurrently with an insert (doing so is a data race).
+//! @note Concurrent inserts, concurrent lookups, and concurrent erases are supported separately.
+//! Operations of different kinds must not overlap.
 //! @note cuCollections data structures always place the slot keys on the right-hand side when
 //! invoking the key comparison predicate, i.e., `__pred(__query_key, __slot_key)`.
 //! @note `_ProbingScheme::cg_size` indicates how many threads are used to handle one independent
@@ -518,6 +518,44 @@ public:
     {
       __insert_or_assign<true>(__group, __value);
     }
+  }
+
+  // ===== Erase operations =====
+
+  //! @brief Erases the element whose key is equivalent to `__key`.
+  //!
+  //! @pre `cg_size == 1`, the ref was constructed with an erased key sentinel, and `__key` neither
+  //! equals the empty key sentinel nor is equivalent to the erased key sentinel.
+  //!
+  //! @tparam _ProbeKey Probe key type (defaults to `key_type`)
+  //!
+  //! @param[in] __key The key to erase
+  //!
+  //! @return `true` if this call erased the element, `false` if no equivalent key is present
+  template <class _ProbeKey = key_type>
+  _CCCL_DEVICE_API bool erase(_ProbeKey __key) noexcept
+  {
+    return __impl.erase(__key);
+  }
+
+  //! @brief Cooperative-group variant of `erase`.
+  //!
+  //! @pre The ref was constructed with an erased key sentinel. All threads in `__group` participate
+  //! with the same key, which neither equals the empty key sentinel nor is equivalent to the erased
+  //! key sentinel.
+  //!
+  //! @tparam _ParentCG Parent cooperative group type
+  //! @tparam _ProbeKey Probe key type (defaults to `key_type`)
+  //!
+  //! @param[in] __group The cooperative group used for this operation
+  //! @param[in] __key The key to erase
+  //!
+  //! @return `true` if this call erased the element, `false` if no equivalent key is present
+  template <class _ParentCG, class _ProbeKey = key_type>
+  _CCCL_DEVICE_API bool
+  erase(::cooperative_groups::thread_block_tile<cg_size, _ParentCG> __group, _ProbeKey __key) noexcept
+  {
+    return __impl.erase(__group, __key);
   }
 
   // ===== Lookup operations =====
