@@ -73,6 +73,15 @@ void test_equal(const size_t n)
 }
 DECLARE_VARIABLE_UNITTEST(test_equal);
 
+TEST_CASE("TestEqualDifferentValueTypes", "[equal]")
+{
+  thrust::device_vector<int> a{1, 2, 3, 4};
+  thrust::device_vector<double> b{1.0, 2.0, 3.5, 4.0};
+
+  REQUIRE_FALSE(thrust::equal(a.begin(), a.end(), b.begin()));
+  REQUIRE(thrust::equal(a.begin(), a.begin() + 2, b.begin()));
+}
+
 template <typename InputIterator1, typename InputIterator2>
 bool equal(my_system& system, InputIterator1 /*first*/, InputIterator1, InputIterator2)
 {
