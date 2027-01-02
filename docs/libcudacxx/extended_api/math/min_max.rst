@@ -32,6 +32,7 @@ The result is the same as with :ref:`cuda::minimum and cuda::maximum <libcudacxx
 - ``min``: The smaller of ``a`` and ``b``.
 - ``max``: The larger of ``a`` and ``b``.
 - For floating-point types, if one of the values is NaN, the result is the other value. If both values are NaN, the result is NaN.
+- For ``-0.0`` and ``+0.0`` in either order, ``min`` returns ``-0.0`` and ``max`` returns ``+0.0``.
 
 **Constraints**
 

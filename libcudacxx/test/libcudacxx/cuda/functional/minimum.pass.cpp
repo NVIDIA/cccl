@@ -10,6 +10,7 @@
 
 #include <cuda/functional>
 #include <cuda/std/cassert>
+#include <cuda/std/cmath>
 #include <cuda/type_traits>
 
 #include "cuda_fp_types.h"
@@ -23,19 +24,25 @@ TEST_FUNC constexpr void test_op(const T lhs, const U rhs, const Result expected
     static_assert(noexcept(OpT{}(cuda::std::declval<T>(), cuda::std::declval<U>())), "OpT is not noexcept");
   }
   static_assert(cuda::std::is_same_v<decltype(OpT{}(lhs, rhs)), Result>, "OpT is not the expected type");
-  assert((OpT{}(lhs, rhs) == expected) && (OpT{}(lhs, rhs) == OpT{}(rhs, lhs)));
+  assert(OpT{}(lhs, rhs) == expected);
+  assert(OpT{}(rhs, lhs) == expected);
+  if constexpr (cuda::is_floating_point_v<Result>)
+  {
+    assert(cuda::std::signbit(OpT{}(lhs, rhs)) == cuda::std::signbit(expected));
+    assert(cuda::std::signbit(OpT{}(rhs, lhs)) == cuda::std::signbit(expected));
+  }
 }
 
 template <typename T, typename U, typename Result>
 TEST_FUNC constexpr void test(const T lhs, const U rhs, const Result expected)
 {
+  test_op<cuda::minimum<>>(lhs, rhs, expected);
   if constexpr (cuda::std::is_same_v<T, U> && cuda::std::is_same_v<Result, T>)
   {
     test_op<cuda::minimum<T>>(lhs, rhs, expected);
   }
   else
   {
-    test_op<cuda::minimum<>>(lhs, rhs, expected);
     test_op<cuda::minimum<void>>(lhs, rhs, expected);
   }
 }
@@ -50,6 +57,9 @@ TEST_FUNC constexpr bool test()
   test<float>(1.0f, 2.0f, 1.0f);
   test<double>(1.0, 2.0, 1.0);
 
+  test<float, float, float>(0.0f, -0.0f, -0.0f);
+  test<double, double, double>(0.0, -0.0, -0.0);
+  test<float, double, double>(0.0f, -0.0, -0.0);
   test<float, double, double>(1.0f, 2.0f, 1.0);
 #if _CCCL_HAS_FLOAT128()
   test<__float128, __float128, __float128>(__float128(1.0f), __float128(2.0f), __float128(1.0f));
