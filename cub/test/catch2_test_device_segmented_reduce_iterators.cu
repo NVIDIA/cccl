@@ -5,6 +5,7 @@
 
 #include <cub/device/device_segmented_reduce.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/iterator/transform_iterator.h>
 #include <thrust/memory.h>
 
@@ -29,6 +30,18 @@ DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedReduce::Sum, device_segmented_sum);
 using custom_t           = c2h::custom_type_t<c2h::accumulateable_t, c2h::equal_comparable_t>;
 using iterator_type_list = c2h::type_list<type_pair<custom_t>, type_pair<std::int64_t>>;
 using offsets            = c2h::type_list<std::int32_t, std::uint32_t>;
+
+CUB_TEST("Device segmented sum accepts Thrust iterators for segment offsets", "[segmented][reduce][device]", CUB_SMALL)
+{
+  thrust::device_vector<int> segment_offsets{0, 0, 1, 4, 6};
+  constexpr int num_segments = 4;
+  c2h::device_vector<int> output(num_segments, -1);
+  auto first = segment_offsets.begin();
+  device_segmented_sum(cuda::counting_iterator<int>{1}, output.data(), num_segments, first, first + 1);
+
+  const c2h::host_vector<int> expected{0, 1, 9, 11};
+  REQUIRE(expected == output);
+}
 
 struct segment_value
 {
