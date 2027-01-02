@@ -28,6 +28,7 @@
 #include <cuda/std/__type_traits/common_type.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_signed.h>
+#include <cuda/std/__type_traits/make_nbit_int.h>
 #include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/__type_traits/num_bits.h>
 #include <cuda/std/__utility/cmp.h>
@@ -179,31 +180,42 @@ private:
     _CCCL_ASSERT(__power >= 0, "power must be non-negative");
     _CCCL_ASSERT(__power < 2 * __num_bits, "power must be less than 2 * N");
     _CCCL_ASSERT(__divisor > 0, "divisor must be positive");
-    __unsigned_t __quotient  = 0;
-    __unsigned_t __remainder = 0;
-    // Algorithm: restoring binary division
-    // Reference: https://marz.utk.edu/my-courses/cosc130/lectures/binary-arithmetic/
-    // The dividend 2^power may exceed the range of __unsigned_t. The algorithm processes the dividend bit-by-bit from
-    // MSB to LSB without materializing it.
-    // Since 2^power has exactly one set bit, the loop contributes to 1 only when the current bit index equals __power,
-    // and 0 otherwise.
-    // At each iteration, the remainder is shifted left, the next dividend bit is appended.
-    // If the result is >= __divisor, the divisor is subtracted and 1-bit is recorded in the quotient.
-    for (int __bit = __power; __bit >= 0; --__bit)
+    // Materialize the dividend when a double-width unsigned type is available.
+    if constexpr (__num_bits <= 32 || (__num_bits == 64 && _CCCL_HAS_INT128()))
     {
-      // __carry_flag only matters for unsigned types with large divisors (MSB set: >= 2^(N-1))
-      const bool __carry_flag = (__remainder >> (__num_bits - 1)) != 0; // __remainder / 2^N != 0
-      __remainder <<= 1;
-      __remainder |= (__bit == __power); // append the remainder bit
-      const bool __quotient_bit = __carry_flag || (__remainder >= __divisor);
-      __quotient <<= 1; // shift
-      __quotient |= unsigned{__quotient_bit}; // append the quotient bit
-      if (__quotient_bit)
-      {
-        __remainder -= __divisor;
-      }
+      using __wide_t _CCCL_NODEBUG = ::cuda::std::__make_nbit_uint_t<2 * __num_bits>;
+      const auto __dividend        = __wide_t{1} << __power;
+      const auto __q               = static_cast<__unsigned_t>(__dividend / __divisor);
+      // Only the low bits are needed since the remainder is smaller than the divisor.
+      return {__q, static_cast<__unsigned_t>(__dividend - (__wide_t{__q} * __divisor))};
     }
-    return {__quotient, __remainder};
+    else
+    {
+      __unsigned_t __quotient  = 0;
+      __unsigned_t __remainder = 0;
+      // Algorithm: restoring binary division
+      // Reference: https://marz.utk.edu/my-courses/cosc130/lectures/binary-arithmetic/
+      // The dividend 2^power may exceed the range of __unsigned_t. The algorithm processes the dividend bit-by-bit from
+      // MSB to LSB without materializing it.
+      // Since 2^power has exactly one set bit, the loop contributes to 1 only when the current bit index equals
+      // __power, and 0 otherwise. At each iteration, the remainder is shifted left, the next dividend bit is appended.
+      // If the result is >= __divisor, the divisor is subtracted and 1-bit is recorded in the quotient.
+      for (int __bit = __power; __bit >= 0; --__bit)
+      {
+        // __carry_flag only matters for unsigned types with large divisors (MSB set: >= 2^(N-1))
+        const bool __carry_flag = (__remainder >> (__num_bits - 1)) != 0; // __remainder / 2^N != 0
+        __remainder <<= 1;
+        __remainder |= (__bit == __power); // append the remainder bit
+        const bool __quotient_bit = __carry_flag || (__remainder >= __divisor);
+        __quotient <<= 1; // shift
+        __quotient |= unsigned{__quotient_bit}; // append the quotient bit
+        if (__quotient_bit)
+        {
+          __remainder -= __divisor;
+        }
+      }
+      return {__quotient, __remainder};
+    }
   }
 
   _Tp __divisor             = 1;
