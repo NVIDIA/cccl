@@ -17,6 +17,7 @@ namespace cub
 struct local
 {
   static void call();
+  static void (*pointer)();
 };
 using local_alias = local;
 }
@@ -39,6 +40,7 @@ namespace cub
 void external_aliases()
 {
   other_ns::alias::call();
+  other_ns::alias::pointer();
   // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
   // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
@@ -49,40 +51,14 @@ void external_aliases()
   // CHECK-FIXES-NEXT: Length: 0
   // CHECK-FIXES-NEXT: ReplacementText: '::'
   other_ns::alias_template<int>::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '::'
   other_ns::outer::inner::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '::'
   other_ns::outer::nested::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '::'
 }
 
 void decltype_alias()
 {
   decltype(other_ns::outer{})::inner::call();
+  decltype(other_ns::outer{})::inner::pointer();
   // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
   // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
@@ -94,6 +70,7 @@ namespace detail
 void parent_alias()
 {
   local_alias::call();
+  local_alias::pointer();
   // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
   // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
@@ -118,8 +95,22 @@ struct external
 };
 }
 
+namespace cuda::device
+{
+struct lane_mask
+{
+  static lane_mask all();
+};
+}
+
 namespace cub
 {
+auto local_type_import()
+{
+  using ::cuda::device::lane_mask;
+  return lane_mask::all();
+}
+
 void local_type_alias()
 {
   using traits = ::other_ns::external;
@@ -135,10 +126,6 @@ void local_namespace_alias()
   // CHECK-FIXES: Replacements: []
   // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   local::external::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: Replacements: []
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
 }
 
 // The alias has the same name as a template in the enclosing namespace.

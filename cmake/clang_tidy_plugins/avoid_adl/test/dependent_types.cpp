@@ -19,9 +19,11 @@ struct external
 {
   using nested_type = external;
   static void call();
+  static void (*pointer)();
   template <class U>
   struct rebind
   {
+    using nested_type = external;
     static void call();
   };
 };
@@ -95,6 +97,7 @@ template <class T>
 void external_specializations()
 {
   other_ns::external<T>::call();
+  other_ns::external<T>::pointer();
   // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
   // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
   // CHECK-FIXES: FileOffset: [[#CALL:]]
@@ -105,45 +108,9 @@ void external_specializations()
   // CHECK-FIXES-NEXT: ReplacementText: '::'
   // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   other_ns::external<T>::template rebind<int>::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   other_ns::external<typename T::nested_type>::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   other_ns::external<typename T::nested_type>::template rebind<int>::nested_type::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   other_ns::external<local<T>>::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   ::other_ns::external<T>::call();
   ::other_ns::external<T>::template rebind<int>::call();
 }

@@ -31,6 +31,7 @@ inline namespace abi
 struct inline_type
 {
   static void call();
+  static void (*pointer)();
 };
 inline namespace version
 {
@@ -45,15 +46,6 @@ void nested_inline()
   inline_type::call();
   inline_template<int>::call();
   other_ns::external::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
 }
 }
 }
@@ -76,6 +68,7 @@ namespace detail
 void ordinary_boundary()
 {
   inline_type::call();
+  inline_type::pointer();
   // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
   // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
   // CHECK-FIXES: FileOffset: [[#CALL:]]
@@ -86,21 +79,13 @@ void ordinary_boundary()
   // CHECK-FIXES-NEXT: ReplacementText: '_CUB::'
   // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
   outer_type::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '_CUB::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
 }
 inline namespace detail_abi
 {
 void boundary_below_inline()
 {
   inline_type::call();
+  inline_type::pointer();
   // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
   // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
   // CHECK-FIXES: FileOffset: [[#CALL:]]
@@ -178,15 +163,6 @@ void operations()
   outer_type::call();
   inline_type::call();
   other_ns::external::call();
-  // CHECK-MESSAGES: :[[@LINE-1]]:{{[0-9]+}}: warning: {{.*}} [cccl-avoid-adl]
-  // CHECK-FIXES-LABEL: - DiagnosticName: cccl-avoid-adl
-  // CHECK-FIXES: FileOffset: [[#CALL:]]
-  // CHECK-FIXES: Replacements:
-  // CHECK-FIXES-NEXT: - FilePath:
-  // CHECK-FIXES-NEXT: Offset: [[#CALL]]
-  // CHECK-FIXES-NEXT: Length: 0
-  // CHECK-FIXES-NEXT: ReplacementText: '::'
-  // CHECK-MESSAGES-NOT: {{:[0-9]+:[0-9]+: warning:}}
 }
 }
 void operations()
