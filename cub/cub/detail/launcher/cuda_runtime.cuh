@@ -102,7 +102,7 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
   template <class K, class... Args>
   cudaError_t _CCCL_HOST_API doit_host(K k, Args const&... args) const
   {
-    if (const auto error = CubDebug(check_streams_device_is_current(stream)))
+    if (const auto error = CubDebug(_CUB::detail::check_streams_device_is_current(stream)))
     {
       return error;
     }
@@ -158,14 +158,14 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
 #  if _CCCL_COMPILER(MSVC) && _CCCL_CUDACC_BELOW(12, 3)
       cudaLaunchKernelEx_MSVC_workaround(&config, k, args...);
 #  else
-      cudaLaunchKernelEx(&config, k, args...);
+      ::cudaLaunchKernelEx(&config, k, args...);
 #  endif
     }
     else
     {
       k<<<grid, block, shared_mem, stream>>>(args...);
     }
-    return cudaPeekAtLastError();
+    return ::cudaPeekAtLastError();
   }
 #endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
@@ -218,7 +218,7 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
       return cudaErrorNotSupported;
     }
     const size_t size  = argument_pack_size(0, args...);
-    void* param_buffer = cudaGetParameterBuffer(64, size);
+    void* param_buffer = ::cudaGetParameterBuffer(64, size);
     fill_arguments(static_cast<char*>(param_buffer), 0, args...);
     return launch_device(k, param_buffer);
   }
@@ -226,7 +226,7 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
   template <class K>
   cudaError_t _CCCL_DEVICE_API launch_device(K k, void* buffer) const
   {
-    return cudaLaunchDevice((void*) k, buffer, dim3(grid), dim3(block), shared_mem, stream);
+    return ::cudaLaunchDevice((void*) k, buffer, dim3(grid), dim3(block), shared_mem, stream);
   }
 #else
   template <class K, class... Args>

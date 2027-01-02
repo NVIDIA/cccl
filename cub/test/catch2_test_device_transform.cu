@@ -12,6 +12,7 @@
 #include <cub/device/dispatch/tuning/tuning_transform.cuh> // IWYU pragma: keep
 #include <cub/iterator/cache_modified_output_iterator.cuh>
 #include <cub/thread/thread_store.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/device_ptr.h>
 #include <thrust/device_vector.h>

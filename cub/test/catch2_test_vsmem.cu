@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
-#include <thrust/detail/config.h>
-
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_store.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_device.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_type.cuh>
 #include <cub/util_vsmem.cuh>
 

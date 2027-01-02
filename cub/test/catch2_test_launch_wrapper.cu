@@ -7,6 +7,7 @@ struct stream_registry_factory_t;
 
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cccl_config>
 #include <cuda/__functional/call_or.h>

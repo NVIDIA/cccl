@@ -6,6 +6,7 @@
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/util_device.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/devices>
 #include <cuda/std/algorithm>
