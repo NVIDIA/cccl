@@ -44,6 +44,8 @@ TEST_FUNC constexpr bool is_commutative_and_associative()
 template <class T>
 TEST_FUNC constexpr void test_associative_commutative_integral()
 {
+  static_assert(!cuda::is_pseudo_associative_v<cuda::std::plus<T>, T>);
+  static_assert(!cuda::is_pseudo_associative_v<cuda::std::multiplies<>, T>);
   static_assert(is_commutative_and_associative<cuda::std::plus, T>());
   static_assert(is_commutative_and_associative<cuda::std::multiplies, T>());
   static_assert(!is_commutative<cuda::std::minus, T>() && !is_associative<cuda::std::minus, T>());
@@ -79,9 +81,27 @@ TEST_FUNC constexpr void test_associative_commutative_integral()
 //----------------------------------------------------------------------------------------------------------------------
 // floating-point
 
+template <template <class...> class Op, class T>
+TEST_FUNC constexpr void test_pseudo_associative()
+{
+  static_assert(cuda::is_pseudo_associative_v<Op<T>, T>);
+  static_assert(cuda::is_pseudo_associative_v<Op<>, T>);
+  static_assert(cuda::is_pseudo_associative_v<Op<T>, const T>);
+  static_assert(cuda::is_pseudo_associative_v<Op<T>, volatile T>);
+  static_assert(cuda::is_pseudo_associative_v<Op<T>, const volatile T>);
+  static_assert(cuda::is_pseudo_associative_v<Op<>, const volatile T>);
+  static_assert(!cuda::is_pseudo_associative_v<Op<int>, T>);
+}
+
 template <class T>
 TEST_FUNC constexpr void test_associative_commutative_floating_point()
 {
+  test_pseudo_associative<cuda::std::plus, T>();
+  test_pseudo_associative<cuda::std::multiplies, T>();
+  static_assert(!cuda::is_pseudo_associative_v<cuda::std::minus<>, T>);
+  static_assert(!cuda::is_pseudo_associative_v<cuda::std::divides<T>, T>);
+  static_assert(!cuda::is_pseudo_associative_v<cuda::minimum<T>, T>);
+  static_assert(!cuda::is_pseudo_associative_v<cuda::maximum<>, T>);
   static_assert(is_commutative<cuda::std::plus, T>() && !is_associative<cuda::std::plus, T>());
   static_assert(is_commutative<cuda::std::multiplies, T>() && !is_associative<cuda::std::multiplies, T>());
   static_assert(!is_commutative<cuda::std::minus, T>() && !is_associative<cuda::std::minus, T>());

@@ -38,6 +38,8 @@ template <class T>
 TEST_FUNC void test_finite_type(unsigned char upper_bits, unsigned char lower_bits)
 {
   static_assert(cuda::is_floating_point_v<T>);
+  static_assert(cuda::is_pseudo_associative_v<cuda::std::plus<>, T>);
+  static_assert(cuda::is_pseudo_associative_v<cuda::std::multiplies<T>, T>);
   static_assert(!cuda::std::numeric_limits<T>::has_infinity);
 
   test_elements<cuda::minimum<>, T>(upper_bits, lower_bits);
