@@ -41,10 +41,12 @@ jobs:
     steps:
       - name: Generate token
         id: generate_token
-        uses: tibdex/github-app-token@v1.8.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
         with:
-          app_id: ${{ secrets.CCCL_AUTH_APP_ID }}
-          private_key: ${{ secrets.CCCL_AUTH_APP_PEM }}
+          # CCCL_AUTH_APP_ID holds the App ID, which GitHub accepts in place of the client ID.
+          client-id: ${{ secrets.CCCL_AUTH_APP_ID }}
+          private-key: ${{ secrets.CCCL_AUTH_APP_PEM }}
+          owner: ${{ github.repository_owner }}
 
       - name: Get PR Project ID
         id: get_pr_id
