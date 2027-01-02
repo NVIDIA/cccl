@@ -20,6 +20,7 @@
 #include <thrust/sequence.h>
 
 #include <cuda/functional>
+#include <cuda/iterator>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
 #include <cuda/std/algorithm>
@@ -68,6 +69,7 @@ void test_replace_copy(const Policy& policy,
     const auto res = cuda::std::replace_copy(
       policy, input.begin(), input.end(), output.begin(), static_cast<T>(42), static_cast<T>(1337));
     CHECK(cuda::std::none_of(policy, output.begin(), output.end(), not_42));
+    CHECK(cuda::std::equal(policy, output.begin(), output.begin() + 42, input.begin()));
     CHECK(res == output.end());
   }
 
@@ -97,6 +99,12 @@ void test_replace_copy(const Policy& policy,
       static_cast<T>(1337));
     CHECK(cuda::std::none_of(policy, output.begin(), output.end(), not_42));
     CHECK(res == random_access_iterator{raw_pointer_out + size});
+  }
+
+  { // output iterator with value_type void
+    const auto res = cuda::std::replace_copy(
+      policy, input.begin(), input.end(), cuda::discard_iterator{}, static_cast<T>(42), static_cast<T>(1337));
+    CHECK(res == cuda::discard_iterator{size});
   }
 
   cuda::std::fill(policy, output.begin(), output.end(), static_cast<T>(0));
