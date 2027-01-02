@@ -1220,6 +1220,14 @@ private:
     // below.
     if (cc >= ::cuda::compute_capability{10, 0} && cc < ::cuda::compute_capability{11, 0})
     {
+      if (key_size == 1 && accum_size == 1)
+      {
+        return __make_thrust_policy(11, BLOCK_LOAD_DIRECT, LOAD_LDG);
+      }
+      if (key_size == 1 && accum_size == 2)
+      {
+        return __make_thrust_policy(12, BLOCK_LOAD_DIRECT, LOAD_LDG);
+      }
       if (key_size == 8 && accum_size == 1)
       {
         return __make_thrust_policy(9, BLOCK_LOAD_WARP_TRANSPOSE, LOAD_LDG);
