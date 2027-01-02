@@ -224,12 +224,17 @@ struct policy_selector_from_types
     // Like the SM 100 keys table, measured under the non-deterministic requirement only.
     const bool has_sm103_keys_tuning = !deterministic && ::cuda::std::is_same_v<ValueT, NullType> && sizeof(KeyT) == 4
                                     && cc == ::cuda::compute_capability{10, 3};
+    // Measured on SM 120 with an explicit index preference, not just a deterministic result set.
+    const bool has_sm120_pairs_tuning =
+      TieBreak != ::cuda::execution::tie_break::__tie_break_t::__unspecified && ::cuda::std::is_same_v<KeyT, float>
+      && ::cuda::std::is_same_v<ValueT, ::cuda::std::int32_t> && cc == ::cuda::compute_capability{12, 0};
     const auto cluster =
       has_sm100_pairs_tuning   ? _CUB::detail::batched_topk::make_sm100_pairs_cluster_policy(StaticMaxSegSize, MaxK)
       : has_sm100_keys_tuning  ? _CUB::detail::batched_topk::make_sm100_keys_cluster_policy(StaticMaxSegSize, MaxK)
       : has_sm103_pairs_tuning ? _CUB::detail::batched_topk::make_sm103_pairs_cluster_policy(StaticMaxSegSize, MaxK)
-      : has_sm103_keys_tuning
-        ? _CUB::detail::batched_topk::make_sm103_keys_cluster_policy(StaticMaxSegSize, MaxK)
+      : has_sm103_keys_tuning  ? _CUB::detail::batched_topk::make_sm103_keys_cluster_policy(StaticMaxSegSize, MaxK)
+      : has_sm120_pairs_tuning
+        ? _CUB::detail::batched_topk::make_sm120_pairs_cluster_policy(StaticMaxSegSize, MaxK)
         : _CUB::detail::batched_topk::make_cluster_policy();
     return topk_policy{backend, baseline_policy, cluster};
   }

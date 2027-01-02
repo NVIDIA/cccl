@@ -1999,6 +1999,33 @@ static_assert(_CUB::detail::batched_topk::is_valid_cluster_policy(
 static_assert(_CUB::detail::batched_topk::is_valid_cluster_policy(
   _CUB::detail::batched_topk::make_sm103_keys_cluster_policy(262144, 1024)));
 
+// SM 120 F32/I32 pairs with either index preference, measured on an RTX 5060 Laptop GPU.
+// As in the SM 100 table, dispatch on the static upper bounds, not the individual segment lengths.
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto
+make_sm120_pairs_cluster_policy(::cuda::std::int64_t static_max_segment_size, ::cuda::std::int64_t max_k)
+  -> cluster_topk_policy
+{
+  auto policy = _CUB::detail::batched_topk::make_cluster_policy();
+  if (static_max_segment_size < 128 * 1024 || static_max_segment_size > 1024 * 1024 || max_k < 512 || max_k > 2048)
+  {
+    return policy;
+  }
+
+  // A smaller final-filter tile reduces register pressure. Larger chunks cut down on streaming iterations,
+  // but at 512 Ki they regress tie-heavy inputs with k = 1024 and a preference for larger indices.
+  policy.tie_break_items_per_thread = 4;
+  if (static_max_segment_size >= 768 * 1024)
+  {
+    policy.chunk_bytes = 32 * 1024;
+  }
+  return policy;
+}
+
+static_assert(_CUB::detail::batched_topk::is_valid_cluster_policy(
+  _CUB::detail::batched_topk::make_sm120_pairs_cluster_policy(131072, 512)));
+static_assert(_CUB::detail::batched_topk::is_valid_cluster_policy(
+  _CUB::detail::batched_topk::make_sm120_pairs_cluster_policy(1048576, 2048)));
+
 // -----------------------------------------------------------------------------
 // Backend selection
 // -----------------------------------------------------------------------------
