@@ -59,11 +59,18 @@ struct _IterOps<_RangeAlgPolicy>
 
   static constexpr auto advance      = ::cuda::std::ranges::advance;
   static constexpr auto distance     = ::cuda::std::ranges::distance;
-  static constexpr auto __iter_move  = ::cuda::std::ranges::iter_move;
   static constexpr auto iter_swap    = ::cuda::std::ranges::iter_swap;
   static constexpr auto next         = ::cuda::std::ranges::next;
   static constexpr auto prev         = ::cuda::std::ranges::prev;
   static constexpr auto __advance_to = ::cuda::std::ranges::advance;
+
+  // Call the CPO directly: a static constexpr copy is a host variable in device code.
+  template <class _Iter>
+  _CCCL_API static constexpr decltype(auto)
+  __iter_move(_Iter&& __it) noexcept(noexcept(::cuda::std::ranges::iter_move(::cuda::std::forward<_Iter>(__it))))
+  {
+    return ::cuda::std::ranges::iter_move(::cuda::std::forward<_Iter>(__it));
+  }
 };
 
 struct _ClassicAlgPolicy

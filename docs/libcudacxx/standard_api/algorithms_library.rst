@@ -28,7 +28,10 @@ Extensions
 Restrictions
 ------------
 
-  - Algorithms in namespace `ranges` are not yet supported.
+  - Only a subset of the algorithms in ``cuda::std::ranges`` is available.
+    This includes ``shift_left`` and ``shift_right``, which take either a range or an iterator and sentinel,
+    followed by the shift count. They return the subrange of retained elements, or ``cuda::std::ranges::dangling``
+    for a non-borrowed range.
   - Some sorting algorithms are not yet supported:
 
     * ``inplace_merge``
