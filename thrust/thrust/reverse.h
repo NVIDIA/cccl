@@ -57,7 +57,7 @@ THRUST_NAMESPACE_BEGIN
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/reverse
  *  \see \p reverse_copy
- *  \see \p reverse_iterator
+ *  \see https://en.cppreference.com/w/cpp/iterator/reverse_iterator
  *
  *  \verbatim embed:rst:leading-asterisk
  *     .. versionadded:: 2.2.0
@@ -94,7 +94,7 @@ _CCCL_HOST_DEVICE_API void reverse(const thrust::detail::execution_policy_base<D
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/reverse
  *  \see \p reverse_copy
- *  \see \p reverse_iterator
+ *  \see https://en.cppreference.com/w/cpp/iterator/reverse_iterator
  *
  *  \verbatim embed:rst:leading-asterisk
  *     .. versionadded:: 2.2.0
@@ -148,7 +148,7 @@ _CCCL_HOST_API void reverse(BidirectionalIterator first, BidirectionalIterator l
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/reverse_copy
  *  \see \p reverse
- *  \see \p reverse_iterator
+ *  \see https://en.cppreference.com/w/cpp/iterator/reverse_iterator
  *
  *  \verbatim embed:rst:leading-asterisk
  *     .. versionadded:: 2.2.0
@@ -200,7 +200,7 @@ _CCCL_HOST_DEVICE_API OutputIterator reverse_copy(
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/reverse_copy
  *  \see \p reverse
- *  \see \p reverse_iterator
+ *  \see https://en.cppreference.com/w/cpp/iterator/reverse_iterator
  *
  *  \verbatim embed:rst:leading-asterisk
  *     .. versionadded:: 2.2.0

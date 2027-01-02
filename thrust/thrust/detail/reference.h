@@ -113,9 +113,9 @@ public:
 
   /*! Construct a \p reference that refers to an object pointed to by the given
    *  \p pointer. After this \p reference is constructed, it shall refer to the
-   *  object pointed to by \p ptr.
+   *  object pointed to by \p p.
    *
-   *  \param ptr A \p pointer to construct from.
+   *  \param p A \p pointer to construct from.
    */
   _CCCL_HOST_DEVICE_API explicit reference(pointer const& p)
       : ptr(p)
@@ -549,9 +549,9 @@ public:
 
   /*! Construct a \p tagged_reference that refers to an object pointed to by
    *  the given \p pointer. After this \p tagged_reference is constructed, it
-   *  shall refer to the object pointed to by \p ptr.
+   *  shall refer to the object pointed to by \p p.
    *
-   *  \param ptr A \p pointer to construct from.
+   *  \param p A \p pointer to construct from.
    */
   _CCCL_HOST_DEVICE_API explicit tagged_reference(pointer const& p)
       : base_type(p)

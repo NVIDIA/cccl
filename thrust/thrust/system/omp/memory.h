@@ -60,7 +60,7 @@ void free_workaround(Tag t, pointer<void> ptr)
  *  \note The <tt>omp::pointer<void></tt> returned by this function must be
  *        deallocated with \p omp::free.
  *  \see omp::free
- *  \see std::malloc
+ *  \see https://en.cppreference.com/w/cpp/memory/c/malloc
  */
 inline pointer<void> malloc(std::size_t n)
 {
@@ -80,7 +80,7 @@ inline pointer<void> malloc(std::size_t n)
  *  \note The <tt>omp::pointer<T></tt> returned by this function must be
  *        deallocated with \p omp::free.
  *  \see omp::free
- *  \see std::malloc
+ *  \see https://en.cppreference.com/w/cpp/memory/c/malloc
  */
 template <typename T>
 inline pointer<T> malloc(std::size_t n)
@@ -93,7 +93,7 @@ inline pointer<T> malloc(std::size_t n)
  *  \param ptr A <tt>omp::pointer<void></tt> pointing to the beginning of an area
  *         of memory previously allocated with <tt>omp::malloc</tt>.
  *  \see omp::malloc
- *  \see std::free
+ *  \see https://en.cppreference.com/w/cpp/memory/c/free
  */
 inline void free(pointer<void> ptr)
 {

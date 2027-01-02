@@ -90,7 +90,7 @@ THRUST_NAMESPACE_BEGIN
  *  \endcode
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_difference
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference
@@ -167,7 +167,7 @@ _CCCL_HOST_DEVICE_API OutputIterator set_difference(
  *  \endcode
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_difference
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference
@@ -241,7 +241,7 @@ _CCCL_HOST_API OutputIterator set_difference(
  *  \endcode
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_difference
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference
@@ -319,7 +319,7 @@ _CCCL_HOST_DEVICE_API OutputIterator set_difference(
  *  \endcode
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_difference
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference
@@ -409,7 +409,7 @@ _CCCL_HOST_API OutputIterator set_difference(
  *  \endcode
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_intersection
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference
@@ -493,7 +493,7 @@ _CCCL_HOST_DEVICE_API OutputIterator set_intersection(
  *  \endcode
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_intersection
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference
@@ -579,7 +579,7 @@ _CCCL_HOST_API OutputIterator set_intersection(
  *  \endcode
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_intersection
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference
@@ -668,7 +668,7 @@ _CCCL_HOST_DEVICE_API OutputIterator set_intersection(
  *  \endcode
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_intersection
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference
@@ -755,7 +755,7 @@ _CCCL_HOST_API OutputIterator set_intersection(
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_symmetric_difference
  *  \see \p merge
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_difference
  *  \see \p set_union
  *  \see \p set_intersection
@@ -836,7 +836,7 @@ _CCCL_HOST_DEVICE_API OutputIterator set_symmetric_difference(
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_symmetric_difference
  *  \see \p merge
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_difference
  *  \see \p set_union
  *  \see \p set_intersection
@@ -919,7 +919,7 @@ _CCCL_HOST_API OutputIterator set_symmetric_difference(
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_symmetric_difference
  *  \see \p merge
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_difference
  *  \see \p set_union
  *  \see \p set_intersection
@@ -1006,7 +1006,7 @@ _CCCL_HOST_DEVICE_API OutputIterator set_symmetric_difference(
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_symmetric_difference
  *  \see \p merge
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_difference
  *  \see \p set_union
  *  \see \p set_intersection
@@ -1091,7 +1091,7 @@ _CCCL_HOST_API OutputIterator set_symmetric_difference(
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_union
  *  \see \p merge
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference
@@ -1170,7 +1170,7 @@ _CCCL_HOST_DEVICE_API OutputIterator set_union(
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_union
  *  \see \p merge
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference
@@ -1246,7 +1246,7 @@ _CCCL_HOST_API OutputIterator set_union(
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_union
  *  \see \p merge
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference
@@ -1326,7 +1326,7 @@ _CCCL_HOST_DEVICE_API OutputIterator set_union(
  *
  *  \see https://en.cppreference.com/w/cpp/algorithm/set_union
  *  \see \p merge
- *  \see \p includes
+ *  \see https://en.cppreference.com/w/cpp/algorithm/includes
  *  \see \p set_union
  *  \see \p set_intersection
  *  \see \p set_symmetric_difference

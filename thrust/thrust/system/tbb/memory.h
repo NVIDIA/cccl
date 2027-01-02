@@ -59,7 +59,7 @@ _CCCL_HOST_API void free_workaround(Tag t, pointer<void> ptr)
  *  \note The <tt>tbb::pointer<void></tt> returned by this function must be
  *        deallocated with \p tbb::free.
  *  \see tbb::free
- *  \see std::malloc
+ *  \see https://en.cppreference.com/w/cpp/memory/c/malloc
  */
 _CCCL_HOST_API inline pointer<void> malloc(std::size_t n)
 {
@@ -79,7 +79,7 @@ _CCCL_HOST_API inline pointer<void> malloc(std::size_t n)
  *  \note The <tt>tbb::pointer<T></tt> returned by this function must be
  *        deallocated with \p tbb::free.
  *  \see tbb::free
- *  \see std::malloc
+ *  \see https://en.cppreference.com/w/cpp/memory/c/malloc
  */
 template <typename T>
 _CCCL_HOST_API inline pointer<T> malloc(std::size_t n)
@@ -92,7 +92,7 @@ _CCCL_HOST_API inline pointer<T> malloc(std::size_t n)
  *  \param ptr A <tt>tbb::pointer<void></tt> pointing to the beginning of an area
  *         of memory previously allocated with <tt>tbb::malloc</tt>.
  *  \see tbb::malloc
- *  \see std::free
+ *  \see https://en.cppreference.com/w/cpp/memory/c/free
  */
 _CCCL_HOST_API inline void free(pointer<void> ptr)
 {

@@ -611,7 +611,6 @@ _CCCL_HOST_API void reduce_into(InputIterator first, InputIterator last, OutputI
  *  \param output The location the reduction will be written to.
  *  \param init The initial value.
  *  \param binary_op The binary function used to 'sum' values.
- *  \return The result of the reduction.
  *
  *  \tparam DerivedPolicy The name of the derived execution policy.
  *  \tparam InputIterator is a model of <a href="https://en.cppreference.com/w/cpp/iterator/input_iterator">Input
@@ -643,7 +642,6 @@ _CCCL_HOST_API void reduce_into(InputIterator first, InputIterator last, OutputI
  *  \see https://en.cppreference.com/w/cpp/algorithm/accumulate
  *  \see reduce
  *  \see transform_reduce
- *  \see transform_reduce_into
  *
  *  \verbatim embed:rst:leading-asterisk
  *     .. versionadded:: 3.2.0
@@ -679,7 +677,6 @@ _CCCL_HOST_DEVICE_API void reduce_into(
  *  \param output An output iterator to write the result to.
  *  \param init The initial value.
  *  \param binary_op The binary function used to 'sum' values.
- *  \return The result of the reduction.
  *
  *  \tparam InputIterator is a model of <a href="https://en.cppreference.com/w/cpp/iterator/input_iterator">Input
  * Iterator</a> and \c InputIterator's \c value_type is convertible to \c T.
@@ -708,7 +705,6 @@ _CCCL_HOST_DEVICE_API void reduce_into(
  *  \see https://en.cppreference.com/w/cpp/algorithm/accumulate
  *  \see reduce
  *  \see transform_reduce
- *  \see transform_reduce_into
  *
  *  \verbatim embed:rst:leading-asterisk
  *     .. versionadded:: 3.2.0

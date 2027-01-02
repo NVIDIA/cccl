@@ -55,8 +55,8 @@ struct proclaim_contiguous_iterator : ::cuda::std::false_type
  *  <a href="https://en.cppreference.com/w/cpp/named_req/ContiguousIterator">ContiguousIterator</a>
  *  by specializing \c proclaim_contiguous_iterator.
  *
- * \see is_contiguous_iterator
- * \see proclaim_contiguous_iterator
+ * \see thrust::is_contiguous_iterator
+ * \see thrust::proclaim_contiguous_iterator
  */
 #define THRUST_PROCLAIM_CONTIGUOUS_ITERATOR(Iterator)                    \
   THRUST_NAMESPACE_BEGIN                                                 \

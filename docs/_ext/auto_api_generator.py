@@ -255,6 +255,15 @@ def extract_doxygen_items(xml_dir, project_name):
             name = compound.find("name").text
             if (
                 name in ["cub", "thrust", "cuda"]
+                or (
+                    project_name == "thrust"
+                    and name
+                    in (
+                        "thrust::system::cpp",
+                        "thrust::system::omp",
+                        "thrust::system::tbb",
+                    )
+                )
                 or name.startswith("cuda::experimental")
                 or (project_name == "libcudacxx" and name.startswith("cuda::"))
             ):
@@ -349,10 +358,17 @@ def extract_doxygen_items(xml_dir, project_name):
 
                 items["typedefs"].append((qualified_name, typedef_refid))
 
-        # Extract documented macros from file compounds. Doxygen records macros as
-        # file-level "define" members, not namespace members.
+        # Doxygen puts grouped Thrust macros in the group XML. The file XML
+        # contains only a reference to the definition in that case.
         seen_macros = set()
-        for compound in root.findall('.//compound[@kind="file"]'):
+        macro_compounds = root.findall('.//compound[@kind="file"]')
+        if project_name == "thrust":
+            macro_compounds.extend(
+                group
+                for group in root.findall('.//compound[@kind="group"]')
+                if group.find('member[@kind="define"]') is not None
+            )
+        for compound in macro_compounds:
             refid = compound.get("refid")
             if not refid:
                 continue
@@ -391,6 +407,7 @@ def extract_doxygen_items(xml_dir, project_name):
                 logger.debug(f"Failed to parse macros from {file_xml_file}: {e}")
 
         # Extract functions, typedefs, enums, and variables from namespaces
+        grouped_typedefs = set(items["typedefs"])
         for namespace_compound in namespace_compounds:
             namespace_name = namespace_compound.find("name").text
 
@@ -441,7 +458,8 @@ def extract_doxygen_items(xml_dir, project_name):
                     full_name = f"{namespace_name}::{name}"
                 else:
                     full_name = name
-                items["typedefs"].append((full_name, refid))
+                if (full_name, refid) not in grouped_typedefs:
+                    items["typedefs"].append((full_name, refid))
 
             for member in namespace_compound.findall('member[@kind="enum"]'):
                 name = member.find("name").text
@@ -794,7 +812,16 @@ def generate_member_api_page(
     content.append("=" * (len(qualified_name) + 4))
     content.append("")
 
-    if member_type == "function" and project_name == "libcudacxx" and overload_refids:
+    # The typed and untyped Thrust backend malloc overloads have identical parameters.
+    # Use their distinct Doxygen IDs so that both can serve as link targets.
+    if (
+        member_type == "function"
+        and overload_refids
+        and (
+            project_name == "libcudacxx"
+            or qualified_name.startswith("thrust::system::")
+        )
+    ):
         for member_id in overload_refids:
             content.extend(
                 [
