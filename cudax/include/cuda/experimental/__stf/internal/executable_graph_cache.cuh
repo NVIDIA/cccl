@@ -182,7 +182,9 @@ public:
     for (auto it = range.first; it != range.second; ++it)
     {
       auto& e = it->second;
-      if (reserved::try_updating_executable_graph(*e.exec_g, g))
+      // Updating changes future launches through every copy of this handle.
+      // Reuse it only after all contexts and callers have released it.
+      if (e.exec_g.use_count() == 1 && reserved::try_updating_executable_graph(*e.exec_g, g))
       {
         // update the last use index for the LRU algorithm
         e.lru_refresh();
