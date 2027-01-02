@@ -112,6 +112,7 @@ CUB_TEST("DeviceSegmentedReduce handles INT32_MAX segments with a non-power-of-t
         op_t{},
         value_t{0},
         max_segment_size,
+        false, // offsets_csr
         nullptr,
         non_power_of_two_policy_selector{}));
     c2h::device_vector<::cuda::std::uint8_t> temp(temp_size, thrust::no_init);
@@ -128,6 +129,7 @@ CUB_TEST("DeviceSegmentedReduce handles INT32_MAX segments with a non-power-of-t
         op_t{},
         value_t{0},
         max_segment_size,
+        false, // offsets_csr
         nullptr,
         non_power_of_two_policy_selector{}));
     REQUIRE(cudaSuccess == cudaDeviceSynchronize());
