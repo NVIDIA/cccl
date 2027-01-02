@@ -219,6 +219,33 @@ C2H_TEST("graph_buffer from initializer_list", "[graph][graph_buffer]")
   REQUIRE(result[3] == 40);
 }
 
+C2H_TEST("make_buffer factory with initializer_list", "[graph][graph_buffer]")
+{
+  const cudax::stream s{cuda::device_ref{0}};
+
+  cudax::graph_builder g;
+  cudax::path_builder pb = cudax::start_path(g);
+
+  const cudax::graph_memory_resource mr{cuda::device_ref{0}};
+  auto buf = cudax::make_buffer<int>(pb, mr, {10, 20, 30, 40});
+
+  REQUIRE(buf.size() == 4);
+
+  const pinned_array<int> result{4};
+  cudax::copy_bytes(pb, buf, cuda::std::span<int>{result.get(), 4});
+
+  buf.destroy(pb);
+
+  auto exec = g.instantiate();
+  exec.launch(s);
+  s.sync();
+
+  REQUIRE(result[0] == 10);
+  REQUIRE(result[1] == 20);
+  REQUIRE(result[2] == 30);
+  REQUIRE(result[3] == 40);
+}
+
 C2H_TEST("make_buffer factory with no_init", "[graph][graph_buffer]")
 {
   const cudax::stream s{cuda::device_ref{0}};
