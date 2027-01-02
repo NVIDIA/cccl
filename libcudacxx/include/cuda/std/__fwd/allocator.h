@@ -31,6 +31,9 @@ _CCCL_BEGIN_NAMESPACE_STD
 template <class _Tp>
 class allocator;
 
+template <class _Alloc>
+struct allocator_traits;
+
 _CCCL_END_NAMESPACE_STD
 #endif // _CCCL_HAS_HOST_STD_LIB()
 
