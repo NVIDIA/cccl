@@ -105,7 +105,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void
 squadDispatch(SpecialRegisters sr, const SquadDesc (&squads)[NumSquads], F f, int warpIdxStart = 0)
 {
   static_assert(NumSquads > 0);
-  if (NumSquads == 1)
+  if constexpr (NumSquads == 1)
   {
     // Leaf
     SquadDesc squad = squads[0];
@@ -127,15 +127,12 @@ squadDispatch(SpecialRegisters sr, const SquadDesc (&squads)[NumSquads], F f, in
     }
     if (sr.warpIdx < static_cast<unsigned>(warpIdxStartMid))
     {
-      if constexpr (0 < mid)
+      SquadDesc squadsLeft[mid];
+      for (int gi = 0; gi < mid; ++gi)
       {
-        SquadDesc squadsLeft[mid];
-        for (int gi = 0; gi < mid; ++gi)
-        {
-          squadsLeft[gi] = squads[gi];
-        }
-        _CUB::detail::warpspeed::squadDispatch(sr, squadsLeft, f, warpIdxStart);
+        squadsLeft[gi] = squads[gi];
       }
+      _CUB::detail::warpspeed::squadDispatch(sr, squadsLeft, f, warpIdxStart);
     }
     else
     {
