@@ -20,6 +20,24 @@ See the documentation of the standard headers `\<iterator\> <https://en.cpprefer
      - Range related concepts and machinery such as ``cuda::std::ranges::forward_range`` and ``cuda::std::ranges::subrange``
      - CCCL 2.4.0 / CUDA 12.5
 
+Caching computed values
+-----------------------
+
+Place ``cuda::std::views::cache_latest`` between ``transform`` and ``filter`` to reuse the
+result of a transformation when a filter accepts it. The view is single-pass. Advancing
+the iterator clears the cache and destroys any value stored there.
+
+.. code:: cpp
+
+   #include <cuda/std/ranges>
+
+   int values[] = {1, 2, 3};
+   auto squares = values
+                | cuda::std::views::transform([](int x) { return x * x; })
+                | cuda::std::views::cache_latest
+                | cuda::std::views::filter([](int x) { return x > 1; });
+   // Iterating over squares yields 4 and 9, computing each square only once.
+
 Extensions
 ----------
 
@@ -42,5 +60,4 @@ Restrictions
 Omissions
 ---------
 
--  Range based algorithms have *not* been implemented
--  Views have *not* been implemented
+-  Support for range-based algorithms and views is partial.
