@@ -25,11 +25,10 @@ from cuda.coop.cutlass._planning import (
 from .._compiler import _rendering, _state, _types
 from .._compiler._launch import current_kernel_launch_facts
 from .._compiler._types import provider_ffi
-from .._thread_group import ThreadGroup
+from .._thread_group import _LEVEL_ORDER, ThreadGroup
 from .._validation import _is_dtype_selector
 
 _SCOPE = "cuda.coop.cutlass"
-_LEVEL_ORDER = {"thread": 0, "warp": 1, "block": 2, "cluster": 3, "grid": 4}
 _QUERY_OPS = frozenset({"rank", "count"})
 _SYNC_OPS = frozenset({"sync", "sync_aligned"})
 

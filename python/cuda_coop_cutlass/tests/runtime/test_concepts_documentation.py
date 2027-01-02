@@ -203,7 +203,7 @@ def group_queries(destination: cute.Pointer):
     block_index = block.rank("grid")  # 0 or 1: this block in a grid of two
     # cutlass-concept-group-queries-end
     index = cute.arch.block_idx()[0] * 128 + cute.arch.thread_idx()[0]
-    output = cute.make_tensor(destination, cute.make_layout(8 * 256))
+    output = cute.make_tensor(destination, cute.make_layout(2 * 10 * 256))
     output[0 * 256 + index] = thread
     output[1 * 256 + index] = threads
     output[2 * 256 + index] = warp_index
@@ -212,6 +212,34 @@ def group_queries(destination: cute.Pointer):
     output[5 * 256 + index] = slot
     output[6 * 256 + index] = lanes_index
     output[7 * 256 + index] = block_index
+    output[8 * 256 + index] = lanes.count("warp")
+    output[9 * 256 + index] = block.count("grid")
+
+    # cutlass-concept-explicit-queries-begin
+    thread = coop.gpu_thread.rank(block)
+    threads = coop.gpu_thread.count(block)
+    warp_index = coop.warp.rank(block)
+    warps = coop.warp.count_as(int, block)
+    lane = coop.gpu_thread.rank(warp)
+    slot = coop.gpu_thread.rank_as(int, lanes)
+    lanes_index = lanes.rank(warp)
+    block_index = block.rank(coop.grid)
+    # cutlass-concept-explicit-queries-end
+    assert isinstance(warp_index, cutlass.Uint32)
+    assert isinstance(warps, cutlass.Int32)
+    assert isinstance(slot, cutlass.Int32)
+    assert isinstance(lanes_index, cutlass.Uint32)
+    assert isinstance(block_index, cutlass.Uint64)
+    output[10 * 256 + index] = thread
+    output[11 * 256 + index] = threads
+    output[12 * 256 + index] = warp_index
+    output[13 * 256 + index] = warps
+    output[14 * 256 + index] = lane
+    output[15 * 256 + index] = slot
+    output[16 * 256 + index] = lanes_index
+    output[17 * 256 + index] = block_index
+    output[18 * 256 + index] = lanes.count_as(cutlass.Uint16, warp)
+    output[19 * 256 + index] = coop.block.count(coop.grid)
 
 
 @cute.kernel
@@ -383,7 +411,7 @@ def test_group_queries_concept():
     def launch(destination: cute.Pointer):
         group_queries(destination).launch(grid=2, block=128)
 
-    observed = np.full(8 * 256, -1, dtype=np.int64)
+    observed = np.full(2 * 10 * 256, -1, dtype=np.int64)
     with device_array(observed) as dst:
         launch(dst)
     thread = np.tile(np.arange(128), 2)
@@ -397,9 +425,16 @@ def test_group_queries_concept():
             thread % 8,
             (thread % 32) // 8,
             np.arange(256) // 128,
+            np.full(256, 4),
+            np.full(256, 2),
         )
     )
-    np.testing.assert_array_equal(observed.reshape(8, 256), expected)
+    for queries in observed.reshape(2, 10, 256):
+        np.testing.assert_array_equal(queries, expected)
+        # Thread 43 has matching warp and subgroup ranks. Thread 24 in
+        # block one distinguishes all three directions.
+        np.testing.assert_array_equal(queries[[2, 6, 7], 43], [1, 1, 0])
+        np.testing.assert_array_equal(queries[[2, 6, 7], 128 + 24], [0, 3, 1])
 
 
 def test_group_by_partial_concept():

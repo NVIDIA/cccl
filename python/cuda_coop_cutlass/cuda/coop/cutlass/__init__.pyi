@@ -52,6 +52,10 @@ from ._thread_group import (
 from ._thread_group import (
     ThreadHierarchy as ThreadHierarchy,
 )
+from ._thread_group import block as block
+from ._thread_group import cluster as cluster
+from ._thread_group import gpu_thread as gpu_thread
+from ._thread_group import grid as grid
 from ._thread_group import (
     this_block as this_block,
 )
@@ -67,3 +71,4 @@ from ._thread_group import (
 from ._thread_group import (
     this_warp as this_warp,
 )
+from ._thread_group import warp as warp
