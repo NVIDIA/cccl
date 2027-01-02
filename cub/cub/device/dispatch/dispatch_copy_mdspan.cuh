@@ -140,7 +140,22 @@ copy(::cuda::std::mdspan<TIn, EIn, LIn, AIn> mdspan_in,
         const auto stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{::cudaStream_t{}}, environment);
         if (stream.get() == nullptr)
         {
+          // Initialize the calling thread's context and query its default stream.
+          ::cudaStreamCaptureStatus status{};
+          if (const auto error = ::cudaStreamIsCapturing(nullptr, &status); error != ::cudaSuccess)
+          {
+            return error;
+          }
+          if (status == ::cudaStreamCaptureStatusActive)
+          {
+            return _CUB::detail::copy_mdspan::__copy_with_cub(input, output, environment);
+          }
+          // cuda::copy uses the legacy stream for a null handle.
+#  if defined(CUDA_API_PER_THREAD_DEFAULT_STREAM)
+          ::cuda::copy(mdspan_in, mdspan_out, ::cuda::stream_ref{cudaStreamPerThread});
+#  else
           ::cuda::copy(mdspan_in, mdspan_out, stream);
+#  endif
         }
         // cuda::copy performs context/device queries, breaking graph capture
         else if (::cuda::__driver::__streamIsCapturing(stream.get()) == ::CU_STREAM_CAPTURE_STATUS_ACTIVE)
