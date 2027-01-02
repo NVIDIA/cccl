@@ -21,7 +21,8 @@
 #endif // no system header
 
 #include <cuda/std/__algorithm/comp.h>
-#include <cuda/std/__iterator/iterator_traits.h>
+#include <cuda/std/__algorithm/ranges_iterator_concept.h>
+#include <cuda/std/__iterator/iterator_tag.h>
 #include <cuda/std/__type_traits/add_lvalue_reference.h>
 #include <cuda/std/__utility/convert_to_integral.h>
 
@@ -148,7 +149,7 @@ search_n(_ForwardIterator __first, _ForwardIterator __last, _Size __count, const
     ::cuda::std::__convert_to_integral(__count),
     __value_,
     __pred,
-    __iterator_traits_category_or_concept_t<_ForwardIterator>());
+    __classic_input_category_t<_ForwardIterator>());
 }
 
 template <class _ForwardIterator, class _Size, class _Tp>

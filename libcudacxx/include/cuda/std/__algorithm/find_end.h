@@ -21,6 +21,7 @@
 #endif // no system header
 
 #include <cuda/std/__algorithm/comp.h>
+#include <cuda/std/__algorithm/ranges_iterator_concept.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__type_traits/add_lvalue_reference.h>
 
@@ -207,8 +208,8 @@ template <class _ForwardIterator1, class _ForwardIterator2, class _BinaryPredica
     __first2,
     __last2,
     __pred,
-    __iterator_traits_category_or_concept_t<_ForwardIterator1>{},
-    __iterator_traits_category_or_concept_t<_ForwardIterator2>{});
+    __classic_input_category_t<_ForwardIterator1>{},
+    __classic_input_category_t<_ForwardIterator2>{});
 }
 
 template <class _ForwardIterator1, class _ForwardIterator2>

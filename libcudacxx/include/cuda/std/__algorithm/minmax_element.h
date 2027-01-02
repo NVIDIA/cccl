@@ -21,9 +21,9 @@
 #endif // no system header
 
 #include <cuda/std/__algorithm/comp.h>
+#include <cuda/std/__algorithm/ranges_iterator_concept.h>
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__functional/invoke.h>
-#include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__type_traits/is_callable.h>
 #include <cuda/std/__utility/pair.h>
 
@@ -124,7 +124,8 @@ template <class _ForwardIterator, class _Compare>
 [[nodiscard]] _CCCL_API constexpr pair<_ForwardIterator, _ForwardIterator>
 minmax_element(_ForwardIterator __first, _ForwardIterator __last, _Compare __comp)
 {
-  static_assert(__has_forward_traversal<_ForwardIterator>, "::cuda::std::minmax_element requires a ForwardIterator");
+  static_assert(__has_forward_input_traversal<_ForwardIterator>,
+                "::cuda::std::minmax_element requires a ForwardIterator");
   static_assert(__is_callable_v<_Compare, decltype(*__first), decltype(*__first)>, "The comparator has to be callable");
   auto __proj = identity();
   return ::cuda::std::__minmax_element_impl(__first, __last, __comp, __proj);

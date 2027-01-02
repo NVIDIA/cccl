@@ -22,9 +22,9 @@
 
 #include <cuda/std/__algorithm/comp.h>
 #include <cuda/std/__algorithm/comp_ref_type.h>
+#include <cuda/std/__algorithm/ranges_iterator_concept.h>
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__functional/invoke.h>
-#include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__type_traits/is_callable.h>
 #include <cuda/std/__utility/move.h>
 
@@ -66,7 +66,7 @@ template <class _ForwardIterator, class _Compare>
 [[nodiscard]] _CCCL_API constexpr _ForwardIterator
 min_element(_ForwardIterator __first, _ForwardIterator __last, _Compare __comp)
 {
-  static_assert(__has_forward_traversal<_ForwardIterator>, "std::min_element requires a ForwardIterator");
+  static_assert(__has_forward_input_traversal<_ForwardIterator>, "std::min_element requires a ForwardIterator");
   static_assert(__is_callable_v<_Compare, decltype(*__first), decltype(*__first)>, "The comparator has to be callable");
 
   return ::cuda::std::__min_element<__comp_ref_type<_Compare>>(

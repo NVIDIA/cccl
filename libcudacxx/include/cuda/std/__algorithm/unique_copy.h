@@ -23,6 +23,7 @@
 #include <cuda/std/__algorithm/comp.h>
 #include <cuda/std/__algorithm/in_out_result.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
+#include <cuda/std/__algorithm/ranges_iterator_concept.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_base_of.h>
@@ -127,7 +128,7 @@ _CCCL_API constexpr _OutputIterator
 unique_copy(_InputIterator __first, _InputIterator __last, _OutputIterator __result, _BinaryPredicate __pred)
 {
   using __algo_tag =
-    conditional_t<is_base_of_v<forward_iterator_tag, __iterator_category_type<_InputIterator>>,
+    conditional_t<__has_forward_input_traversal<_InputIterator>,
                   __unique_copy_tags::__reread_from_input_tag,
                   conditional_t<is_base_of_v<forward_iterator_tag, __iterator_category_type<_OutputIterator>>
                                   && is_same_v<__iter_value_type<_InputIterator>, __iter_value_type<_OutputIterator>>,
