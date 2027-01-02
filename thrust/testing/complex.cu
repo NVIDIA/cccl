@@ -8,6 +8,7 @@
 #include <thrust/complex.h>
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/transform.h>
 
 #include <cuda/std/type_traits>
 
@@ -667,6 +668,14 @@ TEMPLATE_LIST_TEST_CASE("ComplexTrigonometricFunctions", "[complex]", FloatingPo
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::atanh(a))>);
 }
 
+struct cosh_large_argument_functor
+{
+  _CCCL_HOST_DEVICE thrust::complex<double> operator()(const thrust::complex<double>& z) const
+  {
+    return thrust::cosh(z);
+  }
+};
+
 TEST_CASE("ComplexCoshLargeArgument", "[complex]")
 {
   // 710 <= |x| < 1455 takes a scaled path; the imaginary part of cosh(x + iy) has the sign of sinh(x) * sin(y)
@@ -674,6 +683,11 @@ TEST_CASE("ComplexCoshLargeArgument", "[complex]")
   const thrust::complex<double> b(-0.5, 710.0);
   require_almost_equal(thrust::cosh(a), std::cosh(std::complex<double>(a)));
   require_almost_equal(thrust::cos(b), std::cos(std::complex<double>(b)));
+
+  const thrust::device_vector<thrust::complex<double>> in(1, a);
+  thrust::device_vector<thrust::complex<double>> out(1);
+  thrust::transform(in.begin(), in.end(), out.begin(), cosh_large_argument_functor{});
+  require_almost_equal(thrust::complex<double>(out[0]), std::cosh(std::complex<double>(a)));
 }
 
 TEMPLATE_LIST_TEST_CASE("ComplexStreamOperators", "[complex]", FloatingPointTypes)
