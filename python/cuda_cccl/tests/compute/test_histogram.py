@@ -18,6 +18,11 @@ from cuda.compute import (
 )
 from cuda.compute._utils.temp_storage_buffer import TempStorageBuffer
 
+try:
+    from cuda.compute._build_info import USING_V2
+except ImportError:
+    USING_V2 = False
+
 DTYPE_LIST = [
     np.uint8,
     np.uint16,
@@ -399,7 +404,7 @@ def test_histogram_cache_bug_crosses_256_bin_threshold():
 
 
 @pytest.mark.thread_unsafe(
-    reason="Clears the process-wide caches and asserts wrapper identity, which a concurrent instance's clear breaks."
+    reason="Clears the process-wide caches and asserts build identity, which a concurrent instance's clear breaks."
 )
 def test_histogram_cache_reuses_artifact_when_bounds_change():
     cuda.compute.clear_all_caches()
@@ -431,7 +436,8 @@ def test_histogram_cache_reuses_artifact_when_bounds_change():
         h_upper_level=h_upper_level_2,
         num_samples=num_samples,
     )
-    assert hist1 is hist2
+    assert hist1 is not hist2
+    assert hist1.build_results is hist2.build_results
 
     d_samples = DeviceArray.from_numpy(np.arange(10, 18, dtype=np.float32))
     d_histogram.copy_from_host(np.zeros(num_levels - 1, dtype=np.int32))
@@ -460,7 +466,7 @@ def test_histogram_cache_reuses_artifact_when_bounds_change():
 
 
 @pytest.mark.thread_unsafe(
-    reason="Clears the process-wide caches and asserts wrapper identity, which a concurrent instance's clear breaks."
+    reason="Clears the process-wide caches and asserts build identity, which a concurrent instance's clear breaks."
 )
 def test_histogram_cache_reuses_artifact_for_same_offset_width():
     cuda.compute.clear_all_caches()
@@ -487,7 +493,8 @@ def test_histogram_cache_reuses_artifact_for_same_offset_width():
         h_upper_level=h_upper_level,
         num_samples=12,
     )
-    assert hist1 is hist2
+    assert hist1 is not hist2
+    assert hist1.build_results is hist2.build_results
 
     # Build-only call that crosses v1's offset-width threshold without
     # allocating or executing that many samples.
@@ -502,7 +509,8 @@ def test_histogram_cache_reuses_artifact_for_same_offset_width():
         h_upper_level=h_upper_level,
         num_samples=large_num_samples,
     )
-    assert hist3 is not hist1
+    # v2 always compiles 64-bit offsets; v1 selects the offset type at build time.
+    assert (hist3.build_results is hist1.build_results) == USING_V2
 
     d_samples = DeviceArray.from_numpy(np.arange(12, dtype=np.float32))
     d_histogram.copy_from_host(np.zeros(num_levels - 1, dtype=np.int32))
@@ -528,6 +536,109 @@ def test_histogram_cache_reuses_artifact_for_same_offset_width():
     np.testing.assert_array_equal(
         d_histogram.copy_to_host(), np.array([3, 3, 3, 3], dtype=np.int32)
     )
+
+
+@pytest.mark.thread_unsafe(
+    reason="Clears the process-wide caches and asserts build identity, which a concurrent instance's clear breaks."
+)
+def test_histogram_cache_reuses_artifact_across_level_counts():
+    # GH:#11418
+    cuda.compute.clear_all_caches()
+
+    h_samples = np.random.randint(0, 4096, size=64, dtype=np.int32)
+    d_samples = DeviceArray.from_numpy(h_samples)
+    h_lower_level = np.array([0], dtype=np.int32)
+    h_upper_level = np.array([4096], dtype=np.int32)
+
+    def make(num_bins):
+        return cuda.compute.make_histogram_even(
+            d_samples=d_samples,
+            d_histogram=DeviceArray.empty(num_bins, np.int32),
+            h_num_output_levels=np.array([num_bins + 1], dtype=np.int32),
+            h_lower_level=h_lower_level,
+            h_upper_level=h_upper_level,
+            num_samples=h_samples.size,
+        )
+
+    # v1 compiles different kernels for up to 256 bins and for more.
+    hists = {num_bins: make(num_bins) for num_bins in (4, 256, 257, 2048)}
+    assert hists[4].h_num_output_levels_cccl is not hists[256].h_num_output_levels_cccl
+    assert hists[4].build_results is hists[256].build_results
+    assert hists[257].build_results is hists[2048].build_results
+    assert (hists[256].build_results is hists[257].build_results) == USING_V2
+
+    for num_bins, hist in hists.items():
+        d_histogram = DeviceArray.from_numpy(np.zeros(num_bins, dtype=np.int32))
+        args = {
+            "d_samples": d_samples,
+            "d_histogram": d_histogram,
+            "h_num_output_levels": np.array([num_bins + 1], dtype=np.int32),
+            "h_lower_level": h_lower_level,
+            "h_upper_level": h_upper_level,
+            "num_samples": h_samples.size,
+        }
+        temp_storage = DeviceArray.empty(hist(temp_storage=None, **args), np.uint8)
+        hist(temp_storage=temp_storage, **args)
+        h_expected, _ = np.histogram(h_samples, bins=num_bins, range=(0, 4096))
+        np.testing.assert_array_equal(d_histogram.copy_to_host(), h_expected)
+
+
+@pytest.mark.parametrize("strided_arg", ["d_samples", "d_histogram"])
+def test_histogram_even_rejects_non_contiguous_on_cache_hit(strided_arg):
+    class DeviceArrayView:
+        def __init__(self, size, step):
+            h_base = np.zeros(size * step, dtype=np.int32)
+            self._base = DeviceArray.from_numpy(h_base)
+            self.__cuda_array_interface__ = {
+                **self._base.__cuda_array_interface__,
+                "shape": (size,),
+                "strides": (step * h_base.itemsize,),
+            }
+
+    num_samples = 8
+
+    def make(num_levels, strided_arg=None):
+        def view(name, size):
+            return DeviceArrayView(size, 2 if name == strided_arg else 1)
+
+        return cuda.compute.make_histogram_even(
+            d_samples=view("d_samples", num_samples),
+            d_histogram=view("d_histogram", num_levels - 1),
+            h_num_output_levels=np.array([num_levels], dtype=np.int32),
+            h_lower_level=np.array([0], dtype=np.int32),
+            h_upper_level=np.array([8], dtype=np.int32),
+            num_samples=num_samples,
+        )
+
+    # Warm the cache with contiguous arrays of the same type.
+    make(5)
+
+    with pytest.raises(ValueError, match="Non-contiguous arrays are not supported."):
+        make(9, strided_arg)
+
+
+def test_histogram_even_more_than_int32_max_samples():
+    num_samples = 2**31 + 8
+    d_histogram = DeviceArray.from_numpy(np.zeros(4, dtype=np.uint32))
+    args = {
+        "d_samples": ConstantIterator(np.int32(5)),
+        "d_histogram": d_histogram,
+        "h_num_output_levels": np.array([5], dtype=np.int32),
+        "h_lower_level": np.array([0], dtype=np.int32),
+        "h_upper_level": np.array([8], dtype=np.int32),
+    }
+    # The build does not know the sample count of later calls.
+    hist = make_histogram_even(**args, num_samples=0)
+
+    if not USING_V2:
+        with pytest.raises(OverflowError):
+            hist(temp_storage=None, **args, num_samples=num_samples)
+        return
+
+    temp_bytes = hist(temp_storage=None, **args, num_samples=num_samples)
+    temp_storage = DeviceArray.empty(temp_bytes, np.uint8)
+    hist(temp_storage=temp_storage, **args, num_samples=num_samples)
+    np.testing.assert_array_equal(d_histogram.copy_to_host(), [0, 0, num_samples, 0])
 
 
 def test_make_histogram_even_rejects_mismatched_bound_dtypes():

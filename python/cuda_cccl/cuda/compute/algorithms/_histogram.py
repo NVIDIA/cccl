@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import math
-from typing import Union
+from typing import Union, cast
 
 import numpy as np
 
@@ -15,9 +15,22 @@ from .. import _cccl_interop as cccl
 from .._caching import cache_build_results, cache_with_registered_key_functions
 from .._cccl_interop import set_cccl_iterator_state, to_cccl_value_state
 from .._serialization import BUILD_RESULTS, ITER, U64, VALUE, Serializable
-from .._utils.protocols import get_data_pointer, validate_and_get_stream
+from .._utils.protocols import (
+    get_data_pointer,
+    is_contiguous,
+    is_device_array,
+    validate_and_get_stream,
+)
 from .._utils.temp_storage_buffer import TempStorageBuffer
 from ..typing import DeviceArrayLike, IteratorT
+
+try:
+    from .._build_info import USING_V2  # type: ignore[import-not-found]
+except ImportError:
+    USING_V2 = False
+
+# CUB's detail::histogram::max_privatized_smem_bins.
+_MAX_PRIVATIZED_SMEM_BINS = 256
 
 
 class _Histogram(Serializable):
@@ -89,6 +102,9 @@ class _Histogram(Serializable):
             ),
         )
 
+    def _copy_for_factory(self, *args, **kwargs) -> _Histogram:
+        return self._copy_descriptors(bound_build_result=self._bound_build_result)
+
     def __call__(
         self,
         *,
@@ -101,6 +117,10 @@ class _Histogram(Serializable):
         num_samples: int,
         stream=None,
     ):
+        # A v1 build may use 32-bit offsets, which would silently miscount.
+        if not USING_V2 and num_samples > np.iinfo(np.int32).max:
+            raise OverflowError("num_samples must fit in a 32-bit signed integer")
+
         # Select (and lazily load) the build result for the current device.
         loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
@@ -139,11 +159,10 @@ class _Histogram(Serializable):
         return temp_storage_bytes
 
 
-@cache_with_registered_key_functions
+@cache_with_registered_key_functions(copy_result=_Histogram._copy_for_factory)
 def _make_histogram_even_impl(
     d_samples: DeviceArrayLike | IteratorT,
     d_histogram: DeviceArrayLike,
-    num_output_levels_val: int,
     level_dtype,
     uses_64bit_offset: bool,
     uses_privatized_smem: bool,
@@ -154,7 +173,12 @@ def _make_histogram_even_impl(
     The uses_64bit_offset and uses_privatized_smem parameters ensure
     kernels compiled for different offset and bin count regimes aren't reused.
     """
-    # Reconstruct the numpy arrays expected by _Histogram
+    # v1 only needs num_output_levels to select privatized_smem_bins, so use a
+    # representative value for the requested bin count regime.
+    if uses_privatized_smem:
+        num_output_levels_val = 2
+    else:
+        num_output_levels_val = _MAX_PRIVATIZED_SMEM_BINS + 2
     h_num_output_levels = np.array([num_output_levels_val], dtype=np.int32)
 
     # Bounds are runtime values. These placeholders only provide storage for
@@ -219,6 +243,12 @@ def make_histogram_even(
     Returns:
         A callable object that can be used to perform the histogram
     """
+    # The cache key does not include the array layout, so a cache hit would skip
+    # the contiguity check made at build time.
+    for array in (d_samples, d_histogram):
+        if is_device_array(array) and not is_contiguous(cast(DeviceArrayLike, array)):
+            raise ValueError("Non-contiguous arrays are not supported.")
+
     # Extract compile-relevant cache inputs from arrays.
     num_output_levels_val = int(h_num_output_levels[0])
     if h_lower_level.dtype != h_upper_level.dtype:
@@ -240,29 +270,32 @@ def make_histogram_even(
             "see https://github.com/NVIDIA/cccl/issues/10940"
         )
 
-    # Mirrors v1 c/parallel/src/histogram.cu offset_cpp selection:
-    # (num_rows * row_stride_samples * sample_size) < INT_MAX selects int,
-    # otherwise long long. cuda.compute currently builds one-row histograms,
-    # so row_stride_samples is num_samples.
-    sample_size = sample_value_type.size
-    int_max = np.iinfo(np.int32).max
-    uses_64bit_offset = num_samples * sample_size >= int_max
+    if USING_V2:
+        # v2 always compiles 64-bit offsets and takes the level count at launch,
+        # so every call shares one build.
+        uses_64bit_offset = True
+        uses_privatized_smem = True
+    else:
+        # Mirrors v1 c/parallel/src/histogram.cu offset_cpp selection:
+        # (num_rows * row_stride_samples * sample_size) < INT_MAX selects int,
+        # otherwise long long. cuda.compute currently builds one-row histograms,
+        # so row_stride_samples is num_samples.
+        sample_size = sample_value_type.size
+        int_max = np.iinfo(np.int32).max
+        uses_64bit_offset = num_samples * sample_size >= int_max
 
-    # Mirrors CUB's even-histogram dispatch:
-    # detail::histogram::max_privatized_smem_bins is 256, and
-    # dispatch_histogram.cuh uses PRIVATIZED_SMEM_BINS=256 for <=256 bins
-    # and 0 for >256 bins.
-    num_bins = num_output_levels_val - 1
-    uses_privatized_smem = num_bins <= 256
+        # Mirrors CUB's even-histogram dispatch:
+        # detail::histogram::max_privatized_smem_bins is 256, and
+        # dispatch_histogram.cuh uses PRIVATIZED_SMEM_BINS=256 for <=256 bins
+        # and 0 for >256 bins.
+        num_bins = num_output_levels_val - 1
+        uses_privatized_smem = num_bins <= _MAX_PRIVATIZED_SMEM_BINS
 
-    # TODO: Once v2 is the default, remove uses_64bit_offset,
-    # num_output_levels_val, and uses_privatized_smem from this cache key;
-    # v2 passes row sizing and num_output_levels at runtime.
-
+    # TODO: Once v1 is removed, drop uses_64bit_offset and uses_privatized_smem
+    # from this cache key.
     return _make_histogram_even_impl(
         d_samples,
         d_histogram,
-        num_output_levels_val,
         level_dtype,
         uses_64bit_offset,
         uses_privatized_smem,
