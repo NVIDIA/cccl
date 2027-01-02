@@ -42,7 +42,7 @@
 template <typename PoolType>
 void pool_static_asserts()
 {
-  static_assert(!cuda::std::is_trivial_v<PoolType>);
+  static_assert(!cuda::std::is_trivially_copyable_v<PoolType>);
   static_assert(!cuda::std::is_trivially_default_constructible_v<PoolType>);
   static_assert(!cuda::std::is_copy_constructible_v<PoolType>);
   static_assert(!cuda::std::is_move_constructible_v<PoolType>);

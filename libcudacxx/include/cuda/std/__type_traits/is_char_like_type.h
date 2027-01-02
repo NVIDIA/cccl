@@ -20,15 +20,19 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__type_traits/is_array.h>
 #include <cuda/std/__type_traits/is_standard_layout.h>
-#include <cuda/std/__type_traits/is_trivial.h>
+#include <cuda/std/__type_traits/is_trivially_copyable.h>
+#include <cuda/std/__type_traits/is_trivially_default_constructible.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 template <class _Tp>
-inline constexpr bool __cccl_is_char_like_type_v = is_standard_layout_v<_Tp> && is_trivial_v<_Tp>;
+inline constexpr bool __cccl_is_char_like_type_v =
+  !is_array_v<_Tp> && is_standard_layout_v<_Tp> && is_trivially_copyable_v<_Tp>
+  && is_trivially_default_constructible_v<_Tp>;
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

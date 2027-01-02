@@ -14,6 +14,7 @@
 
 #include <cuda/std/bitset>
 #include <cuda/std/cassert>
+#include <cuda/std/type_traits>
 
 #include <nv/target>
 // #include <cuda/std/algorithm> // for 'min' and 'max'
@@ -26,6 +27,31 @@
 #endif // TEST_HAS_EXCEPTIONS()
 
 TEST_NV_DIAG_SUPPRESS(186)
+
+// A character type must be trivially default constructible.
+class PrivateDefaultCtor
+{
+  PrivateDefaultCtor() = default;
+
+public:
+  TEST_FUNC explicit PrivateDefaultCtor(char) {}
+};
+
+static_assert(cuda::std::is_trivially_copyable_v<PrivateDefaultCtor>);
+static_assert(!cuda::std::is_constructible_v<cuda::std::bitset<8>, const PrivateDefaultCtor*>);
+
+// A trivial default constructor alone does not make a type char-like.
+struct NonTrivialCopy
+{
+  NonTrivialCopy() = default;
+  TEST_FUNC explicit NonTrivialCopy(char) {}
+  TEST_FUNC NonTrivialCopy(const NonTrivialCopy&) {}
+};
+
+static_assert(cuda::std::is_standard_layout_v<NonTrivialCopy>);
+static_assert(cuda::std::is_trivially_default_constructible_v<NonTrivialCopy>);
+static_assert(!cuda::std::is_trivially_copyable_v<NonTrivialCopy>);
+static_assert(!cuda::std::is_constructible_v<cuda::std::bitset<8>, const NonTrivialCopy*>);
 
 #if TEST_HAS_EXCEPTIONS()
 template <cuda::std::size_t N>

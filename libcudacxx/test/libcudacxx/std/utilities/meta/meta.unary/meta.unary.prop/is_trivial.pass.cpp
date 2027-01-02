@@ -6,6 +6,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// is_trivial is deprecated in C++26.
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_IGNORE_DEPRECATED_API
+
 // type_traits
 
 // is_trivial

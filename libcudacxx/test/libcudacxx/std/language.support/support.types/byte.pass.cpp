@@ -15,7 +15,8 @@
 // cuda::std::byte is not an integer type, nor a character type.
 // It is a distinct type for accessing the bits that ultimately make up object storage.
 
-static_assert(cuda::std::is_trivial<cuda::std::byte>::value);
+static_assert(cuda::std::is_trivially_copyable_v<cuda::std::byte>);
+static_assert(cuda::std::is_trivially_default_constructible_v<cuda::std::byte>);
 static_assert(!cuda::std::is_arithmetic<cuda::std::byte>::value);
 static_assert(!cuda::std::is_integral<cuda::std::byte>::value);
 
