@@ -152,7 +152,8 @@ function(add_bench_dir bench_dir)
         ${bench_target}
         PRIVATE #
           "$<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:--extended-lambda>"
-          "-include${tuning_path}"
+          "-include"
+          "${tuning_path}"
       )
     else()
       # benchmarking

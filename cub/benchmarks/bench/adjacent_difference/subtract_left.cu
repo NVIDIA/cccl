@@ -8,6 +8,7 @@
 
 #include <cuda/__runtime/api_wrapper.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/limits>
 
 #include <cstddef>
 #include <cstdint>
@@ -22,6 +23,8 @@
 
 #  include <cuda/__device/compute_capability.h>
 #  include <cuda/__execution/tune.h>
+
+#  include "../verify.cuh"
 #endif // !TUNE_BASE
 
 // %RANGE% TUNE_ITEMS_PER_THREAD ipt 7:24:1
@@ -40,6 +43,18 @@ struct policy_selector_t
             cub::BLOCK_STORE_WARP_TRANSPOSE};
   }
 };
+
+template <class T>
+struct is_correct_difference
+{
+  const T* in;
+  const T* out;
+
+  [[nodiscard]] _CCCL_HOST_DEVICE bool operator()(std::size_t i) const
+  {
+    return out[i] == (i == 0 ? in[0] : in[i] - in[i - 1]);
+  }
+};
 #endif // !TUNE_BASE
 
 template <class T, class OffsetT>
@@ -50,9 +65,16 @@ void left(nvbench::state& state, nvbench::type_list<T, OffsetT>)
   using difference_op_t = ::cuda::std::minus<>;
   using offset_t        = cub::detail::choose_offset_t<OffsetT>;
 
-  const auto elements         = static_cast<std::size_t>(state.get_int64("Elements{io}"));
-  thrust::device_vector<T> in = generate(elements);
+  const auto elements = static_cast<std::size_t>(state.get_int64("Elements{io}"));
+  // Keep signed differences representable for both the benchmark and its reference.
+  constexpr T bound           = (cuda::std::numeric_limits<T>::max)() / 2;
+  thrust::device_vector<T> in = generate(elements, bit_entropy::_1_000, -bound, bound);
+#if TUNE_BASE
   thrust::device_vector<T> out(elements, thrust::no_init);
+#else
+  // Use a value outside the range of valid differences to detect unwritten elements.
+  thrust::device_vector<T> out(elements, (cuda::std::numeric_limits<T>::min)());
+#endif
 
   input_it_t d_in   = thrust::raw_pointer_cast(in.data());
   output_it_t d_out = thrust::raw_pointer_cast(out.data());
@@ -62,7 +84,7 @@ void left(nvbench::state& state, nvbench::type_list<T, OffsetT>)
   state.add_global_memory_writes<T>(elements);
 
   caching_allocator_t alloc;
-  state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
+  const auto run = [&](nvbench::launch& launch) {
     auto env = cub_bench_env(
       alloc,
       launch
@@ -79,7 +101,12 @@ void left(nvbench::state& state, nvbench::type_list<T, OffsetT>)
       static_cast<offset_t>(elements),
       difference_op_t{},
       env);
-  });
+  };
+
+#if !TUNE_BASE
+  verify_tuning(state, run, elements, is_correct_difference<T>{d_in, d_out});
+#endif // !TUNE_BASE
+  state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, run);
 }
 
 using types = nvbench::type_list<int32_t>;
