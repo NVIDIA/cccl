@@ -19,7 +19,6 @@ COLS = [
     "Type",
     "Accuracy",
     "u2",
-    "Bits",
     "Check",
     "ev/clk/SM",
     "Gain tp",
@@ -41,7 +40,6 @@ def tolerances(**kw):
 def cell(**kw):
     c = {
         "u2": "1.0",
-        "Bits": "48",
         "Check": "PASS",
         "ev/clk/SM": "0.100",
         "clk/ev": "100.0",
@@ -61,15 +59,14 @@ def test_accuracy_rules():
     # a smaller error is a note
     verdict, msgs = fp_compare.compare_cell(cell(u2=2.0), cell(u2=1.0), a)
     assert verdict == "NOTE" and "better" in msgs[0][1]
-    # without u2 (fp64mp2), a Bits drop fails and a Bits gain passes
-    assert (
-        fp_compare.compare_cell(cell(u2="-", Bits=53), cell(u2="-", Bits=52), a)[0]
-        == "FAIL"
+    # on the library's binary128 path a worse u2 is a warning, not a failure
+    verdict, msgs = fp_compare.compare_cell(
+        cell(u2=0.5, Path="binary128"), cell(u2=3.0, Path="pair"), a
     )
-    assert (
-        fp_compare.compare_cell(cell(u2="-", Bits=52), cell(u2="-", Bits=53), a)[0]
-        == "OK"
-    )
+    assert verdict == "WARN" and "binary128 path" in msgs[0][1]
+    # a cell without u2 (a double pair measured against double) is not compared
+    assert fp_compare.compare_cell(cell(u2="-"), cell(u2="-"), a)[0] == "OK"
+    assert fp_compare.compare_cell(cell(u2=1.0), cell(u2="-"), a)[0] == "OK"
 
 
 def test_performance_rules():
@@ -147,7 +144,7 @@ def test_store_and_compare_with_baseline_dir(tmp_path, monkeypatch, capsys):
     base = tmp_path / "base.csv"
     write_table(
         base,
-        [row("add"), row("div"), row("add", "fp64", "-", u2="-", Bits="-", Check="-")],
+        [row("add"), row("div"), row("add", "fp64", "-", u2="-", Check="-")],
     )
     code, out = run_main(
         monkeypatch,
@@ -171,7 +168,7 @@ def test_store_and_compare_with_baseline_dir(tmp_path, monkeypatch, capsys):
         [
             row("add"),
             row("div"),
-            row("add", "fp64", "-", u2="-", Bits="-", Check="-", SASS=99),
+            row("add", "fp64", "-", u2="-", Check="-", SASS=99),
         ],
     )
     code, out = run_main(
@@ -235,8 +232,7 @@ def test_single_baseline_file_and_check_column(tmp_path, monkeypatch, capsys):
     )
     assert code == 1
     assert (
-        "[FAIL] add fp32mp2 mid: accuracy check FAIL (u2 1.0, Bits 48, worst at 0x1p+0)"
-        in out
+        "[FAIL] add fp32mp2 mid: accuracy check FAIL (u2 1.0, worst at 0x1p+0)" in out
     )
     assert "[WARN] sub fp32mp2 mid: accuracy check WARN" in out
     assert (

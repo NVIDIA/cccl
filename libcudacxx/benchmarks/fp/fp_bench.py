@@ -6,7 +6,7 @@
 
     fp_bench.py                                   # every benchmark: configure, build, run, table
     fp_bench.py --bench fpmp --family arith trig  # one benchmark, two of its executables
-    fp_bench.py --compare-ref origin/main         # the same, and the same benchmarks built against
+    fp_bench.py --compare-ref <merge base>        # the same, and the same benchmarks built against
                                                   # the library of another git ref, then compared
     fp_bench.py --baseline other/fpmp.csv         # compare with the table of an earlier run
     fp_bench.py --baseline-dir baselines --store-baseline --note 'main <sha>'
@@ -25,7 +25,10 @@ overlays the current libcudacxx/benchmarks directory onto it (so both sides run 
 benchmark sources and tooling against their own library headers), builds it in its own
 build/${CCCL_BUILD_INFIX}/libcudacxx-benchmark, runs it, and compares the current run with
 it. REF needs no benchmarks of its own. The worktree is kept for the next run and refreshed
-to REF each time.
+to REF each time. For a branch, REF is the commit it started from, `git merge-base HEAD
+<remote>/main` with the remote that points at NVIDIA/cccl: against a later main the changes
+others merged meanwhile read as the branch's own, and the driver warns when the fp library
+history of REF and of the checkout differ that way.
 
 Storage matters: a family's compile opens a few thousand headers of the checkout, and on a
 network home share that turned a one-minute build into seven; the driver measures the open
@@ -40,6 +43,7 @@ scripts take `--compare-args '--perf-fail 100'` to turn performance moves into w
 import argparse
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -76,9 +80,38 @@ def run(cmd, **kw):
     return r.returncode == 0
 
 
+# `git rev-parse --local-env-vars`: what ties a git process to one repository. Inherited (from a
+# hook, from `git rebase --exec`), GIT_DIR and GIT_WORK_TREE make `git -C <dir>` work on the
+# repository they name, not on <dir>: the reference worktree's clean-up would then run in the
+# checkout itself.
+GIT_LOCAL_ENV = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+)
+
+
+def git_run(where, *args, **kw):
+    """`git -C where ...` without the repository an inherited environment names."""
+    env = {k: v for k, v in os.environ.items() if k not in GIT_LOCAL_ENV}
+    return subprocess.run(["git", "-C", where, *args], env=env, **kw)
+
+
 def git(root, *args):
-    return subprocess.run(
-        ["git", "-C", root, *args], capture_output=True, text=True, check=True
+    return git_run(
+        root, *args, capture_output=True, text=True, check=True
     ).stdout.strip()
 
 
@@ -172,8 +205,8 @@ def check_storage(root, out, build_dir):
 
 def cccl_root(explicit):
     if explicit:
-        return os.path.abspath(explicit)
-    return git(HERE, "rev-parse", "--show-toplevel")
+        return os.path.realpath(explicit)
+    return os.path.realpath(git(HERE, "rev-parse", "--show-toplevel"))
 
 
 def families(root, bench, wanted):
@@ -201,38 +234,116 @@ def preset_build_dir(root):
 
 
 def cache_vars(build):
-    """The source directory and the architectures of an existing tree, from its CMakeCache.txt."""
+    """The source directory, the architectures, the CUDA flags and CPM's directory of an existing
+    tree, from its CMakeCache.txt."""
     cache = os.path.join(build, "CMakeCache.txt")
     vals = {}
     if os.path.exists(cache):
         for line in open(cache):
-            for key in ("CMAKE_HOME_DIRECTORY", "CMAKE_CUDA_ARCHITECTURES"):
+            for key in (
+                "CMAKE_HOME_DIRECTORY",
+                "CMAKE_CUDA_ARCHITECTURES",
+                "CMAKE_CUDA_FLAGS",
+                "CPM_DIRECTORY",
+                "CMAKE_COMMAND",
+                "CMAKE_CACHE_MAJOR_VERSION",
+                "CMAKE_CACHE_MINOR_VERSION",
+                "CMAKE_CACHE_PATCH_VERSION",
+            ):
                 if line.startswith(key + ":"):
                     vals[key] = line.split("=", 1)[1].strip()
     return vals
 
 
-def configure(root, build, log_dir, arch, cmake, cpm_cache, nvcc):
+def tree_is_current(have, root, build, cmake="cmake"):
+    """Whether an existing tree was configured for exactly this checkout path. CMake and CPM
+    compare path strings, not what they resolve to: a tree configured before the checkout moved
+    behind a symlink still resolves to it, but CPM's cached directory no longer matches the one
+    its module is included from, and the regeneration fails with "Unknown CMake command
+    CPMAddPackage". A tree made on another host records that host's cmake path."""
+    if not have or not os.path.exists(os.path.join(build, "build.ninja")):
+        return False
+    if os.path.realpath(have.get("CMAKE_HOME_DIRECTORY", "")) != os.path.realpath(root):
+        return False  # another checkout
+    # CMake records CPM's directory resolved, whatever path the source was given as
+    cmake_dir = os.path.join(os.path.realpath(root), "cmake")
+    if have.get("CPM_DIRECTORY", cmake_dir) != cmake_dir:
+        return False
+    # ninja regenerates with the cmake that configured the tree: a tree made on a host whose
+    # cmake is missing here, or of another version, fails there ("cmake: not found"). The
+    # version is the one the cache records; the program the cache names is not run to ask it.
+    recorded = have.get("CMAKE_COMMAND")
+    if recorded and not os.path.exists(recorded):
+        return False
+    mine = cmake_version(shutil.which(cmake) or cmake)
+    theirs = cache_cmake_version(have)
+    return mine is not None and theirs in (None, mine)
+
+
+def kept_architectures(have, root):
+    """The architectures of a tree that has to be configured again, when it was made for this
+    checkout; '' for the tree of another checkout, which says nothing about this one."""
+    if os.path.realpath(have.get("CMAKE_HOME_DIRECTORY", "")) != os.path.realpath(root):
+        return ""
+    return have.get("CMAKE_CUDA_ARCHITECTURES", "")
+
+
+def cmake_version(exe):
+    """The version `exe --version` reports, as 3.28.3; None when it cannot run. Paths are no
+    basis for a comparison: a snap's `cmake` on PATH is a wrapper, the cache records the binary
+    behind it."""
+    try:
+        out = subprocess.run(
+            [exe, "--version"], capture_output=True, text=True, check=True
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    m = re.search(r"\d+\.\d+\.\d+", out)
+    return m.group(0) if m else None
+
+
+def cache_cmake_version(have):
+    """The version of the cmake that wrote a cache, from the cache; None when it does not say."""
+    parts = [have.get(f"CMAKE_CACHE_{p}_VERSION") for p in ("MAJOR", "MINOR", "PATCH")]
+    return ".".join(parts) if all(parts) else None
+
+
+def configure(root, build, log_dir, arch, cmake, cpm_cache, nvcc, cuda_flags):
     """Configure the preset into `build` unless it is configured for this tree already; an
-    existing tree keeps its architectures unless --arch names others."""
+    existing tree keeps its architectures unless --arch names others, and is configured
+    again when the CUDA flags differ (which rebuilds everything)."""
+    # first that the cmake to configure with runs at all: without it a tree reads as not
+    # current, and a mistyped --cmake must not cost a tree that it could never have replaced
+    if cmake_version(shutil.which(cmake) or cmake) is None:
+        log(f"  [FAIL] {cmake} does not run: nothing configured, {build} left as it is")
+        return False
     have = cache_vars(build)
-    if (
-        have
-        and os.path.realpath(have.get("CMAKE_HOME_DIRECTORY", ""))
-        == os.path.realpath(root)
-        and os.path.exists(os.path.join(build, "build.ninja"))
-    ):
+    if tree_is_current(have, root, build, cmake):
         have_arch = have.get("CMAKE_CUDA_ARCHITECTURES", "")
-        if not arch or arch == have_arch:
-            log(f"  [CMAKE] {build} (configured, arch {have_arch})")
+        have_flags = " ".join(have.get("CMAKE_CUDA_FLAGS", "").split())
+        same_arch = not arch or arch == have_arch
+        if same_arch and have_flags == cuda_flags:
+            log(
+                f"  [CMAKE] {build} (configured, arch {have_arch}, CUDA flags '{have_flags}')"
+            )
             return True
-        log(f"  [CMAKE] {build}: arch {have_arch} -> {arch}")
-        cmd = [cmake, "-S", root, "-B", build, f"-DCMAKE_CUDA_ARCHITECTURES={arch}"]
+        if not same_arch:
+            log(f"  [CMAKE] {build}: arch {have_arch} -> {arch}")
+        if have_flags != cuda_flags:
+            log(f"  [CMAKE] {build}: CUDA flags '{have_flags}' -> '{cuda_flags}'")
+        cmd = [cmake, "-S", root, "-B", build, f"-DCMAKE_CUDA_FLAGS={cuda_flags}"]
+        if arch:
+            cmd.append(f"-DCMAKE_CUDA_ARCHITECTURES={arch}")
     else:
         if have:
             log(
-                f"  [CMAKE] {build} was configured for {have.get('CMAKE_HOME_DIRECTORY')}: configuring again"
+                f"  [CMAKE] {build} was configured for {have.get('CMAKE_HOME_DIRECTORY')}"
+                f" (CPM at {have.get('CPM_DIRECTORY', '?')}, cmake {have.get('CMAKE_COMMAND', '?')}):"
+                f" configuring again for {root}"
             )
+            # a tree of this checkout that only its cmake or its path made unusable is the
+            # same tree made again: it keeps its architectures, as a tree that is reused does
+            arch = arch or kept_architectures(have, root)
             shutil.rmtree(build)
         os.makedirs(build, exist_ok=True)
         arch = arch or "native"
@@ -243,14 +354,37 @@ def configure(root, build, log_dir, arch, cmake, cpm_cache, nvcc):
             "-B",
             build,
             f"-DCMAKE_CUDA_ARCHITECTURES={arch}",
+            f"-DCMAKE_CUDA_FLAGS={cuda_flags}",
         ]
         if nvcc:
             cmd.append(f"-DCMAKE_CUDA_COMPILER={nvcc}")
         if cpm_cache:
             cmd.append(f"-DCPM_SOURCE_CACHE={cpm_cache}")
         log(f"  [CMAKE] {PRESET} -> {build} (arch {arch})")
+    env = dict(os.environ, PWD=root)
     with open(os.path.join(log_dir, "configure.log"), "w") as f:
-        return run(cmd, cwd=root, stdout=f, stderr=subprocess.STDOUT)
+        return run(cmd, cwd=root, env=env, stdout=f, stderr=subprocess.STDOUT)
+
+
+DEVICE_FP128_FLAG = {
+    "auto": "",
+    "on": "-D_CCCL_FPMP_FP128_DEVICE_OPS=1 -D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1",
+    "off": "-DFPMP_SWEEP_FP128_REFERENCE=0",
+}
+
+
+def cuda_flags(a, environ=None):
+    """CMAKE_CUDA_FLAGS of the benchmark build: CUDAFLAGS of the environment, --cuda-flags and
+    the device binary128 knob. The flags are always passed to CMake, so that a tree configured
+    with others is configured again; CMake reads CUDAFLAGS only when it is given none, so they
+    are passed on here (a host compiler selected with -ccbin would otherwise be dropped)."""
+    environ = os.environ if environ is None else environ
+    parts = (
+        environ.get("CUDAFLAGS", ""),
+        a.cuda_flags,
+        DEVICE_FP128_FLAG[a.device_fp128],
+    )
+    return " ".join(" ".join(parts).split())
 
 
 def build(build_dir, log_dir, targets, jobs):
@@ -340,30 +474,119 @@ def compare(bench, out, baseline_args, compare_args):
     return run(cmd)
 
 
-def ref_tree(root, out, ref):
-    """A worktree of `ref` under out/ref/src with the current benchmarks directory overlaid."""
-    src = os.path.join(out, "ref", "src")
-    sha = git(root, "rev-parse", "--verify", ref + "^{commit}")
-    if os.path.exists(os.path.join(src, ".git")):
-        subprocess.run(
-            ["git", "-C", src, "checkout", "-q", "--detach", sha], check=True
+# the directories both sides of a comparison take from this checkout: the benchmarks and the
+# tooling, and the shared sweep headers of the tests (the catalogue, the sweep, the reference)
+OVERLAY_DIRS = (
+    os.path.join("libcudacxx", "benchmarks"),
+    os.path.join("libcudacxx", "test", "support", "fpmp"),
+)
+
+
+# the paths whose history decides what a comparison measures: the fp library, since the
+# benchmarks and the sweep are overlaid from this checkout
+LIBRARY_PATHS = ("libcudacxx/include/cuda/__fp", "libcudacxx/include/cuda/fpmp")
+
+
+def ref_distance(root, sha):
+    """(merge base, fp library commits of the checkout that the ref lacks, fp library commits of
+    the ref that the checkout lacks), or None when the two share no history (or the clone is too
+    shallow to tell)."""
+    try:
+        base = git(root, "merge-base", "HEAD", sha)
+
+        def count(rng):
+            return int(git(root, "rev-list", "--count", rng, "--", *LIBRARY_PATHS))
+
+        return base, count(f"{sha}..HEAD"), count(f"HEAD..{sha}")
+    except subprocess.CalledProcessError:
+        return None
+
+
+def foreign_library_commits(root, sha):
+    """The fp library commits of the checkout that the ref lacks and that somebody else wrote: the
+    configured git user's own commits are the change under test, the others' are changes merged
+    since the ref, which a stale ref hides in the comparison. 0 when no user is configured."""
+    name = git_run(
+        root, "config", "user.name", capture_output=True, text=True
+    ).stdout.strip()
+    email = git_run(
+        root, "config", "user.email", capture_output=True, text=True
+    ).stdout.strip()
+    if not name and not email:
+        return 0
+    try:
+        authors = git(
+            root,
+            "log",
+            "--no-merges",
+            "--format=%an\t%ae",
+            f"{sha}..HEAD",
+            "--",
+            *LIBRARY_PATHS,
+        ).splitlines()
+    except subprocess.CalledProcessError:
+        return 0
+    return sum(
+        1 for a in authors if a.split("\t")[0] != name and a.split("\t")[-1] != email
+    )
+
+
+def warn_ref_distance(root, ref, sha):
+    """Say when the ref is not the state the checkout started from, which would make other
+    people's changes read as the checkout's own."""
+    d = ref_distance(root, sha)
+    if d is None:
+        log(
+            f"  [WARN] {ref} and this checkout share no history: the comparison is of unrelated trees"
         )
+        return
+    base, _, theirs = d
+    if theirs:
+        log(
+            f"  [WARN] {ref} has {theirs} commits to the fp library that this checkout lacks: their changes "
+            f"will read as differences of this checkout. Compare with the commit it started from instead, "
+            f"--compare-ref {base[:10]}, or rebase onto {ref}"
+        )
+    else:
+        others = foreign_library_commits(root, sha)
+        if others:
+            log(
+                f"  [NOTE] this checkout has {others} fp library commits by other authors that {ref} lacks: "
+                f"{ref} is stale (a fork's main, an old fetch), and their changes will read as differences "
+                f"made by this checkout. Use the remote that points at NVIDIA/cccl after `git fetch`, or "
+                f"the commit this branch started from"
+            )
+
+
+def ref_tree(root, out, ref):
+    """A worktree of `ref` under out/ref/src with OVERLAY_DIRS of this checkout overlaid."""
+    src = os.path.realpath(os.path.join(out, "ref", "src"))
+    sha = git(root, "rev-parse", "--verify", ref + "^{commit}")
+    warn_ref_distance(root, ref, sha)
+    if os.path.exists(os.path.join(src, ".git")):
+        # The overlay of the last run left this worktree's copies of OVERLAY_DIRS changed and
+        # with files of their own, and git keeps both from a checkout that touches them. Undo
+        # the overlay there, and only there: a change anywhere else still stops the checkout.
+        for d in OVERLAY_DIRS:
+            git_run(src, "clean", "-q", "-fdx", "--", d, check=True)
+            if git(src, "ls-tree", "--name-only", "HEAD", "--", d):
+                git_run(src, "checkout", "-q", "HEAD", "--", d, check=True)
+        git_run(src, "checkout", "-q", "--detach", sha, check=True)
     else:
         shutil.rmtree(src, ignore_errors=True)  # a leftover without .git
         git(root, "worktree", "prune")
         os.makedirs(os.path.dirname(src), exist_ok=True)
-        subprocess.run(
-            ["git", "-C", root, "worktree", "add", "-q", "--detach", src, sha],
-            check=True,
+        git_run(root, "worktree", "add", "-q", "--detach", src, sha, check=True)
+    for d in OVERLAY_DIRS:
+        shutil.rmtree(os.path.join(src, d), ignore_errors=True)
+        shutil.copytree(
+            os.path.join(root, d),
+            os.path.join(src, d),
+            ignore=shutil.ignore_patterns("__pycache__"),
         )
-    bench_dir = os.path.join("libcudacxx", "benchmarks")
-    shutil.rmtree(os.path.join(src, bench_dir), ignore_errors=True)
-    shutil.copytree(
-        os.path.join(root, bench_dir),
-        os.path.join(src, bench_dir),
-        ignore=shutil.ignore_patterns("__pycache__"),
+    log(
+        f"  [REF]  {ref} = {sha[:10]} at {src}, with the current {' and '.join(OVERLAY_DIRS)}"
     )
-    log(f"  [REF]  {ref} = {sha[:10]} at {src}, with the current libcudacxx/benchmarks")
     return src
 
 
@@ -372,7 +595,9 @@ def one_tree(root, out, build_dir, a, benches):
     os.makedirs(out, exist_ok=True)
     fams = {b: families(root, b, a.family) for b in benches}
     if not a.no_build:
-        if not configure(root, build_dir, out, a.arch, a.cmake, a.cpm_cache, a.nvcc):
+        if not configure(
+            root, build_dir, out, a.arch, a.cmake, a.cpm_cache, a.nvcc, cuda_flags(a)
+        ):
             return False
         targets = [
             BENCHMARKS[b]["prefix"] + f + ".base" for b in benches for f in fams[b]
@@ -414,6 +639,25 @@ def main():
     ap.add_argument(
         "--arch",
         help="CMAKE_CUDA_ARCHITECTURES: native for a new tree; an existing tree keeps its own unless given",
+    )
+    ap.add_argument(
+        "--device-fp128",
+        choices=sorted(DEVICE_FP128_FLAG),
+        default="auto",
+        help="whether the device runs binary128, where the sweep measures the double pairs "
+        "against it: auto (default) where every targeted architecture is compute capability "
+        "10.0 or later (the library's fp64mp2 math then computes in binary128 only if the build "
+        "opts in, -D_CCCL_FPMP_CUDA_FP128_INTRINSICS=1 in --cuda-flags); on for an earlier "
+        "device with a toolchain that provides binary128 (-D_CCCL_FPMP_FP128_DEVICE_OPS=1 and "
+        "the intrinsics opt-in, with the toolchain's own flag in --cuda-flags); off keeps the "
+        "sweep on its double reference (-DFPMP_SWEEP_FP128_REFERENCE=0)",
+    )
+    ap.add_argument(
+        "--cuda-flags",
+        default="",
+        help="extra nvcc flags of the benchmark build (CMAKE_CUDA_FLAGS), written "
+        "--cuda-flags=-flag since they start with a dash; a tree configured with other flags "
+        "is configured again",
     )
     ap.add_argument("--gpu", help="CUDA_VISIBLE_DEVICES for the runs, a UUID is safest")
     ap.add_argument(

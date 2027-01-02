@@ -22,7 +22,7 @@ HEADER = [
     "Accuracy{ct}",
     "Skipped",
     "u2",
-    "Bits",
+    "Path",
     "Check",
     "Worst at",
     "Regs",
@@ -40,7 +40,7 @@ ROWS = [
         "mid",
         "No",
         "6.0622",
-        "45",
+        "pair",
         "PASS",
         "0x1p+0",
         "16",
@@ -48,7 +48,7 @@ ROWS = [
         "",
     ],
     ["latency", "GPU", "div", "fp32mp2", "mid", "No", "", "", "", "", "", "", "50.0"],
-    # an fp64mp2 cell: no u2, no reference precision yet
+    # an fp64mp2 cell measured against double: no u2, no reference precision row
     [
         "throughput",
         "GPU",
@@ -57,7 +57,7 @@ ROWS = [
         "mid",
         "No",
         "-",
-        "51",
+        "double",
         "PASS",
         "0x1p+0",
         "26",
@@ -97,7 +97,6 @@ def test_merge_joins_the_rows_of_a_cell_and_drops_the_ct_suffix(rows):
     cell = rows[("div", "fp32mp2", "mid")]
     assert cell["Family"] == "arith"
     assert cell["u2"] == "6.0622"
-    assert cell["Bits"] == "45"
     assert cell["Check"] == "PASS"
     assert cell["Worst at"] == "0x1p+0"
     assert cell["Regs"] == "16"
@@ -110,7 +109,7 @@ def test_merge_joins_the_rows_of_a_cell_and_drops_the_ct_suffix(rows):
 def test_reference_rows_have_no_accuracy(rows):
     ref = rows[("div", "fp64", "-")]
     assert ref["Accuracy"] == "-"
-    assert ref["u2"] == ref["Bits"] == ref["Check"] == ref["Worst at"] == "-"
+    assert ref["u2"] == ref["Path"] == ref["Check"] == ref["Worst at"] == "-"
     assert ref["ev/clk/SM"] == "0.1"
     assert ref["clk/ev"] == "500.0"
     assert ref["SASS"] == 21
@@ -188,3 +187,26 @@ def test_cubins_of_the_gpu_that_ran(tmp_path):
     )
     assert fp_table.run_sm(str(tmp_path / "arith.csv")) == 890
     assert fp_table.run_sm(str(tmp_path / "trig.csv")) is None
+
+
+def test_the_patterns_read_the_names_of_the_bare_kernels():
+    """The demangled names as nvdisasm and c++filt give them for the catalogue of ops.h: a
+    rename there empties the SASS column without any other sign."""
+    pair = (
+        "void fpb::bare_kernel<fpmp_test::op<fpmp_test::remainder_tag>, "
+        "cuda::__4::fpmp2<float, (cuda::__4::fpmp2_accuracy)3> >("
+        "cuda::__4::fpmp2<float, (cuda::__4::fpmp2_accuracy)3> const*, "
+        "cuda::__4::fpmp2<float, (cuda::__4::fpmp2_accuracy)3>*)"
+    ).replace("bare_kernel", "bare")
+    m = fp_table.BARE_RE.search(pair)
+    assert m and m.groups() == ("remainder", "float", "3")
+    double_pair = (
+        "void fpb::bare<fpmp_test::op<fpmp_test::boys_f0_tag>, "
+        "cuda::fpmp2<double, (cuda::fpmp2_accuracy)1>>(const T2 *, T2 *)"
+    )
+    m = fp_table.BARE_RE.search(double_pair)
+    assert m and m.groups() == ("boys_f0", "double", "1")
+    ref = "void fpb::bare<fpmp_test::op<fpmp_test::remainder_tag>, double>(double const*, double*)"
+    assert fp_table.BARE_RE.search(ref) is None
+    m = fp_table.BARE_REF_RE.search(ref)
+    assert m and m.groups() == ("remainder", "double")
