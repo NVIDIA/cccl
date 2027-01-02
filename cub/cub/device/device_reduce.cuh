@@ -33,6 +33,7 @@
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/key_value_pair.cuh>
 #include <cub/detail/non_void_value.cuh>
+#include <cub/detail/numeric_traits.cuh>
 #include <cub/detail/temporary_storage.cuh>
 #include <cub/device/dispatch/dispatch_reduce.cuh>
 #include <cub/device/dispatch/dispatch_reduce_by_key.cuh>
@@ -53,6 +54,7 @@
 #include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/__stream/stream_ref.h>
+#include <cuda/__type_traits/is_floating_point.h>
 #include <cuda/argument>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/identity.h>
@@ -160,7 +162,9 @@ inline constexpr bool is_non_deterministic_v =
 //! ====================================
 //!
 //! ``cub::DeviceReduce`` supports all three :ref:`determinism guarantees <cccl-determinism>`; the
-//! default is ``run_to_run``.
+//! default is ``run_to_run``. ``ReduceByKey`` has separate type/operator constraints, documented on its
+//! single-phase overload below. The implementation details below apply to the other reductions;
+//! ``ReduceByKey`` does not use RFA or atomic accumulation.
 //!
 //! - ``run_to_run`` (the default) is reproducible because, for a given GPU, every launch with the same input,
 //!   build, and launch configuration selects the *same* tuning policy and therefore performs the *same* fixed
@@ -468,10 +472,20 @@ private:
     NumItemsT num_items,
     const EnvT& env)
   {
-    using OffsetT                 = detail::choose_offset_t<NumItemsT>;
-    using EqualityOp              = ::cuda::std::equal_to<>;
+    static_assert(!::cuda::std::execution::__queryable_with<EnvT, ::cuda::execution::determinism::__get_determinism_t>,
+                  "Determinism should be used inside requires to have an effect.");
+    using requirements_t =
+      ::cuda::__call_result_or_t<::cuda::execution::__get_requirements_t, ::cuda::std::execution::env<>, const EnvT&>;
+    using requested_determinism_t =
+      ::cuda::__call_result_or_t<::cuda::execution::determinism::__get_determinism_t,
+                                 ::cuda::execution::determinism::run_to_run_t,
+                                 const requirements_t&>;
+
+    using OffsetT    = detail::choose_offset_t<NumItemsT>;
+    using EqualityOp = ::cuda::std::equal_to<>;
+    using accum_t    = ::cuda::std::__accumulator_t<ReductionOpT, detail::it_value_t<ValuesInputIteratorT>>;
     using default_policy_selector = detail::reduce_by_key::policy_selector_from_types<
-      ::cuda::std::__accumulator_t<ReductionOpT, detail::it_value_t<ValuesInputIteratorT>>,
+      accum_t,
       detail::non_void_value_t<UniqueOutputIteratorT, detail::it_value_t<KeysInputIteratorT>>,
       detail::it_value_t<ValuesInputIteratorT>>;
     return _CUB::detail::dispatch_with_env_validation_and_tuning<default_policy_selector>(
@@ -479,7 +493,31 @@ private:
       temp_storage_bytes,
       env,
       [&](auto policy_selector, void* storage, size_t& bytes, cudaStream_t stream) {
-        return _CUB::detail::reduce_by_key::dispatch(
+        constexpr bool is_run_to_run_required =
+          ::cuda::std::is_same_v<requested_determinism_t, ::cuda::execution::determinism::run_to_run_t>;
+        constexpr bool is_run_to_run_explicitly_required =
+          is_run_to_run_required
+          && ::cuda::std::execution::__queryable_with<requirements_t,
+                                                      ::cuda::execution::determinism::__get_determinism_t>;
+        constexpr bool is_gpu_to_gpu_required =
+          ::cuda::std::is_same_v<requested_determinism_t, ::cuda::execution::determinism::gpu_to_gpu_t>;
+        constexpr bool is_safe_integral_op =
+          ::cuda::std::is_integral_v<accum_t> && detail::is_cuda_binary_operator<ReductionOpT>;
+        constexpr bool is_primitive_min_max_op =
+          detail::is_primitive_v<accum_t> && detail::is_cuda_minimum_maximum_v<ReductionOpT, accum_t>;
+        constexpr bool is_fp_plus_op =
+          ::cuda::is_floating_point_v<accum_t> && ::cuda::__is_cuda_std_plus_v<ReductionOpT, accum_t>;
+
+        static_assert(
+          !is_run_to_run_explicitly_required || is_safe_integral_op || is_primitive_min_max_op || is_fp_plus_op,
+          "run_to_run deterministic reduce-by-key requires integral types with known operators, "
+          "primitive types with min/max, or floating-point types with plus operator");
+        static_assert(!is_gpu_to_gpu_required || is_safe_integral_op || is_primitive_min_max_op,
+                      "gpu_to_gpu deterministic reduce-by-key requires integral types with known operators or "
+                      "primitive types with min/max");
+
+        constexpr bool stable_reduction_order = is_run_to_run_required && is_fp_plus_op;
+        return _CUB::detail::reduce_by_key::dispatch<stable_reduction_order>(
           storage,
           bytes,
           d_keys_in,
@@ -2864,14 +2902,25 @@ public:
   //! respectively. The total number of runs encountered is written to ``d_num_runs_out``.
   //!
   //! - The ``==`` equality operator is used to determine whether keys are equivalent
-  //! - Provides "run-to-run" determinism for pseudo-associative reduction
-  //!   (e.g., addition of floating point types) on the same GPU device.
+  //! - Requests "run-to-run" determinism by default. It is supported for integral types with known operators,
+  //!   primitive types with min/max, and floating-point types with ``cuda::std::plus``.
+  //!   Other valid combinations are accepted without a determinism guarantee unless one is requested explicitly.
+  //! - Pass ``cuda::execution::require(cuda::execution::determinism::not_guaranteed)`` in the environment to opt out.
+  //! - "gpu-to-gpu" determinism is supported for integral types with known operators and primitive types with min/max.
+  //!   Floating-point addition is unsupported; ``ReduceByKey`` does not use RFA.
+  //!   Other combinations are rejected at compile time when "run-to-run" or "gpu-to-gpu" is explicitly requested.
   //! - Let ``out`` be any of
   //!   ``[d_unique_out, d_unique_out + *d_num_runs_out)``
   //!   ``[d_aggregates_out, d_aggregates_out + *d_num_runs_out)``
   //!   ``d_num_runs_out``. The ranges represented by ``out`` shall not overlap
   //!   ``[d_keys_in, d_keys_in + num_items)``,
   //!   ``[d_values_in, d_values_in + num_items)`` nor ``out`` in any way.
+  //!
+  //! These determinism constraints apply to the accumulator type in both overloads. Known CUDA binary
+  //! operators are ``cuda::minimum``, ``cuda::maximum``, and ``cuda::std::plus``, ``multiplies``, ``bit_and``,
+  //! ``bit_or``, ``bit_xor``, ``logical_and``, and ``logical_or``. Primitive accumulators are the types recognized by
+  //! ``cub::Traits``; floating-point accumulators (including CUDA extended types) are recognized by
+  //! ``cuda::is_floating_point_v``. The operator must support the accumulator type.
   //!
   //! Snippet
   //! +++++++++++++++++++++++++++++++++++++++++++++
@@ -2910,7 +2959,8 @@ public:
   //!
   //! @tparam EnvT
   //!   **[inferred]** Execution environment type. Default is ``cuda::std::execution::env<>``.
-  //!   Supports customization of stream via ``cuda::get_stream``.
+  //!   Supports customization of stream via ``cuda::get_stream`` and determinism through
+  //!   ``cuda::execution::require``.
   //!
   //! @param[in] d_keys_in
   //!   Pointer to the input sequence of keys
@@ -2987,8 +3037,8 @@ public:
   //! respectively. The total number of runs encountered is written to ``d_num_runs_out``.
   //!
   //! - The ``==`` equality operator is used to determine whether keys are equivalent
-  //! - Provides "run-to-run" determinism for pseudo-associative reduction
-  //!   (e.g., addition of floating point types) on the same GPU device.
+  //! - Both overloads support the same determinism requirements, described on the single-phase overload.
+  //!   By default, floating-point addition with ``cuda::std::plus`` is run-to-run deterministic on the same GPU.
   //!   However, results for pseudo-associative reduction may be inconsistent
   //!   from one device to a another device of a different compute-capability
   //!   because CUB can employ different tile-sizing for different architectures.

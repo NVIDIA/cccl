@@ -117,6 +117,9 @@ namespace detail::reduce_by_key
  *
  * @tparam AccumT
  *   The type of intermediate accumulator (according to P2322R6)
+ *
+ * @tparam StableReductionOrder
+ *   Whether to use a stable reduction order across tiles
  */
 template <typename AgentReduceByKeyPolicyT,
           typename KeysInputIteratorT,
@@ -128,7 +131,8 @@ template <typename AgentReduceByKeyPolicyT,
           typename ReductionOpT,
           typename OffsetT,
           typename AccumT,
-          typename StreamingContextT>
+          typename StreamingContextT,
+          bool StableReductionOrder>
 struct AgentReduceByKey
 {
   // Whether or not this is a streaming invocation (i.e., multiple kernel invocations over partitions of the input)
@@ -248,7 +252,7 @@ struct AgentReduceByKey
   // Callback type for obtaining tile prefix during block scan
   using DelayConstructorT = typename AgentReduceByKeyPolicyT::detail::delay_constructor_t;
   using TilePrefixCallbackOpT =
-    TilePrefixCallbackOp<OffsetValuePairT, ReduceBySegmentOpT, ScanTileStateT, DelayConstructorT>;
+    TilePrefixCallbackOp<OffsetValuePairT, ReduceBySegmentOpT, ScanTileStateT, DelayConstructorT, StableReductionOrder>;
 
   // Key and value exchange types
   using KeyExchangeT   = KeyOutputT[TILE_ITEMS + 1];

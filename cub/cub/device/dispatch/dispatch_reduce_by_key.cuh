@@ -127,7 +127,41 @@ struct streaming_context
   }
 };
 
-template <typename PolicyGetter, typename... AgentArgs>
+/**
+ * @brief Wrapper that partially specializes `AgentReduceByKey` on the non-type parameter `StableReductionOrder`.
+ */
+template <bool StableReductionOrder>
+struct bind_stable_reduction_order
+{
+  // Using an explicit list of template parameters forwarded to AgentReduceByKey, since MSVC complains about a template
+  // argument following a parameter pack expansion like `AgentReduceByKey<Ts..., StableReductionOrder>`
+  template <typename AgentReduceByKeyPolicyT,
+            typename KeysInputIteratorT,
+            typename UniqueOutputIteratorT,
+            typename ValuesInputIteratorT,
+            typename AggregatesOutputIteratorT,
+            typename NumRunsOutputIteratorT,
+            typename EqualityOpT,
+            typename ReductionOpT,
+            typename OffsetT,
+            typename AccumT,
+            typename StreamingContextT>
+  using agent_t = AgentReduceByKey<
+    AgentReduceByKeyPolicyT,
+    KeysInputIteratorT,
+    UniqueOutputIteratorT,
+    ValuesInputIteratorT,
+    AggregatesOutputIteratorT,
+    NumRunsOutputIteratorT,
+    EqualityOpT,
+    ReductionOpT,
+    OffsetT,
+    AccumT,
+    StreamingContextT,
+    StableReductionOrder>;
+};
+
+template <bool StableReductionOrder, typename PolicyGetter, typename... AgentArgs>
 struct make_vsmem_helper
 {
   static constexpr ReduceByKeyPolicy policy = PolicyGetter{}();
@@ -140,7 +174,10 @@ struct make_vsmem_helper
     delay_constructor_t<policy.lookback.lookback_delay.kind,
                         policy.lookback.lookback_delay.delay,
                         policy.lookback.lookback_delay.l2_write_latency>>;
-  using type = vsmem_helper_default_fallback_policy_t<agent_policy_t, AgentReduceByKey, AgentArgs...>;
+  using type =
+    vsmem_helper_default_fallback_policy_t<agent_policy_t,
+                                           bind_stable_reduction_order<StableReductionOrder>::template agent_t,
+                                           AgentArgs...>;
 };
 
 /**
@@ -175,6 +212,9 @@ struct make_vsmem_helper
  *
  * @tparam OffsetT
  *   Signed integer type for global offsets
+ *
+ * @tparam StableReductionOrder
+ *   Whether to use a stable reduction order across tiles
  *
  * @param d_keys_in
  *   Pointer to the input sequence of keys
@@ -218,12 +258,14 @@ template <typename PolicySelector,
           typename ReductionOpT,
           typename OffsetT,
           typename AccumT,
-          typename StreamingContextT>
+          typename StreamingContextT,
+          bool StableReductionOrder>
 #if _CCCL_HAS_CONCEPTS()
   requires reduce_by_key_policy_selector<PolicySelector>
 #endif
 __launch_bounds__(int(
-  make_vsmem_helper<device_policy_getter<PolicySelector, _CUB::detail::current_tuning_cc().get()>,
+  make_vsmem_helper<StableReductionOrder,
+                    device_policy_getter<PolicySelector, _CUB::detail::current_tuning_cc().get()>,
                     KeysInputIteratorT,
                     UniqueOutputIteratorT,
                     ValuesInputIteratorT,
@@ -249,6 +291,7 @@ __launch_bounds__(int(
     vsmem_t vsmem)
 {
   using vsmem_helper_t = typename make_vsmem_helper<
+    StableReductionOrder,
     device_policy_getter<PolicySelector, _CUB::detail::current_tuning_cc().get()>,
     KeysInputIteratorT,
     UniqueOutputIteratorT,
@@ -406,7 +449,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceReduce::ReduceByKey
   {
     using vsmem_helper_t = detail::vsmem_helper_default_fallback_policy_t<
       typename ActivePolicyT::ReduceByKeyPolicyT,
-      detail::reduce_by_key::AgentReduceByKey,
+      detail::reduce_by_key::bind_stable_reduction_order</*StableReductionOrder=*/false>::template agent_t,
       KeysInputIteratorT,
       UniqueOutputIteratorT,
       ValuesInputIteratorT,
@@ -589,7 +632,8 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceReduce::ReduceByKey
         ReductionOpT,
         OffsetT,
         AccumT,
-        streaming_context_t>);
+        streaming_context_t,
+        /*StableReductionOrder=*/false>);
   }
 
   /**
@@ -684,16 +728,17 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceReduce::ReduceByKey
 namespace detail::reduce_by_key
 {
 // we move the conversion of the policy to the agent policy and its use out of the lambda below, so MSVC does not ICE
-template <typename PolicyGetter, typename... Args>
+template <bool StableReductionOrder, typename PolicyGetter, typename... Args>
 _CCCL_HOST_DEVICE_API auto determine_threads_items_vsmem(PolicyGetter)
 {
-  using vsmem_helper_t = typename make_vsmem_helper<PolicyGetter, Args...>::type;
+  using vsmem_helper_t = typename make_vsmem_helper<StableReductionOrder, PolicyGetter, Args...>::type;
   return ::cuda::std::tuple{vsmem_helper_t::agent_policy_t::BLOCK_THREADS,
                             vsmem_helper_t::agent_policy_t::ITEMS_PER_THREAD,
                             vsmem_helper_t::vsmem_per_block};
 }
 
-template <typename KeysInputIteratorT,
+template <bool StableReductionOrder,
+          typename KeysInputIteratorT,
           typename UniqueOutputIteratorT,
           typename ValuesInputIteratorT,
           typename AggregatesOutputIteratorT,
@@ -736,6 +781,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
 
     const auto [threads_per_block, items_per_thread, vsmem_per_block] =
       _CUB::detail::reduce_by_key::determine_threads_items_vsmem<
+        StableReductionOrder,
         decltype(policy_getter),
         KeysInputIteratorT,
         UniqueOutputIteratorT,
@@ -812,7 +858,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
       ReductionOpT,
       OffsetT,
       AccumT,
-      streaming_context_t>;
+      streaming_context_t,
+      StableReductionOrder>;
 
     // Get SM occupancy for reduce_by_key_kernel (only needed for logging)
     int reduce_by_key_sm_occupancy{};

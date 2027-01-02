@@ -32,6 +32,8 @@
 #  include <thrust/system/cuda/detail/util.h>
 #  include <thrust/type_traits/unwrap_contiguous_iterator.h>
 
+#  include <cuda/__functional/operator_properties.h>
+#  include <cuda/__type_traits/is_floating_point.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__functional/operations.h>
 #  include <cuda/std/__iterator/distance.h>
@@ -93,8 +95,12 @@ THRUST_RUNTIME_FUNCTION cudaError_t dispatch_reduce_by_key(
   using accum_t              = thrust::detail::it_value_t<ValuesInputIt>;
   using num_uniques_out_it_t = OffsetT*;
 
+  constexpr bool stable_reduction_order =
+    ::cuda::is_floating_point_v<accum_t> && ::cuda::__is_cuda_std_plus_v<ReductionOp>;
+
   // Query algorithm memory requirements
   status = cub::detail::reduce_by_key::dispatch<
+    stable_reduction_order,
     KeysInputIt,
     KeysOutputIt,
     ValuesInputIt,
@@ -137,6 +143,7 @@ THRUST_RUNTIME_FUNCTION cudaError_t dispatch_reduce_by_key(
 
   // Run algorithm
   status = cub::detail::reduce_by_key::dispatch<
+    stable_reduction_order,
     KeysInputIt,
     KeysOutputIt,
     ValuesInputIt,

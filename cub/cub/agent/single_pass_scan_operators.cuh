@@ -1397,6 +1397,8 @@ private:
     // lane that maps to the anchor tile (tile idx multiple of 32)
     const int anchor_tile_lane = (tile_idx - 1) % detail::warp_threads;
 
+    // WaitForValid fills value before it is read.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     T value;
     _CCCL_IKET_RANGE_PUSH(WaitAnchor);
     while (true)

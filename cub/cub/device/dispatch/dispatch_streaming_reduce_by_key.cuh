@@ -50,7 +50,7 @@ struct reduce_by_key_kernel_source
   template <typename PolicySelector, typename... KernelArgTs>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static constexpr auto reduce_by_key_kernel()
   {
-    return &DeviceReduceByKeyKernel<PolicySelector, KernelArgTs...>;
+    return &DeviceReduceByKeyKernel<PolicySelector, KernelArgTs..., /*StableReductionOrder=*/false>;
   }
 };
 
@@ -111,6 +111,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming(
         CubDebug(_CUB::detail::dispatch_compute_cap(policy_selector, cc, [&](auto policy_getter) -> cudaError_t {
           ::cuda::std::tie(threads_per_block, items_per_thread, vsmem_per_block) =
             _CUB::detail::reduce_by_key::determine_threads_items_vsmem<
+              /*StableReductionOrder=*/false,
               decltype(policy_getter),
               KeysInputIteratorT,
               UniqueOutputIteratorT,
