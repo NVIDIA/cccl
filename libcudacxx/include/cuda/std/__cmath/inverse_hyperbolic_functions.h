@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -32,6 +33,23 @@
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
+
+// The host builtins also require the binary128 functions provided by glibc since 2.26.
+#if !_CCCL_HAS_FLOAT128()
+#  define _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC() 0
+#elif _CCCL_DEVICE_COMPILATION()
+#  define _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC() 1
+#elif !_CCCL_HOSTED() || !defined(__GLIBC_PREREQ)
+#  define _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC() 0
+#elif !__GLIBC_PREREQ(2, 26)
+#  define _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC() 0
+#elif _CCCL_COMPILER(GCC)                                                              \
+  || (_CCCL_CHECK_BUILTIN(builtin_acoshf128) && _CCCL_CHECK_BUILTIN(builtin_asinhf128) \
+      && _CCCL_CHECK_BUILTIN(builtin_atanhf128))
+#  define _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC() 1
+#else
+#  define _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC() 0
+#endif // !_CCCL_HAS_FLOAT128()
 
 // acosh
 
@@ -93,6 +111,17 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  endif // !_CCCL_BUILTIN_ACOSHL
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
+
+#if _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 acosh(__float128 __x) noexcept
+{
+#  if _CCCL_CHECK_BUILTIN(builtin_acoshf128) && !_CCCL_DEVICE_COMPILATION()
+  return __builtin_acoshf128(__x);
+#  else
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET((return ::__nv_fp128_acosh(__x);), (return ::acoshf128(__x);))
+#  endif
+}
+#endif // _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
 
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)
@@ -170,6 +199,17 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
+#if _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 asinh(__float128 __x) noexcept
+{
+#  if _CCCL_CHECK_BUILTIN(builtin_asinhf128) && !_CCCL_DEVICE_COMPILATION()
+  return __builtin_asinhf128(__x);
+#  else
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET((return ::__nv_fp128_asinh(__x);), (return ::asinhf128(__x);))
+#  endif
+}
+#endif // _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
+
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
@@ -245,6 +285,17 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #  endif // !_CCCL_BUILTIN_ATANHL
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
+
+#if _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 atanh(__float128 __x) noexcept
+{
+#  if _CCCL_CHECK_BUILTIN(builtin_atanhf128) && !_CCCL_DEVICE_COMPILATION()
+  return __builtin_atanhf128(__x);
+#  else
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET((return ::__nv_fp128_atanh(__x);), (return ::atanhf128(__x);))
+#  endif
+}
+#endif // _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
 
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)

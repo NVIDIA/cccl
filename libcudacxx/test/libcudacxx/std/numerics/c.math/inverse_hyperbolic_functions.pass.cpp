@@ -10,6 +10,9 @@
 // UNSUPPORTED: force-tile
 // error calling a __host__ __device__ function from a __host__ __device__ __tile__ function is not allowed
 
+// ADDITIONAL_COMPILE_OPTIONS_HOST: -fext-numeric-literals
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_GCC_HAS_EXTENDED_NUMERIC_LITERALS
+
 // <cmath>
 
 #include <cuda/std/cassert>
@@ -46,9 +49,21 @@ TEST_HOST_DEVICE_FUNC void test_acosh(T val)
     assert(cuda::std::isnan(cuda::std::acosh(-cuda::std::numeric_limits<T>::signaling_NaN())));
     assert(cuda::std::isnan(cuda::std::acosh(-cuda::std::numeric_limits<T>::quiet_NaN())));
 
-    // Some random value
-    const T expected = T(1.316957896924816795447554795828182);
-    assert(is_about(cuda::std::acosh(T(2.0)), expected));
+#if _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
+    if constexpr (cuda::std::is_same_v<T, __float128>)
+    {
+      assert(is_about(cuda::std::acosh(T(2)), 1.31695789692481670862504634730796844q));
+      // The adjacent binary128 values on either side of 1 both round to 1 in double.
+      const T eps = cuda::std::numeric_limits<T>::epsilon();
+      assert(is_about(cuda::std::acosh(T(1) + eps), 1.96261557335471882424172796495445433e-17q));
+      assert(cuda::std::isnan(cuda::std::acosh(T(1) - eps / 2)));
+    }
+    else
+#endif // _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
+    {
+      const T expected = T(1.316957896924816795447554795828182);
+      assert(is_about(cuda::std::acosh(T(2.0)), expected));
+    }
   }
 
   if constexpr (cuda::std::is_same_v<T, float>)
@@ -104,10 +119,20 @@ TEST_HOST_DEVICE_FUNC void test_asinh(T val)
     assert(eq(cuda::std::asinh(T(0.5)), -cuda::std::asinh(T(-0.5))));
     assert(eq(cuda::std::asinh(T(0.25)), -cuda::std::asinh(T(-0.25))));
 
-    // Some random value
-    const T expected = T(0.8813735870195430477380682532384526);
-    assert(is_about(cuda::std::asinh(T(1.0)), expected));
-    assert(is_about(cuda::std::asinh(T(-1.0)), -expected));
+#if _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
+    if constexpr (cuda::std::is_same_v<T, __float128>)
+    {
+      assert(is_about(cuda::std::asinh(T(1)), 0.881373587019543025232609324979792309q));
+      assert(cuda::std::signbit(cuda::std::asinh(-val)));
+      assert(is_about(cuda::std::asinh(cuda::std::numeric_limits<T>::max()), 11357.2165534747038948013483100922231q));
+    }
+    else
+#endif // _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
+    {
+      const T expected = T(0.8813735870195430477380682532384526);
+      assert(is_about(cuda::std::asinh(T(1.0)), expected));
+      assert(is_about(cuda::std::asinh(T(-1.0)), -expected));
+    }
   }
 
   if constexpr (cuda::std::is_same_v<T, float>)
@@ -180,10 +205,23 @@ TEST_HOST_DEVICE_FUNC void test_atanh(T val)
     assert(eq(cuda::std::atanh(T(0.25)), -cuda::std::atanh(T(-0.25))));
     assert(eq(cuda::std::atanh(T(0.5)), -cuda::std::atanh(T(-0.5))));
 
-    const T expected =
-      cuda::std::is_same_v<T, double> ? T(0.5493061443340548910541087934689131) : T(0.5493061542510986328125);
-    assert(is_about(cuda::std::atanh(T(0.5)), expected));
-    assert(is_about(cuda::std::atanh(T(-0.5)), -expected));
+#if _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
+    if constexpr (cuda::std::is_same_v<T, __float128>)
+    {
+      assert(is_about(cuda::std::atanh(T(0.5)), 0.549306144334054845697622618461262852q));
+      assert(cuda::std::signbit(cuda::std::atanh(-val)));
+      const T eps = cuda::std::numeric_limits<T>::epsilon();
+      assert(is_about(cuda::std::atanh(T(1) - eps / 2), 39.5093892919168826367822309231160644q));
+      assert(cuda::std::isnan(cuda::std::atanh(T(1) + eps)));
+    }
+    else
+#endif // _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
+    {
+      const T expected =
+        cuda::std::is_same_v<T, double> ? T(0.5493061443340548910541087934689131) : T(0.5493061542510986328125);
+      assert(is_about(cuda::std::atanh(T(0.5)), expected));
+      assert(is_about(cuda::std::atanh(T(-0.5)), -expected));
+    }
   }
 
   if constexpr (cuda::std::is_same_v<T, float>)
@@ -251,6 +289,9 @@ TEST_HOST_DEVICE_FUNC void test(const float val)
 #if _LIBCUDACXX_HAS_NVBF16()
   test<__nv_bfloat16>(val);
 #endif // _LIBCUDACXX_HAS_NVBF16()
+#if _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
+  test<__float128>(val);
+#endif // _LIBCUDACXX_HAS_FLOAT128_INVERSE_HYPERBOLIC()
 
   test<unsigned short>(static_cast<unsigned short>(val));
   test<int>(static_cast<int>(val));
