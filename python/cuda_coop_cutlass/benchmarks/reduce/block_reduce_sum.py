@@ -9,9 +9,8 @@ C++ equivalent: cub/benchmarks/bench/reduce/block_reduce_sum.cu
 
 Compare the six T{ct} values and three Algorithm{ct} values shared by both
 providers. The native benchmark also registers, when available, I128, F16,
-BF16 and __float128, and BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC,
-which cuda.coop.cutlass does not expose. The native type list omits the
-unsigned integers supported by cuda.coop.cutlass.
+BF16 and __float128. The native type list omits the unsigned integers
+supported by cuda.coop.cutlass.
 """
 
 from __future__ import annotations
