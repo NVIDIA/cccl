@@ -30,7 +30,7 @@ CUB_TEST("DeviceRotate::Rotate API example", "[rotate][device]", CUB_SMALL)
   }
 
   // 2) Allocate temp storage
-  thrust::device_vector<char> temp_storage(temp_storage_bytes);
+  thrust::device_vector<char> temp_storage(temp_storage_bytes, thrust::no_init);
 
   // 3) Perform rotate operation
   const auto error = cub::DeviceRotate::Rotate(
