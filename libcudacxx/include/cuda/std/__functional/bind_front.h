@@ -23,6 +23,7 @@
 
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/invoke.h>
+#include <cuda/std/__functional/nttp_callable.h>
 #include <cuda/std/__functional/perfect_forward.h>
 #include <cuda/std/__tuple_dir/tuple.h>
 #include <cuda/std/__type_traits/decay.h>
@@ -65,6 +66,15 @@ bind_front(_Fn&& __f, _Args&&... __args) noexcept(is_nothrow_constructible_v<tup
 {
   return __bind_front_t<decay_t<_Fn>, decay_t<_Args>...>(
     ::cuda::std::forward<_Fn>(__f), ::cuda::std::forward<_Args>(__args)...);
+}
+
+//! @brief Bind arguments before the call arguments of a compile-time callable.
+template <auto _Fn, class... _Args>
+[[nodiscard]] _CCCL_API constexpr auto bind_front(_Args&&... __args) noexcept(
+  noexcept(::cuda::std::bind_front(__nttp_callable<_Fn>{}, ::cuda::std::forward<_Args>(__args)...)))
+  -> decltype(::cuda::std::bind_front(__nttp_callable<_Fn>{}, ::cuda::std::forward<_Args>(__args)...))
+{
+  return ::cuda::std::bind_front(__nttp_callable<_Fn>{}, ::cuda::std::forward<_Args>(__args)...);
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD
