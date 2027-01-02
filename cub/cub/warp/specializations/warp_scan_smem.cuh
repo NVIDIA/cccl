@@ -124,31 +124,6 @@ struct WarpScanSmem
    ******************************************************************************/
 
   //---------------------------------------------------------------------
-  // Broadcast
-  //---------------------------------------------------------------------
-
-  /**
-   * @brief Broadcast
-   *
-   * @param[in] input
-   *   The value to broadcast
-   *
-   * @param[in] src_lane
-   *   Which warp lane is to do the broadcasting
-   */
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE T Broadcast(T input, unsigned int src_lane)
-  {
-    if (lane_id == src_lane)
-    {
-      _CUB::ThreadStore<STORE_VOLATILE>(temp_storage, input);
-    }
-
-    ::__syncwarp(member_mask);
-
-    return (T) _CUB::ThreadLoad<LOAD_VOLATILE>(temp_storage);
-  }
-
-  //---------------------------------------------------------------------
   // Inclusive operations
   //---------------------------------------------------------------------
 

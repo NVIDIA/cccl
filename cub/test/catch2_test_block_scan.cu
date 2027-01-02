@@ -537,10 +537,12 @@ CUB_TEST("Block scan returns valid block aggregate", "[scan][block]", CUB_SMALL,
   REQUIRE(block_aggregate == d_block_aggregate[0]);
 }
 
-CUB_TEST("Block scan supports prefix op", "[scan][block]", CUB_SMALL, algorithm, modes, block_dim_yz)
+// Exercise a partial warp, a partial raking group, and a full raking group.
+using prefix_block_dim_x = c2h::enum_type_list<int, 17, 62, 64>;
+CUB_TEST("Block scan supports prefix op", "[scan][block]", CUB_SMALL, algorithm, modes, block_dim_yz, prefix_block_dim_x)
 {
   constexpr int items_per_thread              = 3;
-  constexpr int block_dim_x                   = 64;
+  constexpr int block_dim_x                   = c2h::get<3, TestType>::value;
   constexpr int block_dim_y                   = c2h::get<2, TestType>::value;
   constexpr int block_dim_z                   = block_dim_y;
   constexpr int threads_in_block              = block_dim_x * block_dim_y * block_dim_z;
