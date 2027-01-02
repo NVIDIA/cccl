@@ -25,11 +25,9 @@
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_scan_shfl.cuh>
-#include <cub/warp/specializations/warp_scan_smem.cuh>
 #include <cub/warp/warp_utils.cuh>
 
 #include <cuda/std/__functional/operations.h>
-#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_integral.h>
 
 CUB_NAMESPACE_BEGIN
@@ -54,7 +52,8 @@ CUB_NAMESPACE_BEGIN
 //! * Supports non-commutative scan operators
 //! * Supports "logical" warps smaller than the physical warp size
 //!   (e.g., a logical warp of 8 threads)
-//! * The number of entrant threads must be an multiple of ``LogicalWarpThreads``
+//! * For power-of-two sizes, each participating logical warp must be complete.
+//! * For other sizes, only the first ``LogicalWarpThreads`` lanes of each hardware warp participate.
 //!
 //! Performance Considerations
 //! ++++++++++++++++++++++++++
@@ -146,18 +145,11 @@ class WarpScan
    * Constants and type definitions
    ******************************************************************************/
 
-  /// Whether the logical warp size is a power-of-two
-  static constexpr bool IS_POW_OF_TWO = ((LogicalWarpThreads & (LogicalWarpThreads - 1)) == 0);
-
   /// Whether the data type is an integer (which has fully-associative addition)
   static constexpr bool IS_INTEGER = cuda::std::is_integral_v<T>;
 
   /// Internal specialization.
-  /// Use SHFL-based scan if LogicalWarpThreads is a power-of-two
-  using InternalWarpScan =
-    ::cuda::std::conditional_t<IS_POW_OF_TWO,
-                               detail::WarpScanShfl<T, LogicalWarpThreads>,
-                               detail::WarpScanSmem<T, LogicalWarpThreads>>;
+  using InternalWarpScan = detail::WarpScanShfl<T, LogicalWarpThreads>;
 
   /// Shared memory storage layout type for WarpScan
   using _TempStorage _CCCL_NODEBUG = typename InternalWarpScan::TempStorage;
@@ -175,7 +167,7 @@ class WarpScan
    ******************************************************************************/
 
 public:
-  /// @smemstorage{WarpScan}
+  /// Storage type accepted by the constructor. The scan uses registers for communication.
   using TempStorage = Uninitialized<_TempStorage>;
 
   //! @name Collective constructors
